@@ -1,27 +1,32 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--a:#5ee0ff}*{box-sizing:border-box}
-body{margin:0;padding:16px 16px 90px;background:#17132b;color:#f3f0ff;font:16px sans-serif}
+:root{--a:#14171c;--bg:#f4f6f8;--card:#fff;--fg:#14171c;--mute:#59616d;--on:#fff;--line:#c9d1da}*{box-sizing:border-box}
+body{margin:0;padding:16px 16px 90px;background:var(--bg);color:var(--fg);font:16px sans-serif}
 h1,.big{font:700 72px/1 sans-serif-condensed,sans-serif;margin:0;color:var(--a)}h2{font:700 24px sans-serif-condensed,sans-serif;margin:28px 0 8px;border-bottom:4px solid var(--a)}
-.r{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #3a3360}
-button,input,select{font:inherit;border-radius:10px;border:1px solid #4a4275;background:#241e42;color:inherit;padding:11px}
-button{margin:3px}.go{background:var(--a);color:#17132b;font-weight:700}
+.r{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+button,input,select{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;padding:11px}
+button{margin:3px}.go{background:var(--a);color:var(--on);font-weight:700}
 label{display:block;margin-top:8px}label input,label select{width:100%}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#17132b;padding:8px}nav button{flex:1;padding:12px 2px}
-.heat{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.heat i{aspect-ratio:1;border-radius:5px;background:#241e42;position:relative;font:11px sans-serif;padding:3px}
-.heat b{position:absolute;inset:0;background:var(--a);border-radius:5px}.heat span{position:relative;mix-blend-mode:difference}
+header{display:flex;justify-content:space-between;align-items:center;font:italic 800 24px sans-serif}
+nav{display:flex;margin:10px 0;padding:3px;background:var(--card);border:1px solid var(--line);border-radius:16px}nav button{flex:1;margin:0;padding:11px 0;border:0;background:none;font-size:13px}nav .go{background:var(--a)}
+#a{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:10px 12px;background:var(--bg)}#a:empty{display:none}#a button{flex:1;height:54px}#a .go{flex:2}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:10px 0}.hero{text-align:center;background:linear-gradient(105deg,var(--card) 40%,var(--line) 50%,var(--card) 62%)}
+.tiles{display:flex;gap:8px}.tiles .card{flex:1;margin:0;font-size:13px}.tiles b{display:block;font-size:22px}
+.themes{display:grid;grid-template-columns:1fr 1fr;gap:10px}.themes button{margin:0;padding:10px;text-align:left;border-width:2px}.themes b{display:block;font-size:26px}.themes i{display:block;height:14px;border-radius:5px;margin-top:5px}
+.heat{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.heat i{aspect-ratio:1;border-radius:5px;background:var(--card);position:relative;font:11px sans-serif;padding:3px}
+.heat b{position:absolute;inset:0;max-width:100%;background:var(--a);border-radius:5px}.heat span{position:relative}
 img{width:56px;height:56px;object-fit:cover;border-radius:8px}
 </style>
-<main id="m"></main><nav id="n"></nav>
+<header>ENERGY MAX<button onclick="go('Themes')">Themes</button></header><nav id="n"></nav><main id="m"></main><div id="a"></div>
 <script>
-let S=JSON.parse(localStorage.cc||'{"log":[],"rate":{}}'),tab='Today',form=null;
+let S=JSON.parse(localStorage.cc||'{"log":[],"rate":{}}'),tab='Today',form=null,P=new Date();P.setDate(1);S.seen??={};
 const $=id=>document.getElementById(id),keep=()=>localStorage.cc=JSON.stringify(S);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const day=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const sum=(l,k)=>l.reduce((a,e)=>a+e[k],0),row=(a,b)=>`<div class="r"><span>${a}</span><b>${b}</b></div>`;
 const stats=l=>row('Cans',sum(l,'cans'))+row('Litres',(sum(l,'ml')/1000).toFixed(2))+row('Caffeine',Math.round(sum(l,'mg'))+' mg')+row('Spent',sum(l,'cost').toFixed(2)+' lei');
 const group=(l,f)=>l.reduce((o,e)=>((o[f(e)]??=[]).push(e),o),{});
-const top=(l,f)=>Object.entries(group(l.filter(e=>!e.pw),f)).sort((a,b)=>sum(b[1],'cans')-sum(a[1],'cans'))[0]?.[0]||'none yet';
+const topOf=(l,f)=>Object.entries(group(l.filter(e=>!e.pw),f)).sort((a,b)=>sum(b[1],'cans')-sum(a[1],'cans'))[0]?.[0]||'none yet';
 const hue=s=>[...String(s)].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360;
 function streaks(){const d=[...new Set(S.log.filter(e=>e.cans).map(e=>day(e.t)))].sort();let run=0,best=0,prev;
 for(const x of d){run=prev&&Math.round((Date.parse(x)-Date.parse(prev))/864e5)==1?run+1:1;best=Math.max(best,run);prev=x}
@@ -31,47 +36,62 @@ function predict(){const now=Date.now(),y=new Date().getFullYear(),l=S.log.filte
 const days=a=>Math.max(1,Math.ceil((now-a)/864e5)),first=Math.min(...l.map(e=>e.t)),month=now-30*864e5;
 const all=sum(l,'cans')/days(first),recent=sum(l.filter(e=>e.t>month),'cans')/days(Math.max(first,month)),left=(new Date(y+1,0,1)-now)/864e5;
 const p=r=>Math.round(sum(l,'cans')+r*left);return`${p(.6*recent+.4*all)} cans (${p(Math.min(all,recent))} to ${p(Math.max(all,recent))})`}
-function wrap(len,title){const k=day(Date.now()).slice(0,len),l=S.log.filter(e=>day(e.t).startsWith(k));const d=Object.entries(group(l,e=>day(e.t))).sort((a,b)=>sum(b[1],'mg')-sum(a[1],'mg'))[0];
-return`<h2>${title} wrapped</h2>`+stats(l)+row('Top brand',esc(top(l,e=>e.brand)))+row('Top flavour',esc(top(l,e=>e.flavour)))+row('Biggest day',d?d[0]+', '+Math.round(sum(d[1],'mg'))+' mg':'none yet')}
+function wrap(len,title){const k=day(P).slice(0,len),l=S.log.filter(e=>day(e.t).startsWith(k));const d=Object.entries(group(l,e=>day(e.t))).sort((a,b)=>sum(b[1],'mg')-sum(a[1],'mg'))[0];
+return`<h2>${title} wrapped</h2>`+stats(l)+row('Top brand',esc(topOf(l,e=>e.brand)))+row('Top flavour',esc(topOf(l,e=>e.flavour)))+row('Biggest day',d?d[0]+', '+Math.round(sum(d[1],'mg'))+' mg':'none yet')}
 const unique=()=>Object.values(Object.fromEntries(S.log.map(e=>[e.pw+'|'+e.brand+'|'+e.flavour,e])));
+function move(m){P.setMonth(P.getMonth()+m);view()}
+const picker=()=>`<p><button onclick="move(-12)">« Year</button><button onclick="move(-1)">‹ Month</button><button onclick="move(1)">Month ›</button><button onclick="move(12)">Year »</button>`;
+const sim=(a,b)=>{let d=0,x=0,y=0;a.forEach((v,i)=>{d+=v*b[i];x+=v*v;y+=b[i]*b[i]});return d/Math.sqrt(x*y||1)};
+const THEMES={"Frost White": ["f4f6f8", "ffffff", "14171c", "59616d", "14171c", "ffffff", "c9d1da"], "Black": ["0c0e11", "1a1e24", "f2f5f8", "a5aebb", "7dff4f", "0c0e11", "39414c"], "Mango": ["fff3df", "ffffff", "2b1800", "76521f", "b85200", "ffffff", "f0cf9c"], "Pink": ["fdf0f5", "ffffff", "300a1c", "80485f", "c2185b", "ffffff", "efc2d4"], "Blue": ["eaf5fd", "ffffff", "06243d", "40627d", "0a66b7", "ffffff", "bcdaf0"], "Red Bull Original": ["0b1d4a", "16295e", "ffffff", "b8c6ee", "d9dde6", "0b1d4a", "4a5c96"], "Red Bull Watermelon": ["fff0f0", "ffffff", "3a0810", "854550", "c4122f", "ffffff", "f2b8bf"], "Red Bull Tropical": ["fff9d6", "ffffff", "2c2400", "6e5f10", "8a6d00", "ffffff", "eed966"], "Hell Classic": ["101418", "1d242c", "f4f7fa", "a9b6c4", "4fc3ff", "101418", "3b4756"], "Hell Watermelon": ["0f2417", "193622", "f0fff4", "a8cdb3", "ff6b7d", "1a0508", "3d6b4b"], "Hell Apple": ["f1fbe4", "ffffff", "17280a", "4f6638", "3d7a0f", "ffffff", "c4e39a"], "Kong Classic": ["121212", "222222", "ffffff", "b5b5b5", "ffcc00", "121212", "4a4a4a"], "Kong Tropical": ["fff1e8", "ffffff", "33140a", "80503c", "c2410c", "ffffff", "f7c6a8"], "Kong Cassis": ["1f0b2e", "30154a", "f7edff", "c4a8dc", "d88cff", "1f0b2e", "5a3679"]};
+function applyTheme(){const c=THEMES[S.theme]||THEMES['Frost White'];['bg','card','fg','mute','a','on','line'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,'#'+c[i]))}
+function setTheme(n){S.theme=n;keep();view()}
+const themeList=()=>'<h2>Themes</h2><div class="themes">'+Object.entries(THEMES).map(([n,c])=>`<button onclick="setTheme('${n}')" style="background:#${c[0]};color:#${c[2]};border-color:#${c[4]}">${n}${S.theme==n?' ✓':''}<span style="display:block;background:#${c[1]};border-radius:8px;padding:6px;margin-top:6px"><b>240 mg</b><i style="background:#${c[4]}"></i></span></button>`).join('')+'</div>';
+function recent(){const g=group(S.log,e=>day(e.t));let h='<div class="card">Last 4 weeks<div class="heat">';const max=Math.max(1,...Object.values(g).map(l=>sum(l,'mg')));
+for(let i=27;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=day(d);h+=`<i><b style="opacity:${sum(g[k]||[],'mg')/max}"></b></i>`}return h+'</div></div>'}
+function closeForm(){form=null;view()}
+function go(t){tab=t;closeForm()}
 function view(){const today=S.log.filter(e=>day(e.t)==day(Date.now())),last=[...S.log].reverse().find(e=>!e.pw);
-document.documentElement.style.setProperty('--a',last?`hsl(${hue(last.flavour)} 90% 68%)`:'#5ee0ff');let h='';
-if(form)h=edit();else if(tab=='Today'){const [s,b]=streaks();
-const now=S.log.reduce((a,e)=>a+(e.t<=Date.now()?e.mg*.5**((Date.now()-e.t)/18e6):0),0);
-h=`<h1>${Math.round(sum(today,'mg'))} mg</h1>today<p><button class="go" onclick="App.camera()">Take photo</button><button onclick="App.gallery()">Pick photo</button><button onclick="open_({})">Type it in</button><button onclick="open_({pw:1,brand:'Myprotein',flavour:'',scoops:1})">Pre-workout</button>`
+applyTheme();let h='';
+if(form)h=edit();else if(tab=='Today'){const [run,max]=streaks();
+const now=S.log.reduce((x,e)=>x+(e.t<=Date.now()?e.mg*.5**((Date.now()-e.t)/18e6):0),0),tile=(n,v)=>`<div class="card"><b>${v}</b>${n}</div>`;
+h=`<div class="card hero">Caffeine today<h1>${Math.round(sum(today,'mg'))} mg</h1></div><div class="tiles">${tile('cans',sum(today,'cans'))+tile('ml',sum(today,'ml'))+tile('day streak',run)}</div>${recent()}<button onclick="App.gallery()">Pick photo</button><button onclick="open_({})">Type it in</button>`
 +unique().slice(-8).map(e=>`<button onclick="again(${e.t})">+ ${esc(e.brand)} ${esc(e.flavour)}</button>`).join('')
-+row('Streak',s+' days')+row('Longest streak',b+' days')+row('Caffeine still in you (estimate)',Math.round(now)+' mg')+stats(today)
++row('Longest streak',max+' days')+row('Caffeine still in you (estimate)',Math.round(now)+' mg')+row('Spent today',sum(today,'cost').toFixed(2)+' lei')
 +`<h2>History</h2>`+S.log.slice(-40).reverse().map(e=>`<div class="r">${e.photo?`<img src="${esc(e.photo)}">`:''}<span style="flex:1">${esc(e.brand)} ${esc(e.flavour)}<br><small>${day(e.t)}, ${Math.round(e.mg)} mg</small></span><button onclick="open_(S.log.find(x=>x.t==${e.t}))">Edit</button></div>`).join('')}
-else if(tab=='Calendar'){const d=new Date(),m=day(d).slice(0,8),g=group(S.log,e=>day(e.t)),n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),max=Math.max(1,...Object.values(g).map(l=>sum(l,'mg')));
-h=`<h2>This month</h2><div class="heat">`+'<i style="background:none"></i>'.repeat((new Date(d.getFullYear(),d.getMonth(),1).getDay()+6)%7);
+else if(tab=='Themes')h=themeList();
+else if(tab=='Calendar'){const d=P,m=day(d).slice(0,8),g=group(S.log,e=>day(e.t)),n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),max=Math.max(1,...Object.values(g).map(l=>sum(l,'mg')));
+h=picker()+`<h2>${P.toLocaleString('en',{month:'long',year:'numeric'})}</h2><div class="heat">`+'<i style="background:none"></i>'.repeat((new Date(d.getFullYear(),d.getMonth(),1).getDay()+6)%7);
 for(let i=1;i<=n;i++){const k=m+String(i).padStart(2,'0');h+=`<i onclick="dayInfo('${k}')"><b style="opacity:${sum(g[k]||[],'mg')/max}"></b><span>${i}</span></i>`}h+='</div><div id="info"></div>'}
 else if(tab=='Records'){h='<h2>Prediction for this year</h2><p>'+predict();for(const [n,len] of [['Daily',10],['Monthly',7],['Yearly',4]])h+=`<h2>${n} highscores</h2>`+row('Cans',best(len,'cans'))+row('ml',best(len,'ml'))+row('mg',best(len,'mg'))}
-else if(tab=='Wrapped')h=wrap(7,'Month')+wrap(4,'Year')+`<h2>Backup</h2><button onclick="App.export(JSON.stringify(S))">Export</button><button onclick="App.restore()">Restore</button><p><small>Photos are not in the backup file.</small>`;
+else if(tab=='Wrapped')h=picker()+wrap(7,P.toLocaleString('en',{month:'long',year:'numeric'}))+wrap(4,P.getFullYear())+`<h2>Backup</h2><button onclick="App.export(JSON.stringify(S))">Export</button><button onclick="App.restore()">Restore</button><p><small>Photos are not in the backup file.</small>`;
 else{const c=unique().filter(e=>!e.pw);h=`<h2>${c.length} flavours collected</h2>`+c.map(e=>{const k=e.brand+' '+e.flavour;return`<div class="r" style="border-left:6px solid hsl(${hue(e.flavour)} 90% 68%);padding-left:8px">${e.photo?`<img src="${esc(e.photo)}">`:''}<span style="flex:1">${esc(k)}</span><select data-k="${esc(k)}" onchange="S.rate[this.dataset.k]=this.value;keep()"><option value="">Rate</option>${[1,2,3,4,5,6,7,8,9,10].map(i=>`<option ${S.rate[k]==i?'selected':''}>${i}</option>`).join('')}</select></div>`}).join('')}
-$('m').innerHTML=h;$('n').innerHTML=['Today','Calendar','Records','Wrapped','Cards'].map(t=>`<button class="${t==tab?'go':''}" onclick="tab='${t}';form=null;view()">${t}</button>`).join('')}
+$('m').innerHTML=h;$('a').innerHTML=!form&&tab=='Today'?`<button class="go" onclick="App.camera()">Scan can</button><button onclick="open_({pw:1,brand:'Myprotein',flavour:'',scoops:1})">Pre-workout</button>`:'';$('n').innerHTML=['Today','Calendar','Records','Wrapped','Cards'].map(t=>`<button class="${t==tab?'go':''}" onclick="go('${t}')">${t}</button>`).join('')}
 function dayInfo(k){$('info').innerHTML='<h2>'+k+'</h2>'+stats(S.log.filter(e=>day(e.t)==k))}
 function open_(e){form={...e};view();scrollTo(0,0)}
 const F=(id,n,v,type='text')=>`<label>${n}<input id="${id}" type="${type}" step="any" value="${esc(v)}"></label>`;
-function edit(){const f=form,pw=f.pw;return`<h2>${pw?'Pre-workout':'Check the drink'}</h2>${f.photo?`<img src="${esc(f.photo)}">`:''}`+F('brand','Brand',f.brand)+F('flavour','Flavour',f.flavour)
+function edit(){const f=form,pw=f.pw;return`<h2>${pw?'Pre-workout':'Check the drink'}</h2>${f.guess?`<p>Looks like a can you've had before (${f.guess}% similar). Check it.</p>`:''}${f.photo?`<img src="${esc(f.photo)}">`:''}`+F('brand','Brand',f.brand)+F('flavour','Flavour',f.flavour)
 +(pw?F('per','mg caffeine per scoop (from your tub)',f.per,'number')+F('scoops','Scoops',f.scoops,'number'):F('cans','Number of cans',f.cans||1,'number')+F('each','ml per can',f.each,'number')+F('per','mg caffeine per can',f.per,'number'))
 +F('price',pw?'Price per scoop (lei)':'Price per can (lei)',f.price,'number')+F('date','When',new Date((f.t||Date.now())-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16),'datetime-local')
-+`<p><button class="go" onclick="store()">Save drink</button><button onclick="form=null;view()">Cancel</button>${f.t?'<button onclick="remove()">Delete</button>':''}`}
++`<p><button class="go" onclick="store()">Save drink</button><button onclick="closeForm()">Cancel</button>${f.t?'<button onclick="delDrink()">Delete</button>':''}`}
 function store(){const f=form,v=id=>$(id)?.value.trim()||'',num=id=>Math.max(0,+v(id)||0),q=num(f.pw?'scoops':'cans');
 if(!v('brand')||!q||!v('per')){alert('Add the brand, amount and caffeine.');return}
 let t=Date.parse(v('date'))||Date.now();while(S.log.some(e=>e.t==t&&e.t!=f.t))t++;
 const e={t,pw:f.pw?1:0,photo:f.photo,brand:v('brand'),flavour:v('flavour'),per:num('per'),each:num('each'),price:num('price'),scoops:f.pw?q:0,cans:f.pw?0:q,ml:f.pw?0:q*num('each'),mg:q*num('per'),cost:q*num('price'),raw:f.raw};
+if(f.vec&&!f.pw){const k=e.brand+'|'+e.flavour;S.seen[k]=[...(S.seen[k]||[]),f.vec].slice(-3)}
 S.log=S.log.filter(x=>x.t!=f.t).concat(e).sort((a,b)=>a.t-b.t);keep();form=null;view()}
-function remove(){if(confirm('Delete this drink?')){S.log=S.log.filter(e=>e.t!=form.t);keep();form=null;view()}}
+function delDrink(){if(confirm('Delete this drink?')){S.log=S.log.filter(e=>e.t!=form.t);keep();form=null;view()}}
 function again(t){const e=S.log.find(x=>x.t==t);open_({...e,t:0,photo:''})}
-function scanned(text,photo){const s=text.toLowerCase().replace(/,/g,'.');
+function scanned(text,photo,v){const vec=v?JSON.parse(v):null;const s=text.toLowerCase().replace(/,/g,'.');
 const words=x=>new Set((x||'').match(/[a-z]{3,}/g)||[]),w=words(s);
 const match=unique().find(e=>{const r=[...words(e.raw)];return r.length>2&&r.filter(x=>w.has(x)).length/r.length>.7});
-if(match)return open_({...match,t:0,photo,cans:1,raw:s});
+if(match)return open_({...match,t:0,photo,cans:1,raw:s,vec});
 const brand=['Red Bull','Monster','Hell','Rockstar','Burn','Prime','Celsius','Reign','Relentless'].find(b=>new RegExp('\\b'+b.toLowerCase()+'\\b').test(s))||'';
 const flavour=['sugarfree','zero','ultra white','mango','watermelon','peach','apple','berry','tropical','pipeline punch','original','classic'].find(x=>s.includes(x))||'';
+let near,score=.75;if(vec)for(const e of unique().filter(e=>!e.pw))for(const o of S.seen[e.brand+'|'+e.flavour]||[]){const n=sim(vec,o);if(n>score){score=n;near=e}}
+if(near&&(!brand||brand==near.brand))return open_({...near,t:0,photo,cans:1,raw:s,vec,guess:Math.round(score*100)});
 const each=+(s.match(/\b(250|330|355|400|473|500)\s*ml/)?.[1]||0);
 const r=+(s.match(/(\d{2})\s*mg\s*(\/|per)\s*100/)?.[1]||0);
-open_({photo,brand,flavour,each:each||'',per:r&&each?Math.round(r*each/100):'',cans:1,raw:s})}
+open_({vec,photo,brand,flavour,each:each||'',per:r&&each?Math.round(r*each/100):'',cans:1,raw:s})}
 function restore(d){try{const x=JSON.parse(d);if(!Array.isArray(x.log))throw 0;if(confirm('Replace your history with this backup?')){S=x;keep();view()}}catch(e){alert('That file is not an Energy Max backup.')}}
 view();
 </script>

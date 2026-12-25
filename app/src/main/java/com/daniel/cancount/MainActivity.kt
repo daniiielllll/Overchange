@@ -10,6 +10,12 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import org.json.JSONObject
+import org.json.JSONArray
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.vision.imageembedder.ImageEmbedder
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -34,14 +40,30 @@ class MainActivity : ComponentActivity() {
   private fun js(fn: String, vararg a: String) =
     web.evaluateJavascript("$fn(${a.joinToString(",") { JSONObject.quote(it) }})", null)
 
+  private val embedder by lazy {
+    ImageEmbedder.createFromOptions(this, ImageEmbedder.ImageEmbedderOptions.builder()
+      .setBaseOptions(BaseOptions.builder().setModelAssetPath("embed.tflite").build())
+      .setL2Normalize(true).setQuantize(true).build())
+  }
+
+  private fun look(f: File): String = try {
+    val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)) { d, info, _ ->
+      d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+      d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 1000))
+    }.copy(Bitmap.Config.ARGB_8888, false)
+    val v = embedder.embed(BitmapImageBuilder(bmp).build()).embeddingResult().embeddings()[0].quantizedEmbedding()
+    JSONArray(v.map { it.toInt() }).toString()
+  } catch (e: Exception) { "" }
+
   private fun read(f: File) {
+    val vec = look(f)
     val path = Uri.fromFile(f).toString()
     try {
       TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         .process(InputImage.fromFilePath(this, Uri.fromFile(f)))
-        .addOnSuccessListener { js("scanned", it.text, path) }
-        .addOnFailureListener { js("scanned", "", path) }
-    } catch (e: Exception) { js("scanned", "", path) }
+        .addOnSuccessListener { js("scanned", it.text, path, vec) }
+        .addOnFailureListener { js("scanned", "", path, vec) }
+    } catch (e: Exception) { js("scanned", "", path, vec) }
   }
 
   override fun onCreate(b: Bundle?) {
