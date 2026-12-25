@@ -41,8 +41,10 @@ input,select{background:var(--card)}.heat i{border-radius:10px}
 #sheet>div{width:100%;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:26px;padding:14px;animation:up .28s cubic-bezier(.2,.9,.3,1)}#sheet>div>button{display:block;width:100%;margin:6px 0;padding:15px}@keyframes up{from{transform:translateY(60%);opacity:0}}
 .ring{width:170px;height:170px}.ring h1{font-size:34px}.pair{display:flex;justify-content:center;gap:36px;margin-top:12px}.pair b{display:block;font-size:22px}
 .week{display:flex;gap:8px;height:96px;margin-top:8px}.week div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:12px;gap:4px}.week i{width:100%;min-height:5px;border-radius:7px;background:var(--line)}.week .has i{background:var(--a)}.week .now{font-weight:700;color:var(--a)}
+.facts h2{margin:0 0 4px;border-bottom-width:6px}.facts h1{font-size:46px}.facts .r{align-items:center;font-size:18px}.facts .r:last-child{border:0}nav button{font-size:12px}.heat i.sel{outline:3px solid var(--a)}header span button{margin-left:4px;padding:9px 12px}
+.still *,.still *::before{animation:none!important;transition:none!important}
 </style>
-<div id="msg"></div><header>Voltlog<button onclick="go('Themes')">Themes</button></header><nav id="n"></nav><main id="m"></main><div id="a"></div><div id="sheet" onclick="if(event.target==this)shut()"></div>
+<div id="msg"></div><header>Voltlog<span><button onclick="go('Themes')">Themes</button><button onclick="go('Settings')">Settings</button></span></header><nav id="n"></nav><main id="m"></main><div id="a"></div><div id="sheet" onclick="if(event.target==this)shut()"></div>
 <script>window.onerror=m=>{document.getElementById('msg').textContent='Something went wrong: '+m};
 let S={log:[],rate:{}},bad=false,tab='Today',form=null,P=new Date();P.setDate(1);
 try{if(localStorage.cc){const x=JSON.parse(localStorage.cc);if(!Array.isArray(x.log))throw 0;S=x}}catch(e){bad=true;localStorage.cc_bad=localStorage.cc}
@@ -51,7 +53,7 @@ const $=id=>document.getElementById(id),keep=()=>{try{localStorage.cc=JSON.strin
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const day=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const sum=(l,k)=>l.reduce((a,e)=>a+e[k],0),row=(a,b)=>`<div class="r"><span>${a}</span><b>${b}</b></div>`;
-const stats=l=>row('Cans',sum(l,'cans'))+row('Litres',(sum(l,'ml')/1000).toFixed(2))+row('Caffeine',Math.round(sum(l,'mg'))+' mg')+row('Spent',sum(l,'cost').toFixed(2)+' lei');
+const stats=l=>row('Cans',sum(l,'cans'))+row('Quantity (litres)',(sum(l,'ml')/1000).toFixed(2))+row('Caffeine',Math.round(sum(l,'mg'))+' mg')+row('Spent',sum(l,'cost').toFixed(2)+' '+cur());
 const group=(l,f)=>l.reduce((o,e)=>((o[f(e)]??=[]).push(e),o),{});
 const topOf=(l,f)=>Object.entries(group(l.filter(e=>!e.pw),f)).sort((a,b)=>sum(b[1],'cans')-sum(a[1],'cans'))[0]?.[0]||'none yet';
 const hue=s=>[...String(s)].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360;
@@ -71,8 +73,8 @@ const tile=(n,v)=>`<div class="card"><b>${v}</b>${n}</div>`,name=whole?y:P.toLoc
 return`<div class="year"><button onclick="shiftY(-1)" aria-label="Previous year">‹</button>${y}<button onclick="shiftY(1)" aria-label="Next year">›</button></div><div class="months">`
 +Array.from({length:12},(_,i)=>`<button class="${!whole&&i==P.getMonth()?'go':''}" onclick="pick(${i})">${new Date(2000,i,1).toLocaleString('en',{month:'short'})}</button>`).join('')
 +`<button class="wide ${whole?'go':''}" onclick="pick(-1)">Whole year</button></div><div class="card hero">${name}<h1>${sum(l,'cans')}</h1>cans</div>`
-+(l.length?`<div class="tiles">${tile('litres',(sum(l,'ml')/1000).toFixed(2))+tile('mg caffeine',Math.round(sum(l,'mg')))+tile('lei spent',sum(l,'cost').toFixed(2))}</div><div class="card">`+row('Top brand',esc(topOf(l,e=>e.brand)))+row('Top flavour',esc(topOf(l,e=>e.flavour)))+row('Biggest day',d[0]+', '+Math.round(sum(d[1],'mg'))+' mg')+'</div>':'<p>Nothing logged here. Pick another month.</p>')
-+`<h2>Backup</h2><button onclick="App.export(JSON.stringify(S))">Export</button><button onclick="App.restore()">Restore</button><p><small>The backup includes your photos.</small>`}
++(l.length?`<div class="tiles">${tile('litres quantity',(sum(l,'ml')/1000).toFixed(2))+tile('mg caffeine',Math.round(sum(l,'mg')))+tile(cur()+' spent',sum(l,'cost').toFixed(2))}</div><div class="card">`+row('Top brand',esc(topOf(l,e=>e.brand)))+row('Top flavour',esc(topOf(l,e=>e.flavour)))+row('Biggest day',d[0]+', '+Math.round(sum(d[1],'mg'))+' mg')+'</div>':'<p>Nothing logged here. Pick another month.</p>')
+}
 const key=e=>[e.pw,e.brand,e.flavour,e.each].join('|').toLowerCase(),uses=e=>S.log.filter(x=>key(x)==key(e)).length;
 const unique=()=>Object.values(Object.fromEntries(S.log.map(e=>[key(e),e])));
 function move(m){P.setMonth(P.getMonth()+m);view()}
@@ -86,32 +88,35 @@ const THEMES={"Frost White": ["f4f6f8", "ffffff", "14171c", "59616d", "14171c", 
 function applyTheme(){const c=THEMES[S.theme]||THEMES['Frost White'];['bg','card','fg','mute','a','on','line'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,'#'+c[i]))}
 function setStripe(){const c=THEMES[S.theme]||THEMES['Frost White'];document.documentElement.style.setProperty('--stripe','#'+(c[7]||c[4]))}
 function setTheme(n){S.theme=n;keep();go('Today');scrollTo(0,0)}
-const themeList=()=>'<h2>Themes</h2><div class="themes">'+Object.entries(THEMES).map(([n,c])=>{const box=`display:block;background:#${c[1]};border-radius:12px;margin-top:5px;padding:6px;text-align:center`;return`<button onclick="setTheme('${n}')" style="background:#${c[0]};color:#${c[2]};border:2px solid #${c[S.theme==n?4:6]};border-radius:20px;font-size:11px">${n}${S.theme==n?' ✓':''}<span style="${box};border-top:3px solid #${c[7]||c[4]}"><span style="display:grid;place-content:center;width:70px;height:70px;margin:auto;border-radius:50%;font-weight:700;font-size:14px;background:radial-gradient(closest-side,#${c[1]} 78%,transparent 80%),conic-gradient(#${c[4]} 60%,#${c[6]} 0)">240 mg</span>2 cans · 750 ml</span><span style="${box};color:#${c[4]};letter-spacing:3px">▂▅▁▇▃▁▁</span><span style="${box};background:#${c[4]};color:#${c[5]};font-weight:700">Add can</span></button>`}).join('')+'</div>';
+const themeList=()=>'<h2>Themes</h2><div class="themes">'+Object.entries(THEMES).map(([n,c])=>{const box=`display:block;background:#${c[1]};border-radius:12px;margin-top:5px;padding:6px;text-align:center`;return`<button onclick="setTheme('${n}')" style="background:#${c[0]};color:#${c[2]};border:2px solid #${c[S.theme==n?4:6]};border-radius:20px;font-size:11px">${n}${S.theme==n?' ✓':''}<span style="${box};border-top:3px solid #${c[7]||c[4]}"><b style="display:block;font-size:13px;text-align:left;border-bottom:3px solid #${c[4]}">Today</b><b style="font-size:20px;color:#${c[4]}">240 mg</b>Cans 2 · Quantity 750 ml</span><span style="${box};color:#${c[4]};letter-spacing:3px">▂▅▁▇▃▁▁</span><span style="${box};background:#${c[4]};color:#${c[5]};font-weight:700">Add can</span></button>`}).join('')+'</div>';
 function recent(){const now=new Date(),mon=(now.getDay()+6)%7,v=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-mon+i);return sum(S.log.filter(e=>day(e.t)==day(d)),'mg')}),max=Math.max(1,...v);
 return'<div class="card">This week<div class="week">'+v.map((x,i)=>`<div class="${x?'has':''} ${i==mon?'now':''}"><i style="height:${x/max*68}px"></i>${'MTWTFSS'[i]}</div>`).join('')+'</div></div>'}
 function closeForm(){form=null;view()}
-function go(t){tab=t;closeForm()}
-let shown='',mgShown=0,shownN=40;
-function view(){const screen=form?'form':tab,TABS=['Today','Calendar','Records','Wrapped','Cards'],moved=screen!=shown,dir=TABS.indexOf(screen)<TABS.indexOf(shown)?'rev':'fwd';shown=screen;const today=S.log.filter(e=>day(e.t)==day(Date.now())),last=[...S.log].reverse().find(e=>!e.pw);
-applyTheme();setStripe();let h='';
+function go(t){tab=t;sel='';closeForm()}
+let shown='',mgShown=0,sel='',brandF='All';
+const cur=()=>S.cur||'lei';
+const items=l=>[...l].reverse().map(e=>`<div class="item">${e.photo?`<img src="${esc(e.photo)}">`:''}<span style="flex:1">${esc(e.brand)} ${esc(e.flavour)}<br><small>${Math.round(e.mg)} mg caffeine</small></span><button onclick="open_(S.log.find(x=>x.t==${e.t}))">Edit</button></div>`).join('');
+function view(){const screen=form?'form':tab,TABS=['Today','Calendar','Records','Wrapped','Collection'],moved=screen!=shown,dir=TABS.indexOf(screen)<TABS.indexOf(shown)?'rev':'fwd';shown=screen;const today=S.log.filter(e=>day(e.t)==day(Date.now())),last=[...S.log].reverse().find(e=>!e.pw);
+applyTheme();setStripe();document.body.classList?.toggle('still',!!S.still);let h='';
 if(form)h=form.list?pwView():edit();else if(tab=='Today'){const [run,max]=streaks();
 const mg=Math.round(sum(today,'mg'));
-h=`<div class="card hero">Today<div class="ring" style="--p:${Math.min(100,mg/4)}"><h1>${mg} mg</h1></div><div class="pair"><span><b>${sum(today,'cans')}</b>cans</span><span><b>${sum(today,'ml')}</b>ml</span></div></div><div class="card">🔥 <b>${run} day streak</b> · best ${max}</div>${recent()}`
-+row('Spent today',sum(today,'cost').toFixed(2)+' lei')
-+`<h2>History</h2>`+S.log.slice(-shownN).reverse().map(e=>`<div class="item">${e.photo?`<img src="${esc(e.photo)}">`:''}<span style="flex:1">${esc(e.brand)} ${esc(e.flavour)}<br><small>${day(e.t)}, ${Math.round(e.mg)} mg</small></span><button onclick="open_(S.log.find(x=>x.t==${e.t}))">Edit</button></div>`).join('')+(S.log.length>shownN?'<button onclick="shownN+=40;view()">Show older</button>':'')}
+h=`<div class="card hero facts"><h2>Today</h2><div class="r"><span>Caffeine</span><h1>${mg} mg</h1></div>${row('Cans',sum(today,'cans'))+row('Quantity',sum(today,'ml')+' ml')}</div><div class="card">🔥 <b>${run} day streak</b> · best ${max}</div>${recent()}`
++row('Spent today',sum(today,'cost').toFixed(2)+' '+cur())}
 else if(tab=='Themes')h=themeList();
+else if(tab=='Settings')h=`<h2>Settings</h2><label>Currency<select onchange="S.cur=this.value;keep()">${['lei','€','$','£','Ft'].map(c=>`<option ${c==cur()?'selected':''}>${c}</option>`).join('')}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p><label>Animations<select onchange="S.still=this.value=='Off';keep();view()"><option>On</option><option ${S.still?'selected':''}>Off</option></select></label><h2>Backup</h2><button onclick="App.export(JSON.stringify(S))">Export</button><button onclick="App.restore()">Restore</button><p><small>The backup includes your photos.</small>`;
 else if(tab=='Calendar'){const d=P,m=day(d).slice(0,8),g=group(S.log,e=>day(e.t)),n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),max=Math.max(1,...Object.values(g).map(l=>sum(l,'mg')));
 h=picker()+`<h2>${P.toLocaleString('en',{month:'long',year:'numeric'})}</h2><div class="heat">`+'<i style="background:none"></i>'.repeat((new Date(d.getFullYear(),d.getMonth(),1).getDay()+6)%7);
-for(let i=1;i<=n;i++){const k=m+String(i).padStart(2,'0');h+=`<i onclick="dayInfo('${k}')"><b style="opacity:${sum(g[k]||[],'mg')/max}"></b><span>${i}</span></i>`}h+='</div><div id="info"></div>'}
-else if(tab=='Records'){h='<h2>Prediction for this year</h2><p>'+predict();for(const [n,len] of [['Daily',10],['Monthly',7],['Yearly',4]])h+=`<h2>${n} highscores</h2>`+row('Cans',best(len,'cans'))+row('ml',best(len,'ml'))+row('mg',best(len,'mg'))}
+for(let i=1;i<=n;i++){const k=m+String(i).padStart(2,'0');h+=`<i class="${k==sel?'sel':''}" onclick="dayInfo('${k}')"><b style="opacity:${sum(g[k]||[],'mg')/max}"></b><span>${i}</span></i>`}const dl=S.log.filter(e=>day(e.t)==sel);h+='</div>'+(sel.startsWith(m)?`<h2>${sel}</h2>`+(dl.length?stats(dl)+items(dl):'<p>Nothing logged this day.</p>'):'<p>Tap a day to see its history.</p>')}
+else if(tab=='Records'){h='<h2>Prediction for this year</h2><p>'+predict();for(const [n,len] of [['Daily',10],['Monthly',7],['Yearly',4]])h+=`<h2>${n} highscores</h2>`+row('Cans',best(len,'cans'))+row('Quantity',best(len,'ml'))+row('Caffeine',best(len,'mg'))}
 else if(tab=='Wrapped')h=wrapped();
-else{const c=unique().filter(e=>!e.pw);h=`<h2>${c.length} flavours collected</h2><div class="grid">`+c.map(e=>{const k=e.brand+' '+e.flavour;return`<div class="flav" style="border-color:hsl(${hue(e.flavour)} 90% 62%)">${e.photo?`<img src="${esc(e.photo)}">`:''}<p>${esc(k)}</p><select data-k="${esc(k)}" onchange="S.rate[this.dataset.k]=this.value;keep()"><option value="">Rate</option>${[1,2,3,4,5,6,7,8,9,10].map(i=>`<option ${S.rate[k]==i?'selected':''}>${i}</option>`).join('')}</select></div>`}).join('')+'</div>'}
+else{const all=unique().filter(e=>!e.pw),brands=[...new Set(all.map(e=>e.brand.trim().toUpperCase()))].sort();if(!brands.includes(brandF))brandF='All';const c=all.filter(e=>brandF=='All'||e.brand.trim().toUpperCase()==brandF);
+h=`<h2>${c.length} flavours collected</h2><div class="chips">${['All',...brands].map(b=>`<button class="${b==brandF?'go':''}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(b)}</button>`).join('')}</div><div class="grid">`+c.map(e=>{const k=e.brand+' '+e.flavour;return`<div class="flav" style="border-color:hsl(${hue(e.flavour)} 90% 62%)">${e.photo?`<img src="${esc(e.photo)}">`:''}<p>${esc(k)}</p><select data-k="${esc(k)}" onchange="S.rate[this.dataset.k]=this.value;keep()"><option value="">Rate</option>${[1,2,3,4,5,6,7,8,9,10].map(i=>`<option ${S.rate[k]==i?'selected':''}>${i}</option>`).join('')}</select></div>`}).join('')+'</div>'}
 $('m').innerHTML=h;$('a').innerHTML=!form&&tab=='Today'?`<button class="go" onclick="addMenu()">Add can</button><button onclick="pwList()">Pre-workout</button>`:'';$('n').innerHTML=TABS.map(t=>`<button class="${t==tab?'on':''}" onclick="go('${t}')">${t}</button>`).join('');
 $('n').style.setProperty('--i',Math.max(0,TABS.indexOf(tab)));$('n').style.setProperty('--o',TABS.includes(tab)?1:0);
 $('m').className='';if(moved){void $('m').offsetWidth;$('m').className=dir}
 $('m').querySelectorAll('.heat>i').forEach((e,i)=>e.style.setProperty('--d',i));
 if(screen=='Today')countUp(Math.round(sum(today,'mg')),moved)}
-function countUp(to,moved){const el=$('m').querySelector('h1'),from=moved?0:mgShown,t0=performance.now();mgShown=to;if(!el||from==to||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+function countUp(to,moved){const el=$('m').querySelector('h1'),from=moved?0:mgShown,t0=performance.now();mgShown=to;if(!el||from==to||S.still||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
 const step=t=>{const k=Math.min(1,Math.max(0,(t-t0)/600));el.textContent=Math.round(from+(to-from)*(1-(1-k)**3))+' mg';if(k<1)requestAnimationFrame(step)};step(t0)}
 let yes=null;
 function sheet(h){$('sheet').innerHTML='<div>'+h+'</div>'}
@@ -119,7 +124,7 @@ function shut(){yes=null;$('sheet').innerHTML=''}
 function ask(m,fn,label='Yes'){sheet(`<p>${esc(m)}</p><button class="go" onclick="okay()">${label}</button><button onclick="shut()">Cancel</button>`);yes=fn}
 function okay(){const f=yes;shut();f&&f()}
 function addMenu(){const l=[...S.log].reverse().find(e=>!e.pw);sheet(`<button class="go" onclick="shut();App.camera()">Scan can</button><button onclick="shut();App.gallery()">Pick from gallery</button>${l?`<button onclick="shut();again(${l.t})">Add ${esc(l.brand)} ${esc(l.flavour)} ${l.each} ml</button>`:''}<button onclick="shut();open_({})">Type it in</button><button onclick="shut()">Cancel</button>`)}
-function dayInfo(k){$('info').innerHTML='<h2>'+k+'</h2>'+stats(S.log.filter(e=>day(e.t)==k))}
+function dayInfo(k){sel=sel==k?'':k;view()}
 const pwName=p=>esc(p.brand+' '+p.flavour);
 function pwList(){S.pre??=[];if(S.pre.length)open_({list:1});else pwNew()}
 function pwNew(){open_({pw:1,brand:'',flavour:''})}
@@ -135,7 +140,7 @@ return`<h2>${pw?'Pre-workout':'Check the drink'}</h2>${f.photo?`<img src="${esc(
 +(f.read?'<p>The label matches a drink you saved. Check it.</p>':f.guess?`<p>Matches a drink you saved (${f.guess}% similar). Check it.</p>`:f.photo?'<p><b>Not sure what this is.</b> Check every field.</p>':'')
 +(f.sug||[]).map((e,i)=>`<button onclick="useSug(${i})">${esc(e.brand)} ${esc(e.flavour)} ${e.each} ml</button>`).join('')
 +F('brand','Brand',f.brand)+F('flavour','Flavour',f.flavour)+(pw?F('per','mg caffeine per scoop (from your tub)',f.per,'decimal')+F('g','Grams in one scoop (from the tub)',f.g,'decimal')+F('grams','Grams used',f.grams,'decimal'):F('cans','Number of cans',f.cans||1,'numeric')+F('each','ml per can',f.each,'numeric')+F('per','mg caffeine per can',f.per,'decimal'))
-+(pw?'':F('price','Price per can (lei)',f.price,'decimal'))+`<label>When<input id="date" type="datetime-local" value="${d}"></label><p><button class="go" onclick="store()">Save drink</button><button onclick="closeForm()">Cancel</button>${f.t?'<button onclick="delDrink()">Delete</button>':''}`}
++(pw?'':F('price','Price per can ('+cur()+')',f.price,'decimal'))+`<label>When<input id="date" type="datetime-local" value="${d}"></label><p><button class="go" onclick="store()">Save drink</button><button onclick="closeForm()">Cancel</button>${f.t?'<button onclick="delDrink()">Delete</button>':''}`}
 const val=id=>$(id)?.value.trim()||'',num=id=>Math.max(0,parseFloat(val(id).replace(',','.'))||0);
 function fill(){if(form.r&&!val('per')&&num('each'))$('per').value=Math.round(form.r*num('each')/100);const m=[...S.log].reverse().find(e=>e.brand.toLowerCase()==val('brand').toLowerCase()&&e.flavour.toLowerCase()==val('flavour').toLowerCase()&&(!val('each')||e.each==num('each')));if(m)for(const k of ['each','per','price'])if($(k)&&!val(k)&&m[k])$(k).value=m[k]}
 function useSug(i){const e=form.sug[i];form={...e,read:false,t:0,photo:form.photo,raw:form.raw,vec:form.vec,cans:1,guess:0,sug:[]};view()}
