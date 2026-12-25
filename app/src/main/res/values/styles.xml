@@ -1,3 +1,0 @@
-<resources>
-  <style name="Theme.Overcharge" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/volt_bg</item></style>
-</resources>
