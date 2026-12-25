@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
     web.addJavascriptInterface(object {
       @JavascriptInterface fun camera() = runOnUiThread {
         getSharedPreferences("p", 0).edit().putString("shot", "${System.currentTimeMillis()}.jpg").commit()
-        camera.launch(FileProvider.getUriForFile(this@MainActivity, "$packageName.files", shot))
+        try { camera.launch(FileProvider.getUriForFile(this@MainActivity, "$packageName.files", shot)) } catch (e: Exception) { js("note", "No camera app found") }
       }
       @JavascriptInterface fun gallery() = runOnUiThread { gallery.launch("image/*") }
       @JavascriptInterface fun export(d: String) = runOnUiThread { backup = d; save.launch("energymax-backup.json") }

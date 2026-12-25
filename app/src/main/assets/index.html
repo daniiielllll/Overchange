@@ -37,13 +37,17 @@ header{font-style:normal;letter-spacing:-.5px}header button{font-size:14px;borde
 .year{display:flex;justify-content:space-between;align-items:center;font-size:22px;font-weight:700;margin:6px 0}
 input,select{background:var(--card)}.heat i{border-radius:10px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.flav{background:var(--card);border-radius:20px;padding:12px;border-top:6px solid}.flav img{width:100%;height:110px}.flav select{width:100%;margin-top:6px}
+#sheet{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-end;z-index:8;padding:12px}#sheet:empty{display:none}
+#sheet>div{width:100%;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:26px;padding:14px;animation:up .28s cubic-bezier(.2,.9,.3,1)}#sheet>div>button{display:block;width:100%;margin:6px 0;padding:15px}@keyframes up{from{transform:translateY(60%);opacity:0}}
+.ring{width:170px;height:170px}.ring h1{font-size:34px}.pair{display:flex;justify-content:center;gap:36px;margin-top:12px}.pair b{display:block;font-size:22px}
+.week{display:flex;gap:8px;height:96px;margin-top:8px}.week div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:12px;gap:4px}.week i{width:100%;min-height:5px;border-radius:7px;background:var(--line)}.week .has i{background:var(--a)}.week .now{font-weight:700;color:var(--a)}
 </style>
-<div id="msg"></div><header>Voltlog<button onclick="go('Themes')">Themes</button></header><nav id="n"></nav><main id="m"></main><div id="a"></div>
+<div id="msg"></div><header>Voltlog<button onclick="go('Themes')">Themes</button></header><nav id="n"></nav><main id="m"></main><div id="a"></div><div id="sheet" onclick="if(event.target==this)shut()"></div>
 <script>window.onerror=m=>{document.getElementById('msg').textContent='Something went wrong: '+m};
 let S={log:[],rate:{}},bad=false,tab='Today',form=null,P=new Date();P.setDate(1);
 try{if(localStorage.cc){const x=JSON.parse(localStorage.cc);if(!Array.isArray(x.log))throw 0;S=x}}catch(e){bad=true;localStorage.cc_bad=localStorage.cc}
 S.seen??={};S.rate??={};
-const $=id=>document.getElementById(id),keep=()=>{try{localStorage.cc=JSON.stringify(S)}catch(e){alert('Storage is full. Export a backup now.')}};
+const $=id=>document.getElementById(id),keep=()=>{try{localStorage.cc=JSON.stringify(S)}catch(e){note('Storage is full. Export a backup now.')}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const day=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const sum=(l,k)=>l.reduce((a,e)=>a+e[k],0),row=(a,b)=>`<div class="r"><span>${a}</span><b>${b}</b></div>`;
@@ -81,21 +85,20 @@ const sim=(a,b)=>{let d=0,x=0,y=0;a.forEach((v,i)=>{d+=v*b[i];x+=v*v;y+=b[i]*b[i
 const THEMES={"Frost White": ["f4f6f8", "ffffff", "14171c", "59616d", "14171c", "ffffff", "c9d1da"], "Black": ["0c0e11", "1a1e24", "f2f5f8", "a5aebb", "7dff4f", "0c0e11", "39414c"], "Mango": ["fff3df", "ffffff", "2b1800", "76521f", "b85200", "ffffff", "f0cf9c"], "Pink": ["fdf0f5", "ffffff", "300a1c", "80485f", "c2185b", "ffffff", "efc2d4"], "Blue": ["eaf5fd", "ffffff", "06243d", "40627d", "0a66b7", "ffffff", "bcdaf0"], "Red Bull Original": ["0b1f5e", "15307d", "ffffff", "c3cdea", "ffcc00", "0b1f5e", "5a6db0", "db0a40"], "Red Bull Watermelon": ["8c0f22", "a8172d", "ffffff", "ffd3d8", "ffffff", "a8172d", "d9606f", "7ac943"], "Red Bull Tropical": ["f7cf1d", "fff4bf", "1c1800", "5c5000", "0b1f5e", "ffffff", "d6ad00", "db0a40"], "Hell Classic": ["0b0a0a", "1a1415", "ffffff", "c9b8ba", "e3111e", "ffffff", "4a2227", "e3111e"], "Hell Watermelon": ["0f2417", "193622", "f0fff4", "a8cdb3", "ff6b7d", "1a0508", "3d6b4b"], "Hell Apple": ["f1fbe4", "ffffff", "17280a", "4f6638", "3d7a0f", "ffffff", "c4e39a"], "Kong Classic": ["0d0d0d", "1c1c1c", "ffffff", "c2b4b4", "ff2a2a", "14050a", "5a1a1a"], "Kong Tropical": ["fff1c9", "fffaf0", "2a1400", "74501c", "b84a00", "ffffff", "f2c66d", "1f9d55"], "Kong Cassis": ["1c0b33", "2c1450", "f6efff", "c6b0e6", "b06cff", "14051f", "53308a"]};
 function applyTheme(){const c=THEMES[S.theme]||THEMES['Frost White'];['bg','card','fg','mute','a','on','line'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,'#'+c[i]))}
 function setStripe(){const c=THEMES[S.theme]||THEMES['Frost White'];document.documentElement.style.setProperty('--stripe','#'+(c[7]||c[4]))}
-function setTheme(n){S.theme=n;keep();view()}
-const themeList=()=>'<h2>Themes</h2><div class="themes">'+Object.entries(THEMES).map(([n,c])=>{const box=`background:#${c[1]};border:1px solid #${c[6]};border-radius:6px;margin-top:4px;padding:4px`;return`<button onclick="setTheme('${n}')" style="background:#${c[0]};color:#${c[2]};border:2px solid #${c[S.theme==n?4:6]};font-size:11px">${n}${S.theme==n?' ✓':''}<span style="display:block;${box};text-align:center">Today<b>240 mg</b></span><span style="display:flex;gap:3px">${['2 cans','750 ml','12 days'].map(x=>`<span style="flex:1;${box}">${x}</span>`).join('')}</span><span style="display:block;${box};color:#${c[4]};letter-spacing:2px">■■□■■■□<br>■□■■□■■</span><i style="background:#${c[4]};color:#${c[5]};height:auto;text-align:center;font-style:normal;padding:4px">Scan can</i></button>`}).join('')+'</div>';
-function recent(){const g=group(S.log,e=>day(e.t));let h='<div class="card">Last 4 weeks<div class="heat">';const max=Math.max(1,...Object.values(g).map(l=>sum(l,'mg')));
-for(let i=27;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=day(d);h+=`<i><b style="opacity:${sum(g[k]||[],'mg')/max}"></b></i>`}return h+'</div></div>'}
+function setTheme(n){S.theme=n;keep();go('Today');scrollTo(0,0)}
+const themeList=()=>'<h2>Themes</h2><div class="themes">'+Object.entries(THEMES).map(([n,c])=>{const box=`display:block;background:#${c[1]};border-radius:12px;margin-top:5px;padding:6px;text-align:center`;return`<button onclick="setTheme('${n}')" style="background:#${c[0]};color:#${c[2]};border:2px solid #${c[S.theme==n?4:6]};border-radius:20px;font-size:11px">${n}${S.theme==n?' ✓':''}<span style="${box};border-top:3px solid #${c[7]||c[4]}"><span style="display:grid;place-content:center;width:70px;height:70px;margin:auto;border-radius:50%;font-weight:700;font-size:14px;background:radial-gradient(closest-side,#${c[1]} 78%,transparent 80%),conic-gradient(#${c[4]} 60%,#${c[6]} 0)">240 mg</span>2 cans · 750 ml</span><span style="${box};color:#${c[4]};letter-spacing:3px">▂▅▁▇▃▁▁</span><span style="${box};background:#${c[4]};color:#${c[5]};font-weight:700">Add can</span></button>`}).join('')+'</div>';
+function recent(){const now=new Date(),mon=(now.getDay()+6)%7,v=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-mon+i);return sum(S.log.filter(e=>day(e.t)==day(d)),'mg')}),max=Math.max(1,...v);
+return'<div class="card">This week<div class="week">'+v.map((x,i)=>`<div class="${x?'has':''} ${i==mon?'now':''}"><i style="height:${x/max*68}px"></i>${'MTWTFSS'[i]}</div>`).join('')+'</div></div>'}
 function closeForm(){form=null;view()}
 function go(t){tab=t;closeForm()}
-let shown='',mgShown=0;
+let shown='',mgShown=0,shownN=40;
 function view(){const screen=form?'form':tab,TABS=['Today','Calendar','Records','Wrapped','Cards'],moved=screen!=shown,dir=TABS.indexOf(screen)<TABS.indexOf(shown)?'rev':'fwd';shown=screen;const today=S.log.filter(e=>day(e.t)==day(Date.now())),last=[...S.log].reverse().find(e=>!e.pw);
 applyTheme();setStripe();let h='';
 if(form)h=form.list?pwView():edit();else if(tab=='Today'){const [run,max]=streaks();
-const now=S.log.reduce((x,e)=>x+(e.t<=Date.now()?e.mg*.5**((Date.now()-e.t)/18e6):0),0),tile=(n,v)=>`<div class="card"><b>${v}</b>${n}</div>`;
-h=`<div class="card hero"><div class="ring" style="--p:${Math.min(100,sum(today,'mg')/4)}"><h1>${Math.round(sum(today,'mg'))} mg</h1><small>today</small></div></div><div class="tiles">${tile('cans',sum(today,'cans'))+tile('ml',sum(today,'ml'))+tile('day streak',run)}</div>${recent()}<button onclick="App.gallery()">Pick photo</button><button onclick="open_({})">Type it in</button><div class="chips">`
-+unique().sort((a,b)=>uses(b)-uses(a)).slice(0,8).map(e=>`<button onclick="again(${e.t})">+ ${esc(e.brand)} ${esc(e.flavour)} ${e.each||''}</button>`).join('')+'</div>'
-+row('Longest streak',max+' days')+row('Caffeine still in you (estimate)',Math.round(now)+' mg')+row('Spent today',sum(today,'cost').toFixed(2)+' lei')
-+`<h2>History</h2>`+S.log.slice(-40).reverse().map(e=>`<div class="item">${e.photo?`<img src="${esc(e.photo)}">`:''}<span style="flex:1">${esc(e.brand)} ${esc(e.flavour)}<br><small>${day(e.t)}, ${Math.round(e.mg)} mg</small></span><button onclick="open_(S.log.find(x=>x.t==${e.t}))">Edit</button></div>`).join('')}
+const mg=Math.round(sum(today,'mg'));
+h=`<div class="card hero">Today<div class="ring" style="--p:${Math.min(100,mg/4)}"><h1>${mg} mg</h1></div><div class="pair"><span><b>${sum(today,'cans')}</b>cans</span><span><b>${sum(today,'ml')}</b>ml</span></div></div><div class="card">🔥 <b>${run} day streak</b> · best ${max}</div>${recent()}`
++row('Spent today',sum(today,'cost').toFixed(2)+' lei')
++`<h2>History</h2>`+S.log.slice(-shownN).reverse().map(e=>`<div class="item">${e.photo?`<img src="${esc(e.photo)}">`:''}<span style="flex:1">${esc(e.brand)} ${esc(e.flavour)}<br><small>${day(e.t)}, ${Math.round(e.mg)} mg</small></span><button onclick="open_(S.log.find(x=>x.t==${e.t}))">Edit</button></div>`).join('')+(S.log.length>shownN?'<button onclick="shownN+=40;view()">Show older</button>':'')}
 else if(tab=='Themes')h=themeList();
 else if(tab=='Calendar'){const d=P,m=day(d).slice(0,8),g=group(S.log,e=>day(e.t)),n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),max=Math.max(1,...Object.values(g).map(l=>sum(l,'mg')));
 h=picker()+`<h2>${P.toLocaleString('en',{month:'long',year:'numeric'})}</h2><div class="heat">`+'<i style="background:none"></i>'.repeat((new Date(d.getFullYear(),d.getMonth(),1).getDay()+6)%7);
@@ -103,52 +106,58 @@ for(let i=1;i<=n;i++){const k=m+String(i).padStart(2,'0');h+=`<i onclick="dayInf
 else if(tab=='Records'){h='<h2>Prediction for this year</h2><p>'+predict();for(const [n,len] of [['Daily',10],['Monthly',7],['Yearly',4]])h+=`<h2>${n} highscores</h2>`+row('Cans',best(len,'cans'))+row('ml',best(len,'ml'))+row('mg',best(len,'mg'))}
 else if(tab=='Wrapped')h=wrapped();
 else{const c=unique().filter(e=>!e.pw);h=`<h2>${c.length} flavours collected</h2><div class="grid">`+c.map(e=>{const k=e.brand+' '+e.flavour;return`<div class="flav" style="border-color:hsl(${hue(e.flavour)} 90% 62%)">${e.photo?`<img src="${esc(e.photo)}">`:''}<p>${esc(k)}</p><select data-k="${esc(k)}" onchange="S.rate[this.dataset.k]=this.value;keep()"><option value="">Rate</option>${[1,2,3,4,5,6,7,8,9,10].map(i=>`<option ${S.rate[k]==i?'selected':''}>${i}</option>`).join('')}</select></div>`}).join('')+'</div>'}
-$('m').innerHTML=h;$('a').innerHTML=!form&&tab=='Today'?`<button class="go" onclick="App.camera()">Scan can</button><button onclick="pwList()">Pre-workout</button>`:'';$('n').innerHTML=TABS.map(t=>`<button class="${t==tab?'on':''}" onclick="go('${t}')">${t}</button>`).join('');
+$('m').innerHTML=h;$('a').innerHTML=!form&&tab=='Today'?`<button class="go" onclick="addMenu()">Add can</button><button onclick="pwList()">Pre-workout</button>`:'';$('n').innerHTML=TABS.map(t=>`<button class="${t==tab?'on':''}" onclick="go('${t}')">${t}</button>`).join('');
 $('n').style.setProperty('--i',Math.max(0,TABS.indexOf(tab)));$('n').style.setProperty('--o',TABS.includes(tab)?1:0);
 $('m').className='';if(moved){void $('m').offsetWidth;$('m').className=dir}
 $('m').querySelectorAll('.heat>i').forEach((e,i)=>e.style.setProperty('--d',i));
 if(screen=='Today')countUp(Math.round(sum(today,'mg')),moved)}
 function countUp(to,moved){const el=$('m').querySelector('h1'),from=moved?0:mgShown,t0=performance.now();mgShown=to;if(!el||from==to||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
 const step=t=>{const k=Math.min(1,Math.max(0,(t-t0)/600));el.textContent=Math.round(from+(to-from)*(1-(1-k)**3))+' mg';if(k<1)requestAnimationFrame(step)};step(t0)}
+let yes=null;
+function sheet(h){$('sheet').innerHTML='<div>'+h+'</div>'}
+function shut(){yes=null;$('sheet').innerHTML=''}
+function ask(m,fn,label='Yes'){sheet(`<p>${esc(m)}</p><button class="go" onclick="okay()">${label}</button><button onclick="shut()">Cancel</button>`);yes=fn}
+function okay(){const f=yes;shut();f&&f()}
+function addMenu(){const l=[...S.log].reverse().find(e=>!e.pw);sheet(`<button class="go" onclick="shut();App.camera()">Scan can</button><button onclick="shut();App.gallery()">Pick from gallery</button>${l?`<button onclick="shut();again(${l.t})">Add ${esc(l.brand)} ${esc(l.flavour)} ${l.each} ml</button>`:''}<button onclick="shut();open_({})">Type it in</button><button onclick="shut()">Cancel</button>`)}
 function dayInfo(k){$('info').innerHTML='<h2>'+k+'</h2>'+stats(S.log.filter(e=>day(e.t)==k))}
 const pwName=p=>esc(p.brand+' '+p.flavour);
 function pwList(){S.pre??=[];if(S.pre.length)open_({list:1});else pwNew()}
 function pwNew(){open_({pw:1,brand:'',flavour:''})}
 function pwView(){return'<h2>Pre-workout</h2>'+S.pre.map((p,i)=>`<div class="item"><button class="go" style="flex:1" onclick="pwUse(${i})">${pwName(p)}<br><small>${p.per} mg per ${p.g} g</small></button><button onclick="pwDel(${i})">Remove</button></div>`).join('')+'<button onclick="pwNew()">Add a new one</button><button onclick="closeForm()">Cancel</button>'}
 function pwUse(i){open_({...S.pre[i],pw:1,quick:1})}
-function pwDel(i){if(confirm('Remove this saved pre-workout? Your history stays.')){S.pre.splice(i,1);keep();pwList();if(!S.pre.length)go('Today')}}
+function pwDel(i){ask('Remove this saved pre-workout? Your history stays.',()=>{S.pre.splice(i,1);keep();S.pre.length?pwList():go('Today')},'Remove')}
 function open_(e){form={...e};view();scrollTo(0,0)}
 const F=(id,n,v,mode='text')=>`<label>${n}<input id="${id}" inputmode="${mode}" value="${esc(v)}" onchange="fill()"></label>`;
 const local=t=>new Date(t-new Date(t).getTimezoneOffset()*6e4).toISOString().slice(0,16);
 function edit(){const f=form,pw=f.pw,d=local(f.t||Date.now());f.d0=d;
-if(f.quick&&!f.t){const h=(id,v)=>`<input type="hidden" id="${id}" value="${esc(v)}">`;return`<h2>${pwName(f)}</h2><p>${f.per} mg caffeine per ${f.g} g</p>${h('brand',f.brand)+h('flavour',f.flavour)+h('per',f.per)+h('g',f.g)+h('price',f.price||'')}`+F('grams','Grams used','','decimal')+`<label>When<input id="date" type="datetime-local" value="${d}"></label><p><button class="go" onclick="store()">Save</button><button onclick="pwList()">Back</button>`}
+if(f.quick&&!f.t){const h=(id,v)=>`<input type="hidden" id="${id}" value="${esc(v)}">`;return`<h2>${pwName(f)}</h2><p>${f.per} mg caffeine per ${f.g} g</p>${h('brand',f.brand)+h('flavour',f.flavour)+h('per',f.per)+h('g',f.g)}`+F('grams','Grams used','','decimal')+`<label>When<input id="date" type="datetime-local" value="${d}"></label><p><button class="go" onclick="store()">Save</button><button onclick="pwList()">Back</button>`}
 return`<h2>${pw?'Pre-workout':'Check the drink'}</h2>${f.photo?`<img src="${esc(f.photo)}">`:''}`
 +(f.read?'<p>The label matches a drink you saved. Check it.</p>':f.guess?`<p>Matches a drink you saved (${f.guess}% similar). Check it.</p>`:f.photo?'<p><b>Not sure what this is.</b> Check every field.</p>':'')
 +(f.sug||[]).map((e,i)=>`<button onclick="useSug(${i})">${esc(e.brand)} ${esc(e.flavour)} ${e.each} ml</button>`).join('')
 +F('brand','Brand',f.brand)+F('flavour','Flavour',f.flavour)+(pw?F('per','mg caffeine per scoop (from your tub)',f.per,'decimal')+F('g','Grams in one scoop (from the tub)',f.g,'decimal')+F('grams','Grams used',f.grams,'decimal'):F('cans','Number of cans',f.cans||1,'numeric')+F('each','ml per can',f.each,'numeric')+F('per','mg caffeine per can',f.per,'decimal'))
-+F('price',pw?'Price per scoop (lei)':'Price per can (lei)',f.price,'decimal')+`<label>When<input id="date" type="datetime-local" value="${d}"></label><p><button class="go" onclick="store()">Save drink</button><button onclick="closeForm()">Cancel</button>${f.t?'<button onclick="delDrink()">Delete</button>':''}`}
++(pw?'':F('price','Price per can (lei)',f.price,'decimal'))+`<label>When<input id="date" type="datetime-local" value="${d}"></label><p><button class="go" onclick="store()">Save drink</button><button onclick="closeForm()">Cancel</button>${f.t?'<button onclick="delDrink()">Delete</button>':''}`}
 const val=id=>$(id)?.value.trim()||'',num=id=>Math.max(0,parseFloat(val(id).replace(',','.'))||0);
 function fill(){if(form.r&&!val('per')&&num('each'))$('per').value=Math.round(form.r*num('each')/100);const m=[...S.log].reverse().find(e=>e.brand.toLowerCase()==val('brand').toLowerCase()&&e.flavour.toLowerCase()==val('flavour').toLowerCase()&&(!val('each')||e.each==num('each')));if(m)for(const k of ['each','per','price'])if($(k)&&!val(k)&&m[k])$(k).value=m[k]}
 function useSug(i){const e=form.sug[i];form={...e,read:false,t:0,photo:form.photo,raw:form.raw,vec:form.vec,cans:1,guess:0,sug:[]};view()}
-function store(){const f=form,g=num('g'),grams=num('grams'),q=f.pw?(g?grams/g:0):num('cans'),per=num('per'),each=num('each');
-if(!val('brand')||!q||!per)return alert(f.pw?'Add the brand, caffeine, grams per scoop and grams used.':'Add the brand, amount and caffeine.');
-if(f.pw&&q>2&&!confirm(grams+' g is '+q.toFixed(1)+' scoops, '+Math.round(q*per)+' mg caffeine. Is that right?'))return;
-if(q>20)return alert('That amount is over 20. Check it.');
-if(!f.pw&&(each<50||each>1000))return alert('ml per can should be between 50 and 1000.');
+function store(sure){const f=form,g=num('g'),grams=num('grams'),q=f.pw?(g?grams/g:0):num('cans'),per=num('per'),each=num('each');
+if(!val('brand')||!q||!per)return note(f.pw?'Add the brand, caffeine, grams per scoop and grams used.':'Add the brand, amount and caffeine.');
+shut();if(q>20)return note('That amount is over 20. Check it.');
+if(!f.pw&&(each<50||each>1000))return note('ml per can should be between 50 and 1000.');
 let t=f.t&&val('date')==f.d0?f.t:Date.parse(val('date'))||Date.now();
-if(t>Date.now()+3e5)return alert('The date is in the future.');
-if(per>(f.pw?400:500)&&!confirm(per+' mg is unusually high. Is it correct?'))return;
-const e={t,pw:f.pw?1:0,photo:f.photo,brand:val('brand'),flavour:val('flavour'),per,each:f.pw?0:each,price:num('price'),scoops:f.pw?q:0,g:f.pw?g:0,grams:f.pw?grams:0,cans:f.pw?0:q,ml:f.pw?0:q*each,mg:q*per,cost:q*num('price')};
-if(!f.t&&S.log.some(x=>key(x)==key(e)&&Math.abs(x.t-t)<12e4)&&!confirm('You just logged this drink. Add it again?'))return;
+if(t>Date.now()+3e5)return note('The date is in the future.');
+const warn=[];if(f.pw&&q>2)warn.push(grams+' g is '+q.toFixed(1)+' scoops, '+Math.round(q*per)+' mg caffeine.');if(per>(f.pw?400:500))warn.push(per+' mg is unusually high.');
+const e={t,pw:f.pw?1:0,photo:f.photo,brand:val('brand'),flavour:val('flavour'),per,each:f.pw?0:each,price:f.pw?0:num('price'),scoops:f.pw?q:0,g:f.pw?g:0,grams:f.pw?grams:0,cans:f.pw?0:q,ml:f.pw?0:q*each,mg:q*per,cost:f.pw?0:q*num('price')};
+if(!f.t&&S.log.some(x=>key(x)==key(e)&&Math.abs(x.t-t)<12e4))warn.push('You just logged this drink.');
+if(warn.length&&!sure)return ask(warn.join(' ')+' Save it?',()=>store(true),'Save');
 while(S.log.some(x=>x.t==e.t&&x.t!=f.t))e.t++;
 if(f.vec&&!f.pw)S.seen[key(e)]=[...(S.seen[key(e)]||[]),pack(f.vec)].slice(-6);
-if(f.pw){const p={brand:e.brand,flavour:e.flavour,per,g,price:e.price},i=(S.pre??=[]).findIndex(x=>key({...x,pw:1,each:0})==key(e));i<0?S.pre.push(p):S.pre[i]=p}
+if(f.pw){const p={brand:e.brand,flavour:e.flavour,per,g},i=(S.pre??=[]).findIndex(x=>key({...x,pw:1,each:0})==key(e));i<0?S.pre.push(p):S.pre[i]=p}
 S.log=S.log.filter(x=>x.t!=f.t).concat(e).sort((a,b)=>a.t-b.t);keep();closeForm();note('Saved')}
-function delDrink(){if(confirm('Delete this drink?')){S.log=S.log.filter(e=>e.t!=form.t);keep();form=null;view()}}
+function delDrink(){ask('Delete this drink?',()=>{S.log=S.log.filter(e=>e.t!=form.t);keep();form=null;view()},'Delete')}
 function again(t){const e=S.log.find(x=>x.t==t);open_({...e,t:0,photo:'',grams:'',quick:e.pw&&e.g?1:0})}
-function note(m){$('msg').textContent=m;setTimeout(()=>$('msg').textContent='',m=='Scanning…'?20000:2000)}
+let timer;function note(m){$('msg').textContent=m;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',m=='Scanning…'?20000:2000)}
 function busy(){note('Scanning…')}
-function back(){if(form||tab!='Today'){go('Today');return true}return false}
+function back(){if($('sheet').innerHTML){shut();return true}if(form||tab!='Today'){go('Today');return true}return false}
 const BRANDS=['Red Bull','Monster','Hell','Kong Strong','Rockstar','Burn','Prime','Celsius','Reign','Relentless','Effect','28 Black','Ghost','Tiger','Battery','Shark','Nocco'];
 const FLAVOURS=['ultra white','ultra paradise','mango loco','pipeline punch','pineapple','mango','watermelon','peach','apple','blueberry','berry','tropical','cassis','mojito','cherry','grape','coconut','lemon','original','classic','sugarfree','sugar free','zero'];
 const diet=t=>/zero|sugar ?free|ultra/i.test(t);
@@ -170,6 +179,7 @@ const label=brand&&list.filter(a=>fits(a.e));const read=!looks&&label&&label.len
 if(hit)return open_({...hit.e,t:0,photo,cans:1,raw:s,vec,guess:looks?Math.round(x.n*100):0,read:!!read,sug:list.filter(a=>a!=hit).slice(0,2).map(a=>a.e)});
 open_({r,photo,brand,flavour,each:each||'',per:r&&each?Math.round(r*each/100):'',cans:1,raw:s,vec,sug:list.slice(0,3).map(a=>a.e)})}
 function restore(d){try{const x=JSON.parse(d);if(!Array.isArray(x.log)||x.log.some(e=>!(e.t>0)||typeof e.brand!='string'||!['mg','ml','cans','cost'].every(k=>Number.isFinite(e[k]))))throw 0;
-if(confirm('Replace your history with this backup?')){x.seen??={};x.rate??={};x.log.forEach(e=>{e.t=+e.t;e.flavour=String(e.flavour||'')});S=x;keep();go('Today')}}catch(e){alert('That file is not a Voltlog or Energy Max backup.')}}
+ask('Replace your history with this backup?',()=>{x.seen??={};x.rate??={};if(!Array.isArray(x.pre))x.pre=[];x.log.forEach(e=>{e.t=+e.t;e.flavour=String(e.flavour||'')});S=x;keep();go('Today')},'Replace')}catch(e){note('That file is not a Voltlog or Energy Max backup.')}}
+document.addEventListener?.('visibilitychange',()=>{if(!document.hidden&&!form)view()});
 view();if(!bad&&window.App?.clean)App.clean(JSON.stringify(S.log.map(e=>e.photo).filter(Boolean)));if(bad)note('Saved data was unreadable. Restore a backup.');
 </script>
