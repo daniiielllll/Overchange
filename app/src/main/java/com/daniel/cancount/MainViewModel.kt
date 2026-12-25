@@ -19,7 +19,7 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
     done(ok)
   }
   fun look(json: String) {
-    Repo.io.execute { Repo.setLook(getApplication<Application>(), json) }
+    Repo.io.execute { try { Repo.setLook(getApplication<Application>(), json) } catch (e: Exception) {} }
     refreshOutside(getApplication<Application>())
   }
 }

@@ -1,6 +1,7 @@
 function closeForm() {
   form = null;
   view();
+  showUnknown();
 }
 const pwName = (p) => esc(p.brand + " " + p.flavour);
 function pwList() {
@@ -38,9 +39,21 @@ function pwDel(i) {
   );
 }
 function open_(e) {
+  // Opening something else abandons a pending barcode lookup, so its answer cannot replace this form.
+  if (waiting && e.code != waiting.code) {
+    waiting = null;
+    $("msg").textContent = "";
+  }
   form = { ...e };
-  if (form.vec) form.live ??= liveShot;
+  if (form.vec) {
+    form.live ??= liveShot;
+    form.extra ??= shotExtra;
+  }
   if (!form.t) form.tag ??= menuTag;
+  if (pending && !form.t && form.code == pending.code) {
+    form.count = pending.count;
+    pending = null;
+  }
   view();
   scrollTo(0, 0);
 }
@@ -80,6 +93,7 @@ function edit() {
         return `<button class="sug" onclick="useSug(${i})">${p ? `<img alt="" src="${esc(p)}">` : ""}${esc(e.brand)} ${esc(e.flavour)} ${e.each} ml</button>`;
       })
       .join("") +
+    (f.extra?.bad && !f.live ? "<p>Blurry or too much glare. The visual reference is only saved if this can has none.</p>" : "") +
     (f.db ? "<p>Found on Open Food Facts. Check it; your corrections are remembered.</p>" : "") +
     F("brand", "Brand", f.brand) +
     F("flavour", "Flavour", f.flavour) +
@@ -127,14 +141,18 @@ function store(sure) {
   shut();
   if (q > 20) return note("That amount is over 20. Check it.");
   if (!f.pw && (each < 50 || each > 1000)) return note("ml per can should be between 50 and 1000.");
-  let t = f.t && val("date") == f.d0 ? f.t : Date.parse(val("date")) || Date.now();
+  const kept = !!f.t && val("date") == f.d0,
+    typed = Date.parse(val("date"));
+  // A cleared or broken date must never move an old drink to today.
+  if (f.t && !kept && !(typed > 0)) return note("Pick a valid date and time.");
+  let t = kept ? f.t : typed || Date.now();
   if (t > Date.now() + 3e5) return note("The date is in the future.");
   const warn = [];
   if (f.pw && q > 2) warn.push(grams + " g is " + q.toFixed(1) + " scoops, " + Math.round(q * per) + " mg caffeine.");
   if (per > (f.pw ? 400 : 500)) warn.push(per + " mg is unusually high.");
   const e = {
     t,
-    d: f.t && val("date") == f.d0 ? f.d : day(t),
+    d: kept ? f.d : day(t),
     tag: f.tag || "",
     pw: f.pw ? 1 : 0,
     photo: f.photo,
@@ -162,7 +180,16 @@ function store(sure) {
   const prev = JSON.stringify(S);
   if (f.code && !f.pw)
     (S.codes ??= {})[f.code] = { brand: e.brand, flavour: e.flavour, each, per, price: e.price, zero: e.zero };
-  if (f.vec && !f.pw && !f.live) S.seen[key(e)] = addRef(S.seen[key(e)] || [], pack(f.vec));
+  if (f.vec && !f.pw && !f.live) {
+    const refs = S.seen[key(e)] || [],
+      x = f.extra || {},
+      v = pack(f.vec);
+    if (!x.bad || !refs.length) {
+      S.seen[key(e)] = addRef(refs, v);
+      if (S.seen[key(e)].includes(v)) (S.seenMeta ??= {})[v] = { crop: 1, h: x.h, ref: x.ref };
+      pruneMeta();
+    }
+  }
   if (f.pw) {
     const p = { brand: e.brand, flavour: e.flavour, per, g },
       i = (S.pre ??= []).findIndex((x) => key({ ...x, pw: 1, each: 0 }) == key(e));
@@ -181,6 +208,7 @@ function delDrink() {
   ask(
     "Delete this drink?",
     () => {
+      if (!form) return;
       const prev = JSON.stringify(S);
       S.log = S.log.filter((e) => e.t != form.t);
       keep();

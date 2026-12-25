@@ -58,17 +58,19 @@ function recap(l) {
       40,
       mute,
     );
-  text("Voltlog", 540, 1290, 30, mute);
+  text("Overcharge", 540, 1290, 30, mute);
   return c.toDataURL("image/png");
 }
 function shareWrapped() {
   App.share(recap(period()).split(",")[1]);
 }
-function myCode() {
+function myCode(plain) {
   const all = Object.values(
       Object.fromEntries(drinks().map((e) => [fkey(e), (e.brand + " " + e.flavour).slice(0, 50)])),
     ),
     f = [];
+  const packed = !plain && window.App?.compress?.(JSON.stringify({ c: all.length, f: all }));
+  if (packed) return "VOLTLOG2:" + packed;
   let size = 0;
   for (const n of all) {
     size += new TextEncoder().encode(n).length + 3;
@@ -78,14 +80,15 @@ function myCode() {
   return "VOLTLOG1:" + JSON.stringify({ c: all.length, f });
 }
 function compare() {
-  const png = window.App?.qr?.(myCode());
+  const png = window.App?.qr?.(myCode()) || window.App?.qr?.(myCode(true));
   sheet(
-    `<p>You have <b>${flavourCount()}</b> unique flavours. Let your friend scan this.</p>${png ? `<img class="qr" alt="Your Voltlog code" src="data:image/png;base64,${png}">` : "<p>The code could not be drawn.</p>"}<button class="go" onclick="shut();App.scan('qr')">Scan friend's code</button><button onclick="shut()">Close</button>`,
+    `<p>You have <b>${flavourCount()}</b> unique flavours. Let your friend scan this.</p>${png ? `<img class="qr" alt="Your Overcharge code" src="data:image/png;base64,${png}">` : "<p>The code could not be drawn.</p>"}<button class="go" onclick="shut();App.scan('qr')">Scan friend's code</button><button onclick="shut()">Close</button>`,
   );
 }
 function friend(code) {
   try {
-    const x = JSON.parse(code.slice(9));
+    const body = code.slice(9),
+      x = JSON.parse(code.startsWith("VOLTLOG2:") ? App.decompress(body) : body);
     if (!Number.isInteger(x.c) || x.c < 0 || !Array.isArray(x.f)) throw 0;
     const mine = new Set(drinks().map((e) => norm(e.brand + e.flavour))),
       theirs = x.f.map(String),
@@ -95,6 +98,6 @@ function friend(code) {
       `<h2>${n == x.c ? "It’s a tie" : n > x.c ? "You lead" : "Your friend leads"}</h2>${row("Your flavours", n) + row("Friend’s flavours", x.c) + (theirs.length == x.c ? row("You both had", theirs.length - new_.length) : "")}${new_.length ? `<p>To try: ${esc(new_.slice(0, 10).join(", "))}</p>` : ""}<button onclick="shut()">Close</button>`,
     );
   } catch (e) {
-    note("That is not a Voltlog code.");
+    note("That is not an Overcharge code.");
   }
 }

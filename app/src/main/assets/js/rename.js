@@ -45,10 +45,11 @@ function applyRename(t, sure) {
     S.seen[n] = [...(S.seen[n] || []), ...S.seen[k]].reduce(addRef, []);
     delete S.seen[k];
   }
+  pruneMeta();
   shut();
   const open = form?.t == t ? form : null;
   if (open)
-    Object.assign(open, to, { count: val("cans"), each: val("each"), per: val("per"), price: val("price"), zero: readZero(), when: val("date") });
+    Object.assign(open, to, { count: val("cans") ? num("cans") : open.count, each: val("each"), per: val("per"), price: val("price"), zero: readZero(), when: val("date") });
   keep();
   view();
   offerUndo("Renamed to " + name, prev);

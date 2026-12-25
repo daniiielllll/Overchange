@@ -9,6 +9,8 @@ function restore(d) {
       )
     )
       throw 0;
+    for (const k of ["seen", "seenMeta", "rate", "codes"])
+      if (!x[k] || typeof x[k] != "object" || Array.isArray(x[k])) x[k] = {};
     ask(
       "Replace your history with this backup?",
       () => {
@@ -17,8 +19,11 @@ function restore(d) {
         x.rate ??= {};
         x.codes ??= {};
         if (!Array.isArray(x.pre)) x.pre = [];
+        const times = new Set();
         x.log.forEach((e) => {
           e.t = +e.t;
+          while (times.has(e.t)) e.t++; // the database keys drinks by time
+          times.add(e.t);
           e.flavour = String(e.flavour || "");
         });
         S = x;
@@ -30,7 +35,7 @@ function restore(d) {
       "Replace",
     );
   } catch (e) {
-    note("That file is not a Voltlog or Energy Max backup.");
+    note("That file is not an Overcharge, Voltlog or Energy Max backup.");
   }
 }
 const COLS = [
@@ -178,4 +183,12 @@ function importCsv(text) {
   } catch (e) {
     note("That CSV could not be read. Nothing was changed.");
   }
+}
+function autoPanel() {
+  if (!window.App?.autoBackup) return "";
+  const a = JSON.parse(App.autoBackup());
+  return `<p><button class="${a.on ? "go" : ""}" ${a.on || a.folder ? "" : "disabled"} onclick="App.autoToggle(${!a.on});view()">Weekly auto-backup: ${a.on ? "On" : "Off"}</button><button onclick="App.chooseFolder()">Choose folder</button><button onclick="App.backupNow()">Back up now</button><br><small>${esc(a.status || (a.folder ? "No backup yet" : "No folder chosen"))}</small></p>`;
+}
+function autoStatus() {
+  if (tab == "Settings" && !form) view();
 }

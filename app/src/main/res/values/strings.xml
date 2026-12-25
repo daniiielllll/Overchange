@@ -1,9 +1,9 @@
 <resources>
-  <string name="app_name">Voltlog</string>
-  <string name="widget_stats">Voltlog: today and week</string>
-  <string name="widget_quick">Voltlog: quick log</string>
-  <string name="widget_mini">Voltlog: mini</string>
-  <string name="tile_name">Voltlog #%1$d</string>
+  <string name="app_name">Overcharge</string>
+  <string name="widget_stats">Overcharge: today and week</string>
+  <string name="widget_quick">Overcharge: quick log</string>
+  <string name="widget_mini">Overcharge: mini</string>
+  <string name="tile_name">Overcharge #%1$d</string>
   <string name="tile_empty">Log a drink first</string>
   <string name="logged">Logged %1$s</string>
   <string name="logged_stacked">Logged %1$s. That is two caffeinated drinks within 2 hours.</string>
@@ -18,10 +18,22 @@
   <string name="restore_failed">That file could not be restored</string>
   <string name="photo_failed">Could not read that photo</string>
   <string name="camera_needed">Camera permission is needed to scan</string>
-  <string name="scan_friend">Point at your friend’s Voltlog code</string>
+  <string name="scan_friend">Point at your friend’s Overcharge code</string>
   <string name="scan_can">Point at the barcode, or snap the label</string>
   <string name="snap_label">Snap label</string>
   <string name="cancel">Cancel</string>
   <string name="torch_on">Torch: on</string>
   <string name="torch_off">Torch: off</string>
+  <string name="short_scan">Scan can</string>
+  <string name="short_add">Add drink</string>
+  <string name="short_pre">Pre-workout</string>
+  <string name="haul_off">Haul mode: off</string>
+  <string name="haul_on">Haul mode: on</string>
+  <string name="undo_last">Undo last</string>
+  <string name="done">Done</string>
+  <string name="queued">%1$d queued</string>
+  <string name="discard_haul">Discard the queued cans?</string>
+  <string name="discard">Discard</string>
+  <string name="haul_locked">Finish or undo the queued cans first</string>
+  <string name="folder_failed">That folder can’t be used for auto-backup. Pick another one.</string>
 </resources>

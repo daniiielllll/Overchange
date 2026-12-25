@@ -4,13 +4,16 @@ let snapshot = new Map(),
   needMark = false,
   seq = 0,
   failed = false,
-  reloadPending = false;
+  reloadPending = false,
+  unreadable = 0,
+  unloaded = false; // true after a failed load: nothing may be written over the database
 /* Writes sent to Android and not yet confirmed. */
 const sent = new Map();
 const dayOf = (e) => e.d || day(e.t);
 function normalize() {
   S.log ??= [];
   S.seen ??= {};
+  S.seenMeta ??= {};
   S.rate ??= {};
   for (const k in S.seen) S.seen[k] = S.seen[k].map((o) => (typeof o == "string" ? o : pack(o)));
   for (const e of S.log) {
@@ -18,6 +21,11 @@ function normalize() {
     e.d ??= day(e.t);
   }
   S.log.sort((a, b) => a.t - b.t);
+  /* Imported files can hold text where a number belongs; some of these are drawn as HTML. */
+  for (const o of [...S.log, ...(S.pre || []), ...Object.values(S.codes || {})])
+    for (const k of ["per", "each", "price", "g", "grams", "mg", "ml", "cans", "cost", "count", "part", "scoops"])
+      if (typeof o[k] == "string") o[k] = +o[k] || 0;
+  if (S.cur && !["lei", "€", "$", "£", "Ft"].includes(S.cur)) delete S.cur;
 }
 function readOld() {
   try {
@@ -38,6 +46,7 @@ function loadState() {
     return;
   }
   const raw = App.load();
+  unloaded = !raw;
   if (!raw) throw new Error("the database could not be opened");
   const db = JSON.parse(raw);
   savedMeta = db.meta;
@@ -46,7 +55,10 @@ function loadState() {
   for (const k in db.meta)
     try {
       S[k] = JSON.parse(db.meta[k]);
-    } catch (e) {}
+    } catch (e) {
+      delete savedMeta[k]; // unreadable: leave the stored value alone instead of dropping it
+    }
+  if (db.unreadable) note(db.unreadable + " saved entries could not be read and are left out.");
   /* First run after updating: copy the old browser storage across. It is left in place as a spare. */
   if (!db.migrated) {
     const old = readOld();
@@ -56,10 +68,12 @@ function loadState() {
     }
     needMark = !bad;
   }
+  unreadable = db.unreadable || 0;
   normalize();
   keep();
 }
 function keep() {
+  if (unloaded) return false;
   try {
     const now = new Map(),
       put = [],
@@ -103,6 +117,7 @@ function reload() {
   $("msg").textContent = "";
   if (!form) view();
   else pushLook();
+  offerExternal();
 }
 /* A failed write is marked unsaved, so the next keep() sends the current value again. */
 function saved(id, ok) {
@@ -110,6 +125,7 @@ function saved(id, ok) {
   sent.delete(+id);
   if (!w) return;
   if (ok) {
+    if (!failed && !sent.size && $("msg").innerHTML?.includes("retrySave")) $("msg").textContent = "";
     if (reloadPending && !failed && !sent.size) reload();
     return;
   }
@@ -123,4 +139,37 @@ function saved(id, ok) {
 function retrySave() {
   $("msg").textContent = "";
   keep();
+}
+let externalTimer;
+/* Undo for a drink logged by a widget or tile. Never covers the Retry bar. */
+function offerExternal() {
+  if (failed || !window.App?.lastExternal) return;
+  const raw = App.lastExternal();
+  if (!raw) return;
+  let x;
+  try {
+    x = JSON.parse(raw);
+  } catch (e) {
+    return;
+  }
+  const t = String(x.t);
+  clearTimeout(timer);
+  clearTimeout(externalTimer); // its own timer, so later banners cannot cancel the cleanup
+  $("msg").innerHTML = esc("Logged " + x.name) + '<button id="undo">Undo</button>';
+  const button = $("undo");
+  button.onclick = () => {
+    if (failed) return;
+    clearTimeout(externalTimer);
+    keep();
+    App.undoExternal(t);
+    loadState();
+    $("msg").textContent = "";
+    // Redrawing would wipe unsaved edits; only close the form if it was editing the removed drink.
+    if (!form) view();
+    else if (form.t == t) closeForm();
+  };
+  externalTimer = setTimeout(() => {
+    App.clearLastExternal(t);
+    if (!failed && $("undo") === button) $("msg").textContent = "";
+  }, 10000);
 }

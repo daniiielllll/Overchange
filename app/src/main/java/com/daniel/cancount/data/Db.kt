@@ -22,6 +22,8 @@ interface DrinkDao {
   @Query("SELECT * FROM drinks ORDER BY t") fun drinks(): List<DrinkRow>
   @Insert(onConflict = OnConflictStrategy.REPLACE) fun put(rows: List<DrinkRow>)
   @Insert(onConflict = OnConflictStrategy.IGNORE) fun add(row: DrinkRow): Long
+  /** Keeps the stored text for recovery but takes the row out of totals and the stacking check. */
+  @Query("UPDATE drinks SET mg = 0, ml = 0, cans = 0 WHERE t = :t") fun neutralize(t: Long)
   @Query("DELETE FROM drinks WHERE t IN (:ids)") fun delete(ids: List<Long>)
   @Query("SELECT day, SUM(mg) AS mg, SUM(ml) AS ml, SUM(cans) AS cans FROM drinks WHERE day IN (:days) GROUP BY day")
   fun totals(days: List<String>): List<DayTotal>

@@ -2,6 +2,9 @@ package com.daniel.cancount
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.util.Base64
 import android.graphics.ImageDecoder
 import com.google.android.gms.tasks.Tasks
 import com.google.mediapipe.framework.image.BitmapImageBuilder
@@ -12,7 +15,10 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.daniel.cancount.calc.validBarcode
+import com.daniel.cancount.data.Repo
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -20,7 +26,7 @@ import java.util.concurrent.Executors
 
 /* Everything slow about a photo or barcode. One thread, models loaded once. */
 object LabelReader {
-  class Result(val text: String, val vector: String, val barcode: String)
+  class Result(val text: String, val vector: String, val barcode: String, val extra: String)
   val worker = Executors.newSingleThreadExecutor()
   private var embedder: ImageEmbedder? = null
   private val ocr by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
@@ -34,19 +40,50 @@ object LabelReader {
   }
 
   /** Reads the label, then shrinks the file in place to a 640 px thumbnail. Call on worker. */
-  fun read(c: Context, f: File, liveCode: String): Result {
+  fun read(c: Context, f: File, liveCode: String, gallery: Boolean, aspect: Float = 0f): Result {
+    val extra = JSONObject()
     var text = ""; var vector = ""; var barcode = liveCode
+    // saved can: only shrink the photo
+    val known = liveCode.isNotEmpty() && try { liveCode in Repo.knownCodes(c) } catch (e: Exception) { false }
     try {
       val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)) { d, info, _ ->
         d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 1600))
       }.copy(Bitmap.Config.ARGB_8888, false)
-      for (turn in listOf(0, 90, 270)) try {
+      for (turn in if (known) emptyList() else listOf(0, 90, 270)) try {
         text += Tasks.await(ocr.process(InputImage.fromBitmap(bmp, turn))).text + "\n"
-        if (text.length > 120 && Regex("(?i)mg\\s*(/|per)\\s*100|0[.,]0\\d+\\s*%").containsMatchIn(text) && Regex("(?i)\\d\\s*(ml|l)\\b").containsMatchIn(text)) break
+        if (text.length > 120 && Regex("(?i)mg\\s*(/|per)\\s*100|0[.,]0\\d+\\s*%").containsMatchIn(text) && Regex("(?i)(?<![\\d.,])((250|330|355|400|473|500)\\s*ml|0[.,](250?|330?|355|473|50{0,2})\\s*l)\\b").containsMatchIn(text)) break
       } catch (e: Exception) {}
       for (turn in listOf(0, 90, 270)) if (barcode.isEmpty()) try { barcode = Tasks.await(barcodes.process(InputImage.fromBitmap(bmp, turn))).firstNotNullOfOrNull { it.rawValue } ?: "" } catch (e: Exception) {}
-      try { vector = embed(c, bmp) } catch (e: Throwable) {}
+      var crop: Bitmap? = null
+      var shot: Bitmap? = null
+      if (!known) try {
+        // Cut to what the preview showed (FILL_CENTER) first; a no-op if the camera already did.
+        var vw = bmp.width; var vh = bmp.height
+        if (!gallery && aspect > 0f) {
+          if (vw > vh * aspect) vw = (vh * aspect).toInt() else vh = (vw / aspect).toInt()
+        }
+        val cw = (vw * if (gallery) 0.8 else 0.6).toInt()
+        val ch = (vh * if (gallery) 0.8 else 0.75).toInt()
+        val cut = Bitmap.createBitmap(bmp, (bmp.width - cw) / 2, (bmp.height - ch) / 2, cw, ch)
+        crop = cut
+        vector = embed(c, cut)
+        extra.put("full", JSONArray(embed(c, bmp)))
+        inspect(cut, extra)
+        if (liveCode.isEmpty()) {
+          val s = minOf(1f, 600f / maxOf(cw, ch))
+          val ref = File(c.filesDir, "ref_${System.currentTimeMillis()}.jpg")
+          val part = File(ref.path + ".tmp")
+          val scaled = Bitmap.createScaledBitmap(cut, (cw * s).toInt(), (ch * s).toInt(), true)
+          shot = scaled
+          part.outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+          if (part.renameTo(ref)) extra.put("ref", Uri.fromFile(ref).toString()) else part.delete()
+        }
+      } catch (e: Throwable) {
+      } finally {
+        if (shot !== crop && shot !== bmp) shot?.recycle()
+        if (crop !== bmp) crop?.recycle()
+      }
       val k = minOf(1f, 640f / maxOf(bmp.width, bmp.height))
       val small = Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt(), (bmp.height * k).toInt(), true)
       val tmp = File(f.path + ".tmp")
@@ -55,16 +92,52 @@ object LabelReader {
       if (small !== bmp) small.recycle()
       bmp.recycle()
     } catch (e: Throwable) {}
-    return Result(text, vector, barcode)
+    return Result(text, vector, barcode, if (known) "" else extra.toString())
   }
 
+  /** Colour histogram (16 hues, then black, dark grey, silver, white) and a blur or glare flag. */
+  private fun inspect(crop: Bitmap, out: JSONObject) {
+    val w = 160
+    val h = maxOf(3, crop.height * w / crop.width)
+    val px = IntArray(w * h)
+    val thumb = Bitmap.createScaledBitmap(crop, w, h, true)
+    try { thumb.getPixels(px, 0, w, 0, 0, w, h) } finally { if (thumb !== crop) thumb.recycle() }
+    val bins = FloatArray(20); val gray = FloatArray(w * h); val hsv = FloatArray(3)
+    var glare = 0; var used = 0
+    for (i in px.indices) {
+      Color.colorToHSV(px[i], hsv)
+      val (hue, s, v) = hsv
+      gray[i] = 0.299f * Color.red(px[i]) + 0.587f * Color.green(px[i]) + 0.114f * Color.blue(px[i])
+      if (v > 0.94f && s < 0.15f) glare++
+      val x = i % w
+      if (x < w * 12 / 100 || x >= w * 88 / 100 || (s < 0.18f && v > 0.90f)) continue
+      val bin = if (s >= 0.22f && v >= 0.12f) (hue / 22.5f).toInt().coerceIn(0, 15)
+        else if (v < 0.2f) 16 else if (v < 0.45f) 17 else if (v < 0.72f) 18 else 19
+      bins[bin]++; used++
+    }
+    var sum = 0.0; var squares = 0.0
+    for (y in 1 until h - 1) for (x in 1 until w - 1) {
+      val i = y * w + x
+      val l = (gray[i - 1] + gray[i + 1] + gray[i - w] + gray[i + w] - 4 * gray[i]).toDouble()
+      sum += l; squares += l * l
+    }
+    val n = ((w - 2) * (h - 2)).toDouble()
+    val sharpness = squares / n - (sum / n) * (sum / n)
+    out.put("bad", sharpness < MIN_SHARPNESS || glare > px.size * MAX_GLARE)
+    if (used > 0) out.put("h", Base64.encodeToString(ByteArray(20) { Math.round(bins[it] * 255 / used).toByte() }, Base64.NO_WRAP))
+  }
+
+  private const val MIN_SHARPNESS = 60.0
+  private const val MAX_GLARE = 0.30
+
   /** Open Food Facts product JSON, or "" when unavailable. Only the barcode is sent. */
-  fun lookup(code: String): String {
-    if (!code.matches(Regex("\\d{6,14}"))) return ""
+  fun lookup(c0: Context, code: String): String {
+    if (!validBarcode(code)) return ""
+    val version = try { c0.packageManager.getPackageInfo(c0.packageName, 0).versionName } catch (e: Exception) { "?" }
     return try {
       val c = URL("https://world.openfoodfacts.org/api/v2/product/$code.json?fields=ingredients_text,ingredients_text_en,ingredients_text_ro,product_name,brands,quantity,product_quantity,nutriments").openConnection() as HttpURLConnection
       c.connectTimeout = 2500; c.readTimeout = 3500
-      c.setRequestProperty("User-Agent", "Voltlog/3.5 (Android; com.daniel.cancount)")
+      c.setRequestProperty("User-Agent", "Overcharge/$version (Android; com.daniel.cancount)")
       try { if (c.responseCode == 200) c.inputStream.use { it.reader().readText() } else "" } finally { c.disconnect() }
     } catch (e: Exception) { "" }
   }

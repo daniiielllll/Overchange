@@ -31,8 +31,8 @@ android {
     applicationId = "com.daniel.cancount"
     minSdk = 28
     targetSdk = 35
-    versionCode = 19
-    versionName = "3.5"
+    versionCode = 21
+    versionName = "4.1"
   }
   signingConfigs {
     getByName("debug") {
@@ -47,6 +47,8 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 dependencies {
+  implementation(libs.work)
+  testImplementation(libs.junit)
   implementation(libs.activity)
   implementation(libs.core)
   implementation(libs.camera.camera2)

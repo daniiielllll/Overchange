@@ -16,9 +16,17 @@ const before = window.App?.savedScreen?.();
 try {
   loadState();
   before ? restoreScreen(before) : view();
-  if (!bad && window.App?.clean) App.clean(JSON.stringify(S.log.map((e) => e.photo).filter(Boolean)));
+  if (!bad) offerExternal();
+  if (!bad && !unreadable && window.App?.clean) App.clean(JSON.stringify(S.log.map((e) => e.photo).concat(Object.values(S.seenMeta || {}).map((m) => m.ref)).filter(Boolean)));
   if (bad) note("Saved data was unreadable. Restore a backup.");
 } catch (e) {
   note("Could not open your saved drinks: " + e.message);
   $("msg").onclick = () => location.reload();
+}
+/* Launcher shortcuts. */
+function shortcut(action) {
+  menuTag = "";
+  if (action == "scan") App.scan("can");
+  else if (action == "add") addMenu();
+  else if (action == "pre") pwList();
 }

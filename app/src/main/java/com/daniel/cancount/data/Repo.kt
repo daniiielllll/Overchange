@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.daniel.cancount.calc.STACK_WINDOW
 import com.daniel.cancount.calc.dayKey
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.util.concurrent.Callable
@@ -26,7 +27,11 @@ object Repo {
   private fun importQueue(c: Context, d: VoltDb) {
     val prefs = c.getSharedPreferences("q", 0)
     val items = try { JSONArray(prefs.getString("items", "[]")) } catch (e: Exception) { return }
-    for (i in 0 until items.length()) insert(d.dao(), items.getJSONObject(i), items.getJSONObject(i).getLong("t"))
+    for (i in 0 until items.length()) {
+      val item = items.optJSONObject(i) ?: continue
+      // Only bad data is skipped; a database error still leaves the queue for next time.
+      try { insert(d.dao(), item, item.getLong("t")) } catch (e: JSONException) {}
+    }
     prefs.edit().remove("items").apply()
   }
 
@@ -47,10 +52,14 @@ object Repo {
   fun load(c: Context): String = io.submit(Callable {
     val dao = open(c).dao()
     val log = JSONArray()
-    for (r in dao.drinks()) try { log.put(JSONObject(r.body)) } catch (e: Exception) {}
+    var unreadable = 0
+    for (r in dao.drinks()) {
+      val e = try { JSONObject(r.body).takeIf { it.optLong("t") == r.t } } catch (x: JSONException) { null }
+      if (e != null) log.put(e) else { unreadable++; dao.neutralize(r.t) }
+    }
     val meta = JSONObject()
     for (m in dao.meta()) if (!m.name.startsWith("_")) meta.put(m.name, m.value)
-    JSONObject().put("migrated", dao.value("_migrated") != null).put("log", log).put("meta", meta).toString()
+    JSONObject().put("migrated", dao.value("_migrated") != null).put("log", log).put("meta", meta).put("unreadable", unreadable).toString()
   }).get()
 
   /** ops = {put:[drink], del:[time], meta:{name: json}, drop:[name], migrated}. Applied as one transaction. */
@@ -69,6 +78,37 @@ object Repo {
     } catch (e: Exception) { false })
   }
 
+  fun knownCodes(c: Context): Set<String> = io.submit(Callable {
+    try { JSONObject(open(c).dao().value("codes") ?: "{}").keys().asSequence().toSet() } catch (e: Exception) { emptySet<String>() }
+  }).get()
+
+  fun lastExternal(c: Context): String = io.submit(Callable { open(c).dao().value("_lastExternal") ?: "" }).get()
+
+  private fun forget(dao: DrinkDao, t: Long) {
+    val last = dao.value("_lastExternal") ?: return
+    val stored = try { JSONObject(last).optLong("t") } catch (e: JSONException) { t }
+    if (stored == t) dao.drop("_lastExternal")
+  }
+  fun clearLastExternal(c: Context, t: Long) = io.execute { try { forget(open(c).dao(), t) } catch (e: Exception) {} }
+  fun undoExternal(c: Context, t: Long) {
+    io.submit(Callable {
+      val dao = open(c).dao()
+      dao.delete(listOf(t))
+      forget(dao, t)
+      revision++
+    }).get()
+  }
+
+  /** The same shape as the page's state. Must run on io. */
+  fun exportStateJson(c: Context): String {
+    val dao = open(c).dao()
+    val state = JSONObject()
+    for (m in dao.meta()) if (!m.name.startsWith("_")) try { state.put(m.name, JSONTokener(m.value).nextValue()) } catch (e: Exception) {}
+    val log = JSONArray()
+    for (r in dao.drinks()) try { log.put(JSONObject(r.body)) } catch (e: Exception) {}
+    return state.put("log", log).toString()
+  }
+
   /* The calls below must run on io. */
   fun look(c: Context): JSONObject {
     val text = open(c).dao().value("_look") ?: c.getSharedPreferences("w", 0).getString("json", "{}")!!
@@ -83,7 +123,9 @@ object Repo {
     val dao = open(c).dao()
     val now = System.currentTimeMillis()
     val stacked = drink.optDouble("per", 0.0) > 0 && dao.near(now, STACK_WINDOW) > 0
-    insert(dao, drink, now)
+    val t = insert(dao, drink, now)
+    val name = "${drink.optString("brand")} ${drink.optString("flavour")}"
+    dao.set(MetaRow("_lastExternal", JSONObject().put("t", t).put("name", name).toString()))
     revision++
     onExternalChange?.invoke()
     return Logged("${drink.optString("brand")} ${drink.optString("flavour")}", stacked)

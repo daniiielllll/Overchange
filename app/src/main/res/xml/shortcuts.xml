@@ -1,0 +1,17 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="scan" android:enabled="true" android:icon="@drawable/ic_bolt" android:shortcutShortLabel="@string/short_scan">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.daniel.cancount" android:targetClass="com.daniel.cancount.MainActivity">
+      <extra android:name="action" android:value="scan"/>
+    </intent>
+  </shortcut>
+  <shortcut android:shortcutId="add" android:enabled="true" android:icon="@drawable/ic_add" android:shortcutShortLabel="@string/short_add">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.daniel.cancount" android:targetClass="com.daniel.cancount.MainActivity">
+      <extra android:name="action" android:value="add"/>
+    </intent>
+  </shortcut>
+  <shortcut android:shortcutId="pre" android:enabled="true" android:icon="@drawable/ic_bolt" android:shortcutShortLabel="@string/short_pre">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.daniel.cancount" android:targetClass="com.daniel.cancount.MainActivity">
+      <extra android:name="action" android:value="pre"/>
+    </intent>
+  </shortcut>
+</shortcuts>

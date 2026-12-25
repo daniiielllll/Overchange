@@ -158,3 +158,24 @@ function addRef(refs, v) {
   }
   return out;
 }
+const unhist = (s) => Array.from(atob(s), (c) => c.charCodeAt(0) / 255);
+const overlap = (a, b) => a.reduce((t, x, i) => t + Math.min(x, b[i]), 0);
+/* refs are the stored strings; q = { crop, full, h }. Cropped references win once a can has any. */
+function canScore(refs, q, meta) {
+  const cropped = refs.filter((r) => meta[r]?.crop);
+  const scores = (cropped.length ? cropped : refs)
+    .map((r) => {
+      const m = meta[r],
+        v = unpack(r);
+      if (!m?.crop) return sim(q.full || q.crop, v);
+      const e = sim(q.crop, v);
+      return m.h && q.h ? 0.62 * e + 0.38 * overlap(unhist(q.h), unhist(m.h)) : e;
+    })
+    .sort((a, b) => b - a);
+  return Math.max(0, scores.length > 1 ? 0.75 * scores[0] + 0.25 * scores[1] : scores[0] || 0);
+}
+/* Drops reference details that no can uses any more. */
+function pruneMeta() {
+  const used = new Set(Object.values(S.seen).flat());
+  for (const k in S.seenMeta) if (!used.has(k)) delete S.seenMeta[k];
+}

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -35,8 +36,10 @@ class MainActivity : ComponentActivity() {
     val d = r.data
     if (r.resultCode == RESULT_OK && d != null) {
       val code = d.getStringExtra("code") ?: ""; val photo = d.getStringExtra("photo")
-      if (code.startsWith("VOLTLOG1:")) js("friend", code)
-      else if (photo != null) read(File(photo), code)
+      val batch = d.getStringExtra("batch")
+      if (batch != null) js("batchLogged", batch)
+      else if ((code.startsWith("VOLTLOG1:") || code.startsWith("VOLTLOG2:"))) js("friend", code)
+      else if (photo != null) read(File(photo), code, aspect = d.getFloatExtra("aspect", 0f))
       else js("scanned", "", "", "", code)
     }
   }
@@ -47,12 +50,12 @@ class MainActivity : ComponentActivity() {
         try {
           val f = File(filesDir, "${System.currentTimeMillis()}.jpg")
           contentResolver.openInputStream(u)!!.use { input -> f.outputStream().use { input.copyTo(it) } }
-          runOnUiThread { read(f, "") }
+          runOnUiThread { read(f, "", true) }
         } catch (e: Exception) { runOnUiThread { note(R.string.photo_failed) } }
       }
     }
   }
-  private val saveJson = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> write(u, false) }
+  private val saveJson = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u -> write(u, false) }
   private val saveCsv = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { u -> write(u, true) }
   private val open = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
     if (u != null) thread {
@@ -61,18 +64,29 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  private val folder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u ->
+    if (u != null) {
+      try {
+        contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        AutoBackup.prefs(this).edit().putString("tree", u.toString()).remove("status").apply()
+        js("autoStatus")
+      } catch (e: SecurityException) { note(R.string.folder_failed) }
+    }
+  }
+  fun pickFolder() = folder.launch(null)
   fun scan(mode: String) = scanner.launch(Intent(this, ScanActivity::class.java).putExtra("mode", mode))
   fun pickPhoto() = gallery.launch("image/*")
   fun pickBackup() = open.launch(arrayOf("*/*"))
   fun saveAs(data: String, csv: Boolean) {
     vm.export = data
-    if (csv) saveCsv.launch("voltlog-history.csv") else saveJson.launch("voltlog-backup.json")
+    if (csv) saveCsv.launch("overcharge-history.csv") else saveJson.launch("overcharge-backup.zip")
   }
   private fun write(u: Uri?, csv: Boolean) {
     if (u == null) return
     val data = vm.export
     thread {
       val ok = try { if (csv) writeText(this, u, data) else writeBackup(this, u, data); data.isNotEmpty() } catch (e: Exception) { false }
+      if (!ok) try { DocumentsContract.deleteDocument(contentResolver, u) } catch (e: Exception) {}
       runOnUiThread { note(if (ok) R.string.export_saved else R.string.export_failed) }
     }
   }
@@ -83,11 +97,11 @@ class MainActivity : ComponentActivity() {
   }
   fun note(id: Int) = js("note", getString(id))
 
-  private fun read(f: File, code: String) {
+  private fun read(f: File, code: String, gallery: Boolean = false, aspect: Float = 0f) {
     js("busy")
     LabelReader.worker.execute {
-      val r = LabelReader.read(applicationContext, f, code)
-      runOnUiThread { js("scanned", r.text, Uri.fromFile(f).toString(), r.vector, r.barcode, if (code.isNotEmpty()) "1" else "") }
+      val r = LabelReader.read(applicationContext, f, code, gallery, aspect)
+      runOnUiThread { js("scanned", r.text, Uri.fromFile(f).toString(), r.vector, r.barcode, if (code.isNotEmpty()) "1" else "", r.extra) }
     }
   }
 
@@ -126,10 +140,18 @@ class MainActivity : ComponentActivity() {
     setContentView(root)
     web.loadUrl("file:///android_asset/index.html")  // same address as before, so old storage is still visible
     if (b == null && intent.getBooleanExtra("add", false)) js("addMenu")
+    if (b == null) shortcut(intent)
+  }
+
+  private fun shortcut(i: Intent) {
+    val action = i.getStringExtra("action") ?: return
+    i.removeExtra("action")
+    js("shortcut", action)
   }
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    shortcut(intent)
     if (intent.getBooleanExtra("add", false)) js("addMenu")
   }
 

@@ -587,3 +587,7 @@ svg.ic {
   }
 }
 .chips.wrap{flex-wrap:wrap}
+
+button:disabled {
+  opacity: 0.45;
+}

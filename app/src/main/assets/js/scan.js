@@ -3,6 +3,7 @@ function useSug(i) {
   form = {
     ...e,
     code: form.code,
+    tag: form.tag,
     hit: 0,
     db: 0,
     read: false,
@@ -11,7 +12,8 @@ function useSug(i) {
     raw: form.raw,
     vec: form.vec,
     live: form.live,
-    count: 1,
+    extra: form.extra,
+    count: form.count || 1,
     part: 1,
     guess: 0,
     sug: [],
@@ -79,11 +81,23 @@ function findFlavour(s) {
   }
   return top;
 }
+const KEYWORD = /caffeine|cofein|cafein|koffein/;
+const OTHER = /(?:vitamin\w*(?:\s*b\d+)?|niacin\w*|riboflavin\w*|panto(?:th?)en\w*|taurin\w*|sodium|sodiu|natrium|salt|sare)/;
 function caffeineOf(text) {
   const s = fold(text).replace(/,/g, ".");
-  const near = [...s.matchAll(/(?:caffeine|cofein|cafein|koffein)(?=[\s\S]{0,140}?\b([1-5]\d)\s*mg\s*(?:\/|per)\s*100)/g)][0];
-  const bare = near || s.match(/\b([1-5]\d)\s*mg\s*(?:\/|per)\s*100/);
-  if (bare) return +bare[1];
+  const before = (m, n) => s.slice(Math.max(0, m.index - n), m.index);
+  const nums = [...s.matchAll(/\b([1-5]\d)\s*mg\s*(?:\/|per)\s*100/g)].filter((m) => {
+    const parts = before(m, 30).split(OTHER),
+      tail = parts.at(-1);
+    return !(parts.length > 1 && /^\D{0,15}$/.test(tail.replace(/\bb\d{1,2}\b/g, "")) && !KEYWORD.test(tail));
+  });
+  const direct = nums.find((m) => {
+    const parts = before(m, 48).split(KEYWORD),
+      gap = parts.at(-1);
+    return parts.length > 1 && gap.length <= 38 && !OTHER.test(gap);
+  });
+  const hit = direct || nums.find((m) => KEYWORD.test(before(m, 150))) || nums[0];
+  if (hit) return +hit[1];
   const pc = s.match(/(?:caffeine|cofein|cafein|koffein)\D{0,16}0\.0(\d{1,2})\s*%/);
   return pc ? Math.round(+("0.0" + pc[1]) * 1000) : 0;
 }
@@ -117,11 +131,13 @@ function findBrand(s) {
     }) || ""
   );
 }
-function scanned(text, photo, v, code, live) {
+function scanned(text, photo, v, code, live, extra) {
   liveShot = !!live;
+  shotExtra = extra ? JSON.parse(extra) : {};
   $("msg").textContent = "";
   S.codes ??= {};
   waiting = null;
+  if (pending && pending.code != code) pending = null;
   if (code && S.codes[code])
     return open_({ ...S.codes[code], t: 0, photo, count: 1, part: 1, code, hit: 1, vec: v ? JSON.parse(v) : null });
   if (code && !S.offline && window.App?.lookup) {
@@ -137,9 +153,12 @@ function finishScan(text, photo, v, code, db) {
     vec = v ? JSON.parse(v) : null;
   const brand = findBrand(s),
     flavour = findFlavour(s);
-  const l = s.match(/\b(0\.25|0\.33|0\.355|0\.5|0\.473)\s*l\b/),
-    ml = [...s.matchAll(/(?<!(?:\bper|\bpro|\bpe|\/)\s*)\b(250|330|355|400|473|500)\s*ml/g)],
-    each = +((ml.length && Math.max(...ml.map((m) => +m[1]))) || (l ? l[1] * 1000 : 0));
+  const serving = "(?<!(?:\\bper|\\bpro|\\bpe|\\/)\\s*)\\b";
+  const sizes = [
+      ...[...s.matchAll(new RegExp(serving + "(250|330|355|400|473|500)\\s*ml", "g"))].map((m) => +m[1]),
+      ...[...s.matchAll(new RegExp(serving + "(0\\.(?:250?|330?|355|473|50{0,2}))\\s*l\\b", "g"))].map((m) => Math.round(m[1] * 1000)),
+    ],
+    each = sizes.length ? Math.max(...sizes) : 0;
   const r = caffeineOf(s);
   if (db && (db.brand || db.flavour)) {
     open_({
@@ -165,9 +184,8 @@ function finishScan(text, photo, v, code, db) {
   const list = unique()
     .filter((e) => !e.pw)
     .map((e) => {
-      const all = vec ? (S.seen[key(e)] || S.seen[e.brand + "|" + e.flavour] || []).map((o) => sim(vec, unpack(o))) : [];
-      all.sort((a, b) => b - a);
-      const n = Math.max(0, all.length > 1 ? 0.75 * all[0] + 0.25 * all[1] : all[0] || 0);
+      const refs = S.seen[key(e)] || S.seen[e.brand + "|" + e.flavour] || [];
+      const n = vec ? canScore(refs, { ...shotExtra, crop: vec }, S.seenMeta || {}) : 0;
       const hint = (brand && norm(brand) == norm(e.brand) ? 0.05 : 0) + (each && each == e.each ? 0.02 : 0);
       return { e, n, score: n + hint + (fits(e) ? 0.05 : 0) - (diet(s) != diet(e.flavour) ? 0.03 : 0) };
     })
@@ -250,7 +268,8 @@ function parseProduct(body) {
   }
 }
 let waiting = null,
-  liveShot = false;
+  liveShot = false,
+  shotExtra = {};
 function skipLookup() {
   if (waiting) looked(waiting.code, "");
 }
@@ -260,4 +279,45 @@ function looked(code, body) {
   waiting = null;
   $("msg").textContent = "";
   finishScan(w.text, w.photo, w.v, code, parseProduct(body));
+}
+/* Haul mode: every known can is logged in one save; unknown barcodes are listed. */
+let unknown = [],
+  pending = null; // { code, count }: applies only to the form for that barcode
+function batchLogged(json) {
+  S.codes ??= {};
+  const items = JSON.parse(json),
+    known = items.filter((i) => S.codes[i.code]);
+  unknown = items.filter((i) => !S.codes[i.code]);
+  if (known.length) {
+    const prev = JSON.stringify(S);
+    const batch = [];
+    let e;
+    for (const { code, count } of known) {
+      const d = S.codes[code];
+      e = { ...entry({ ...d, code }, freeTime(Date.now())), tag: menuTag, count, cans: count, ml: d.each * count, mg: d.per * count, cost: (d.price || 0) * count };
+      S.log.push(e);
+      batch.push(e);
+    }
+    S.log.sort((a, b) => a.t - b.t);
+    keep();
+    view();
+    const total = sum(known, "count");
+    offerUndo("Logged " + total + (total == 1 ? " can" : " cans"), prev);
+    logged(batch.find((x) => x.mg > 0 && stackedWith(x)) || e);
+  }
+  showUnknown();
+}
+function showUnknown() {
+  if (!unknown.length) return;
+  sheet(
+    "<p>New barcodes. Add each one:</p>" +
+      unknown.map((u, i) => `<button onclick="addUnknown(${i})">${esc(u.code)} × ${u.count}</button>`).join("") +
+      '<button onclick="unknown=[];shut()">Skip the rest</button>',
+  );
+}
+function addUnknown(i) {
+  const [u] = unknown.splice(i, 1);
+  shut();
+  pending = { code: u.code, count: u.count };
+  scanned("", "", "", u.code, "1", "{}");
 }

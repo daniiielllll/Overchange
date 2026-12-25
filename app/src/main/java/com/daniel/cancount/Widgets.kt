@@ -154,6 +154,7 @@ fun logOutside(c: Context, slot: Int, finished: () -> Unit = {}) {
         drawWidgets(app)
         refreshTiles(app)
       }
+    } catch (e: Exception) {
     } finally { finished() }
   }
 }
