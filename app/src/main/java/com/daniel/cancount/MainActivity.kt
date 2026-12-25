@@ -76,7 +76,9 @@ class MainActivity : ComponentActivity() {
           d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
           d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 1600))
         }.copy(Bitmap.Config.ARGB_8888, false)
-        try { text = Tasks.await(TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(InputImage.fromBitmap(bmp, 0))).text } catch (e: Throwable) {}
+        val ocr = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        for (turn in listOf(0, 90, 270)) try { text += Tasks.await(ocr.process(InputImage.fromBitmap(bmp, turn))).text + "\n" } catch (e: Throwable) {}
+        ocr.close()
         try { vec = JSONArray(embedder.embed(BitmapImageBuilder(bmp).build()).embeddingResult().embeddings()[0].quantizedEmbedding().map { it.toInt() }).toString() } catch (e: Throwable) {}
         val k = minOf(1f, 640f / maxOf(bmp.width, bmp.height))
         f.outputStream().use { Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt(), (bmp.height * k).toInt(), true).compress(Bitmap.CompressFormat.JPEG, 65, it) }
