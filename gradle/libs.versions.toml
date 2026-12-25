@@ -1,0 +1,32 @@
+[versions]
+agp = "8.7.3"
+kotlin = "2.0.21"
+ksp = "2.0.21-1.0.28"
+activity = "1.9.3"
+core = "1.13.1"
+camera = "1.4.1"
+room = "2.6.1"
+mediapipe = "0.10.14"
+mlkitText = "16.0.1"
+mlkitBarcode = "17.3.0"
+zxing = "3.5.3"
+
+[libraries]
+work = { module = "androidx.work:work-runtime-ktx", version = "2.10.0" }
+junit = { module = "junit:junit", version = "4.13.2" }
+activity = { module = "androidx.activity:activity-ktx", version.ref = "activity" }
+core = { module = "androidx.core:core-ktx", version.ref = "core" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }
+camera-view = { module = "androidx.camera:camera-view", version.ref = "camera" }
+room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+mediapipe-vision = { module = "com.google.mediapipe:tasks-vision", version.ref = "mediapipe" }
+mlkit-text = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
+mlkit-barcode = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkitBarcode" }
+zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
