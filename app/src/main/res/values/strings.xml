@@ -1,0 +1,27 @@
+<resources>
+  <string name="app_name">Voltlog</string>
+  <string name="widget_stats">Voltlog: today and week</string>
+  <string name="widget_quick">Voltlog: quick log</string>
+  <string name="widget_mini">Voltlog: mini</string>
+  <string name="tile_name">Voltlog #%1$d</string>
+  <string name="tile_empty">Log a drink first</string>
+  <string name="logged">Logged %1$s</string>
+  <string name="logged_stacked">Logged %1$s. That is two caffeinated drinks within 2 hours.</string>
+  <string name="widget_mg">%1$d mg</string>
+  <string name="widget_sub">%1$s cans · %2$d ml</string>
+  <string name="widget_add">Add can</string>
+  <string name="widget_week">Caffeine this week</string>
+  <string name="share">Share</string>
+  <string name="share_failed">Could not share the image</string>
+  <string name="export_saved">Export saved</string>
+  <string name="export_failed">Export failed</string>
+  <string name="restore_failed">That file could not be restored</string>
+  <string name="photo_failed">Could not read that photo</string>
+  <string name="camera_needed">Camera permission is needed to scan</string>
+  <string name="scan_friend">Point at your friend’s Voltlog code</string>
+  <string name="scan_can">Point at the barcode, or snap the label</string>
+  <string name="snap_label">Snap label</string>
+  <string name="cancel">Cancel</string>
+  <string name="torch_on">Torch: on</string>
+  <string name="torch_off">Torch: off</string>
+</resources>

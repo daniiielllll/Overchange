@@ -1,0 +1,126 @@
+/* Persistence. The database lives on the Android side; only changed rows are sent to it. */
+let snapshot = new Map(),
+  savedMeta = {},
+  needMark = false,
+  seq = 0,
+  failed = false,
+  reloadPending = false;
+/* Writes sent to Android and not yet confirmed. */
+const sent = new Map();
+const dayOf = (e) => e.d || day(e.t);
+function normalize() {
+  S.log ??= [];
+  S.seen ??= {};
+  S.rate ??= {};
+  for (const k in S.seen) S.seen[k] = S.seen[k].map((o) => (typeof o == "string" ? o : pack(o)));
+  for (const e of S.log) {
+    delete e.raw;
+    e.d ??= day(e.t);
+  }
+  S.log.sort((a, b) => a.t - b.t);
+}
+function readOld() {
+  try {
+    if (!localStorage.cc) return null;
+    const x = JSON.parse(localStorage.cc);
+    if (!Array.isArray(x.log)) throw 0;
+    return x;
+  } catch (e) {
+    bad = true;
+    localStorage.cc_bad = localStorage.cc;
+    return null;
+  }
+}
+function loadState() {
+  if (!window.App?.load) {
+    S = readOld() || { log: [] };
+    normalize();
+    return;
+  }
+  const raw = App.load();
+  if (!raw) throw new Error("the database could not be opened");
+  const db = JSON.parse(raw);
+  savedMeta = db.meta;
+  snapshot = new Map(db.log.map((e) => [e.t, JSON.stringify(e)]));
+  S = { log: db.log };
+  for (const k in db.meta)
+    try {
+      S[k] = JSON.parse(db.meta[k]);
+    } catch (e) {}
+  /* First run after updating: copy the old browser storage across. It is left in place as a spare. */
+  if (!db.migrated) {
+    const old = readOld();
+    if (old) {
+      const times = new Set(old.log.map((e) => e.t));
+      S = { ...old, ...S, log: old.log.concat(S.log.filter((e) => !times.has(e.t))) };
+    }
+    needMark = !bad;
+  }
+  normalize();
+  keep();
+}
+function keep() {
+  try {
+    const now = new Map(),
+      put = [],
+      meta = {},
+      changed = {};
+    for (const e of S.log) {
+      const s = JSON.stringify(e);
+      now.set(e.t, s);
+      if (snapshot.get(e.t) !== s) put.push(e);
+    }
+    const del = [...snapshot.keys()].filter((t) => !now.has(t));
+    for (const k in S)
+      if (k != "log" && S[k] !== undefined) {
+        meta[k] = JSON.stringify(S[k]);
+        if (savedMeta[k] !== meta[k]) changed[k] = meta[k];
+      }
+    const drop = Object.keys(savedMeta).filter((k) => !(k in meta));
+    if (!put.length && !del.length && !drop.length && !Object.keys(changed).length && !needMark) return true;
+    if (window.App?.save) {
+      const ids = put.map((e) => e.t).concat(del);
+      failed = false;
+      sent.set(++seq, { ids, names: Object.keys(changed).concat(drop), mark: needMark });
+      App.save(seq, JSON.stringify({ put, del, meta: changed, drop, migrated: needMark }));
+    }
+    else localStorage.cc = JSON.stringify(S);
+    snapshot = now;
+    savedMeta = meta;
+    needMark = false;
+    return true;
+  } catch (e) {
+    note("Could not save. Export a backup now.");
+    return false;
+  }
+}
+/* A widget or tile added a drink, or a save failed: the database wins. */
+function reload() {
+  if (!failed) keep();
+  reloadPending = failed || sent.size > 0;
+  if (reloadPending) return;
+  loadState();
+  $("msg").textContent = "";
+  if (!form) view();
+  else pushLook();
+}
+/* A failed write is marked unsaved, so the next keep() sends the current value again. */
+function saved(id, ok) {
+  const w = sent.get(+id);
+  sent.delete(+id);
+  if (!w) return;
+  if (ok) {
+    if (reloadPending && !failed && !sent.size) reload();
+    return;
+  }
+  failed = true;
+  clearTimeout(timer); // an Undo timer must not wipe the Retry bar
+  for (const t of w.ids) snapshot.set(t, "");
+  for (const k of w.names) savedMeta[k] = "";
+  needMark ||= w.mark;
+  $("msg").innerHTML = 'Could not save.<button onclick="retrySave()">Retry</button>';
+}
+function retrySave() {
+  $("msg").textContent = "";
+  keep();
+}

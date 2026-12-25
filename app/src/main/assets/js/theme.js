@@ -1,0 +1,146 @@
+/* The one place colours are defined: themes, accents, AMOLED, and the contrast rules. */
+const THEMES = {
+  "Frost White": ["f4f6f8", "ffffff", "14171c", "59616d", "14171c", "ffffff", "c9d1da"],
+  Black: ["0c0e11", "1a1e24", "f2f5f8", "a5aebb", "7dff4f", "0c0e11", "39414c"],
+  Mango: ["fff3df", "ffffff", "2b1800", "76521f", "b85200", "ffffff", "f0cf9c"],
+  Pink: ["fdf0f5", "ffffff", "300a1c", "80485f", "c2185b", "ffffff", "efc2d4"],
+  Blue: ["eaf5fd", "ffffff", "06243d", "40627d", "0a66b7", "ffffff", "bcdaf0"],
+  "Red Bull Original": ["0b1f5e", "15307d", "ffffff", "c3cdea", "ffcc00", "0b1f5e", "5a6db0", "db0a40"],
+  "Red Bull Watermelon": ["8c0f22", "a8172d", "ffffff", "ffd3d8", "ffffff", "a8172d", "d9606f", "7ac943"],
+  "Red Bull Tropical": ["f7cf1d", "fff4bf", "1c1800", "5c5000", "0b1f5e", "ffffff", "d6ad00", "db0a40"],
+  "Hell Classic": ["0b0a0a", "1a1415", "ffffff", "c9b8ba", "e3111e", "ffffff", "4a2227", "e3111e"],
+  "Hell Watermelon": ["0f2417", "193622", "f0fff4", "a8cdb3", "ff6b7d", "1a0508", "3d6b4b"],
+  "Hell Apple": ["f1fbe4", "ffffff", "17280a", "4f6638", "3d7a0f", "ffffff", "c4e39a"],
+  "Kong Classic": ["0d0d0d", "1c1c1c", "ffffff", "c2b4b4", "ff2a2a", "14050a", "5a1a1a"],
+  "Kong Tropical": ["fff1c9", "fffaf0", "2a1400", "74501c", "b84a00", "ffffff", "f2c66d", "1f9d55"],
+  "Kong Cassis": ["1c0b33", "2c1450", "f6efff", "c6b0e6", "b06cff", "14051f", "53308a"],
+};
+const ACCENTS = {
+  "Theme colour": "",
+  "Neon green": "7dff4f",
+  "Ice white": "eaf6ff",
+  Mango: "ffa21f",
+  "Electric blue": "2f9bff",
+};
+const channels = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+const lum = (h) => {
+  const [r, g, b] = channels(h).map((v) => {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a, b) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+const mix = (a, b, t) =>
+  channels(a)
+    .map((v, i) =>
+      Math.round(v + (channels(b)[i] - v) * t)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("");
+/* Nudges a colour towards another until it can be read on every given background. */
+function readable(c, backs, min, toward) {
+  for (let i = 0; i <= 10; i++) {
+    const m = mix(c, toward, i / 10);
+    if (backs.every((b) => ratio(m, b) >= min)) return m;
+  }
+  return toward;
+}
+function colors() {
+  let [bg, card, fg, mute, a, on, line, stripe] = THEMES[S.theme] || THEMES["Frost White"];
+  if (S.amoled) {
+    [bg, card, fg, mute, line] = ["000000", "0e0e10", "f5f7fa", "b6bec9", "2c2f36"];
+    if (lum(a) < 0.18) a = readable(a, [card], 4.5, "ffffff");
+  }
+  const picked = ACCENTS[S.accent];
+  if (picked) {
+    a = picked;
+    stripe = picked;
+  }
+  a = readable(a, [card, bg], 3, fg);
+  mute = readable(mute, [card, bg], 4.5, fg);
+  if (ratio(on, a) < 4.5) on = ratio("0c0e11", a) > ratio("ffffff", a) ? "0c0e11" : "ffffff";
+  return { bg, card, fg, mute, a, on, line, stripe: stripe || a };
+}
+function applyTheme() {
+  const root = document.documentElement,
+    c = colors();
+  for (const k in c) root.style.setProperty("--" + k, "#" + c[k]);
+  root.style.colorScheme = lum(c.bg) > 0.4 ? "light" : "dark";
+}
+function setTheme(n) {
+  S.theme = n;
+  keep();
+  go("Today");
+  scrollTo(0, 0);
+}
+function themeList() {
+  return (
+    '<h2>Themes</h2><div class="themes">' +
+    Object.entries(THEMES)
+      .map(([n, c]) => {
+        const box = `background:#${c[1]}`;
+        return `<button onclick="setTheme('${n}')" style="background:#${c[0]};color:#${c[2]};border-color:#${c[S.theme == n ? 4 : 6]}">${n}${S.theme == n ? " ✓" : ""}<span style="${box};border-top:3px solid #${c[7] || c[4]}"><b style="border-bottom:3px solid #${c[4]}">Today</b><b class="mg" style="color:#${c[4]}">240 mg</b>Cans 2 · 750 ml</span><span style="background:#${c[4]};color:#${c[5]}">Add can</span></button>`;
+      })
+      .join("") +
+    "</div>"
+  );
+}
+function lookSettings() {
+  const select = (label, key, options, current) =>
+      `<label>${label}<select onchange="setLook('${key}',this.value)">${options.map(([v, n]) => `<option value="${v}" ${v == current ? "selected" : ""}>${n}</option>`).join("")}</select></label>`,
+    onOff = [
+      ["1", "On"],
+      ["", "Off"],
+    ];
+  return (
+    select(
+      "AMOLED black",
+      "amoled",
+      [
+        ["", "Off"],
+        ["1", "On"],
+      ],
+      S.amoled ? "1" : "",
+    ) +
+    select(
+      "Accent colour",
+      "accent",
+      Object.keys(ACCENTS).map((n) => [n, n]),
+      S.accent || "Theme colour",
+    ) +
+    select(
+      "Widget style",
+      "wstyle",
+      ["Solid", "Outline", "Clear"].map((n) => [n, n]),
+      S.wstyle || "Solid",
+    ) +
+    select("Pop-fizz sound", "sound", onOff, S.sound === false ? "" : "1") +
+    select("Haptic tick", "haptic", onOff, S.haptic === false ? "" : "1")
+  );
+}
+function setLook(key, v) {
+  S[key] = ["amoled", "sound", "haptic"].includes(key) ? !!v : v;
+  keep();
+  view();
+}
+/* Widgets, tiles, system bars and the launcher icon follow what the page is showing. */
+let lastLook = "";
+function pushLook() {
+  const look = JSON.stringify({
+    theme: String(S.theme || ""),
+    style: S.wstyle || "Solid",
+    sound: S.sound !== false,
+    haptic: S.haptic !== false,
+    colors: colors(),
+    top: top3(),
+  });
+  if (look != lastLook && window.App?.look) {
+    lastLook = look;
+    App.look(look);
+  }
+}
