@@ -8,7 +8,7 @@ android {
   androidResources { noCompress 'tflite' }
   namespace 'com.daniel.cancount'
   compileSdk 35
-  defaultConfig { applicationId 'com.daniel.cancount'; minSdk 28; targetSdk 34; versionCode 12; versionName '2.8' }
+  defaultConfig { applicationId 'com.daniel.cancount'; minSdk 28; targetSdk 34; versionCode 14; versionName '3.0' }
   signingConfigs { debug { storeFile file('debug.p12'); storeType 'pkcs12'; storePassword 'android'; keyAlias 'key'; keyPassword 'android' } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget = '17' }
@@ -18,4 +18,5 @@ dependencies {
   implementation 'androidx.activity:activity-ktx:1.9.3'
   implementation 'androidx.core:core-ktx:1.13.1'
   implementation 'com.google.mlkit:text-recognition:16.0.1'
+  implementation 'com.google.mlkit:barcode-scanning:17.3.0'
 }

@@ -1,6 +1,15 @@
 package com.daniel.cancount
 
 import android.net.Uri
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ClipData
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.widget.RemoteViews
+import com.google.mlkit.vision.barcode.BarcodeScanning
 import android.util.Base64
 import androidx.activity.OnBackPressedCallback
 import com.google.android.gms.tasks.Tasks
@@ -70,7 +79,7 @@ class MainActivity : ComponentActivity() {
   private fun read(f: File) {
     js("busy")
     Thread {
-      var text = ""; var vec = ""
+      var text = ""; var vec = ""; var bar = ""
       try {
         val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)) { d, info, _ ->
           d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -79,12 +88,18 @@ class MainActivity : ComponentActivity() {
         val ocr = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         for (turn in listOf(0, 90, 270)) try { text += Tasks.await(ocr.process(InputImage.fromBitmap(bmp, turn))).text + "\n" } catch (e: Throwable) {}
         ocr.close()
+        try { bar = Tasks.await(BarcodeScanning.getClient().process(InputImage.fromBitmap(bmp, 0))).firstNotNullOfOrNull { it.rawValue } ?: "" } catch (e: Throwable) {}
         try { vec = JSONArray(embedder.embed(BitmapImageBuilder(bmp).build()).embeddingResult().embeddings()[0].quantizedEmbedding().map { it.toInt() }).toString() } catch (e: Throwable) {}
         val k = minOf(1f, 640f / maxOf(bmp.width, bmp.height))
         f.outputStream().use { Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt(), (bmp.height * k).toInt(), true).compress(Bitmap.CompressFormat.JPEG, 65, it) }
       } catch (e: Throwable) {}
-      runOnUiThread { js("scanned", text, Uri.fromFile(f).toString(), vec) }
+      runOnUiThread { js("scanned", text, Uri.fromFile(f).toString(), vec, bar) }
     }.start()
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    if (intent.getBooleanExtra("add", false)) js("addMenu")
   }
 
   override fun onCreate(b: Bundle?) {
@@ -111,9 +126,40 @@ class MainActivity : ComponentActivity() {
         val a = JSONArray(used); val keep = (0 until a.length()).map { Uri.parse(a.getString(it)).path }.toSet()
         filesDir.listFiles()?.filter { it.name.endsWith(".jpg") && it.path !in keep && System.currentTimeMillis() - it.lastModified() > 86400000 }?.forEach { it.delete() }
       }.start() }
+      @JavascriptInterface fun widget(date: String, mg: Int, cans: String, ml: String) {
+        getSharedPreferences("w", 0).edit().putString("date", date).putString("mg", "$mg mg").putString("rest", "Cans $cans  ·  Quantity $ml ml").apply()
+        drawWidget(this@MainActivity)
+      }
+      @JavascriptInterface fun share(png: String) = runOnUiThread {
+        try {
+          val f = File(filesDir, "wrapped.png"); f.writeBytes(Base64.decode(png, Base64.DEFAULT))
+          val u = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
+          val i = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+          i.clipData = ClipData.newRawUri("", u)
+          startActivity(Intent.createChooser(i, "Share"))
+        } catch (e: Exception) { js("note", "Could not share the image") }
+      }
       @JavascriptInterface fun restore() = runOnUiThread { load.launch(arrayOf("*/*")) }
     }, "App")
     setContentView(web)
     web.loadUrl("file:///android_asset/index.html")
+    if (b == null && intent.getBooleanExtra("add", false)) js("addMenu")
   }
+}
+
+fun drawWidget(c: Context) {
+  val m = AppWidgetManager.getInstance(c)
+  val p = c.getSharedPreferences("w", 0)
+  val today = p.getString("date", "") == java.time.LocalDate.now().toString()
+  val v = RemoteViews(c.packageName, R.layout.widget)
+  v.setTextViewText(R.id.mg, if (today) p.getString("mg", "0 mg") else "0 mg")
+  v.setTextViewText(R.id.rest, if (today) p.getString("rest", "") else "Cans 0  ·  Quantity 0 ml")
+  val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+  v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), flags))
+  v.setOnClickPendingIntent(R.id.add, PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java).setAction("add").putExtra("add", true), flags))
+  m.updateAppWidget(ComponentName(c, CanWidget::class.java), v)
+}
+
+class CanWidget : AppWidgetProvider() {
+  override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) = drawWidget(context)
 }
