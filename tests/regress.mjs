@@ -36,10 +36,10 @@ set({ rb: "C", rf: "D", cans: "2", date: "1970-01-01T00:00" });
 run("applyRename(1000)");
 assert.strictEqual(run("form.count"), 2);
 
-/* Haul mode warns even when the last item has no caffeine. */
+/* Haul mode logs without nagging about drinks close together. */
 run('form = null; S = { log: [], seen: {}, rate: {}, codes: { 1: { brand: "A", flavour: "B", each: 250, per: 80 }, 2: { brand: "C", flavour: "D", each: 250, per: 0 } } }');
 run('S.log.push({ t: Date.now() - 6e5, mg: 80, cans: 1, brand: "X", flavour: "Y" }); batchLogged(JSON.stringify([{ code: "1", count: 1 }, { code: "2", count: 1 }]))');
-assert.match(cheers.at(-1), /Heads up/);
+assert.equal(cheers.length, 0);
 
 /* Text where a number belongs is neutralised. */
 run('S = { log: [{ t: 1, d: "x", each: "<img>", per: "80" }], cur: "<b>" }; normalize()');

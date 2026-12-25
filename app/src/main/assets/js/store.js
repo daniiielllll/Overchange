@@ -157,6 +157,11 @@ function offerExternal() {
   clearTimeout(externalTimer); // its own timer, so later banners cannot cancel the cleanup
   $("msg").innerHTML = esc("Logged " + x.name) + '<button id="undo">Undo</button>';
   const button = $("undo");
+  $("msg").ondismiss = () => {
+    if ($("undo") !== button) return;
+    clearTimeout(externalTimer);
+    App.clearLastExternal(t);
+  };
   button.onclick = () => {
     if (failed) return;
     clearTimeout(externalTimer);

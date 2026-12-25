@@ -294,7 +294,7 @@ function batchLogged(json) {
     let e;
     for (const { code, count } of known) {
       const d = S.codes[code];
-      e = { ...entry({ ...d, code }, freeTime(Date.now())), tag: menuTag, count, cans: count, ml: d.each * count, mg: d.per * count, cost: (d.price || 0) * count };
+      e = { ...entry({ ...d, code }, freeTime(Date.now())), count, cans: count, ml: d.each * count, mg: d.per * count, cost: (d.price || 0) * count };
       S.log.push(e);
       batch.push(e);
     }
@@ -303,7 +303,7 @@ function batchLogged(json) {
     view();
     const total = sum(known, "count");
     offerUndo("Logged " + total + (total == 1 ? " can" : " cans"), prev);
-    logged(batch.find((x) => x.mg > 0 && stackedWith(x)) || e);
+    logged();
   }
   showUnknown();
 }

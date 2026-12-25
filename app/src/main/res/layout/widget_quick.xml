@@ -1,23 +1,23 @@
-<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" xmlns:android="http://schemas.android.com/apk/res/android">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/bg" android:src="@drawable/w_card" android:scaleType="fitXY" android:importantForAccessibility="no" />
-<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/border" android:src="@drawable/w_border" android:scaleType="fitXY" android:importantForAccessibility="no" />
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/border" android:src="@drawable/w_border" android:scaleType="fitXY" android:visibility="gone" android:importantForAccessibility="no" />
 <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="8dp">
 <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical">
-<FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/c1" android:layout_weight="1" android:layout_marginStart="3dp" android:layout_marginEnd="3dp">
-<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/b1" android:src="@drawable/w_button" android:scaleType="fitXY" android:importantForAccessibility="no" />
-<TextView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/q1" android:textSize="11sp" android:maxLines="2" android:gravity="center" android:textStyle="bold" android:paddingStart="4dp" android:paddingEnd="4dp" android:ellipsize="end"/>
+<FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/c1" android:layout_weight="1" android:layout_marginEnd="6dp">
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/b1" android:src="@drawable/w_chip" android:scaleType="fitXY" android:importantForAccessibility="no" />
+<TextView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/q1" android:textSize="12sp" android:textColor="#F2F5F8" android:maxLines="2" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp" android:ellipsize="end"/>
 </FrameLayout>
-<FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/c2" android:layout_weight="1" android:layout_marginStart="3dp" android:layout_marginEnd="3dp">
-<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/b2" android:src="@drawable/w_button" android:scaleType="fitXY" android:importantForAccessibility="no" />
-<TextView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/q2" android:textSize="11sp" android:maxLines="2" android:gravity="center" android:textStyle="bold" android:paddingStart="4dp" android:paddingEnd="4dp" android:ellipsize="end"/>
+<FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/c2" android:layout_weight="1" android:layout_marginEnd="6dp">
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/b2" android:src="@drawable/w_chip" android:scaleType="fitXY" android:importantForAccessibility="no" />
+<TextView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/q2" android:textSize="12sp" android:textColor="#F2F5F8" android:maxLines="2" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp" android:ellipsize="end"/>
 </FrameLayout>
-<FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/c3" android:layout_weight="1" android:layout_marginStart="3dp" android:layout_marginEnd="3dp">
-<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/b3" android:src="@drawable/w_button" android:scaleType="fitXY" android:importantForAccessibility="no" />
-<TextView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/q3" android:textSize="11sp" android:maxLines="2" android:gravity="center" android:textStyle="bold" android:paddingStart="4dp" android:paddingEnd="4dp" android:ellipsize="end"/>
+<FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/c3" android:layout_weight="1" android:layout_marginEnd="6dp">
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/b3" android:src="@drawable/w_chip" android:scaleType="fitXY" android:importantForAccessibility="no" />
+<TextView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/q3" android:textSize="12sp" android:textColor="#F2F5F8" android:maxLines="2" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp" android:ellipsize="end"/>
 </FrameLayout>
 <FrameLayout android:layout_width="48dp" android:layout_height="48dp" android:id="@+id/add" android:contentDescription="@string/widget_add">
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/addBg" android:src="@drawable/w_button" android:scaleType="fitXY" android:importantForAccessibility="no" />
-<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/addIcon" android:src="@drawable/ic_add" android:scaleType="fitXY" android:importantForAccessibility="no" android:padding="12dp"/>
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/addIcon" android:src="@drawable/w_plus" android:scaleType="fitXY" android:importantForAccessibility="no" android:padding="12dp"/>
 </FrameLayout>
 </LinearLayout>
 </LinearLayout>

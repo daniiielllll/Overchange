@@ -9,8 +9,6 @@ import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
 
-const val STACK_WINDOW = 2 * 60 * 60 * 1000L
-
 /** The calendar day a drink belongs to, fixed at the moment it is logged. */
 fun dayKey(t: Long, zone: ZoneId = ZoneId.systemDefault()): String = Instant.ofEpochMilli(t).atZone(zone).toLocalDate().toString()
 

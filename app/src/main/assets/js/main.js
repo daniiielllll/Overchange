@@ -25,7 +25,6 @@ try {
 }
 /* Launcher shortcuts. */
 function shortcut(action) {
-  menuTag = "";
   if (action == "scan") App.scan("can");
   else if (action == "add") addMenu();
   else if (action == "pre") pwList();

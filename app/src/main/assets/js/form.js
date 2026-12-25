@@ -49,7 +49,6 @@ function open_(e) {
     form.live ??= liveShot;
     form.extra ??= shotExtra;
   }
-  if (!form.t) form.tag ??= menuTag;
   if (pending && !form.t && form.code == pending.code) {
     form.count = pending.count;
     pending = null;
@@ -70,7 +69,7 @@ function edit() {
     return (
       `<h2>${pwName(f)}</h2><p>${f.per} mg caffeine per ${f.g} g</p>${h("brand", f.brand) + h("flavour", f.flavour) + h("per", f.per) + h("g", f.g)}` +
       F("grams", "Grams used", "", "decimal") +
-      `<label>Occasion</label>${tagChips(f.tag, "form.tag=")}<label>When<input id="date" type="datetime-local" value="${d}"></label><p><button class="go" onclick="store()">Save</button><button onclick="pwList()">Back</button>`
+      `<label>When<input id="date" type="datetime-local" value="${d}"></label><p><button class="go" onclick="store()">Save</button><button onclick="pwList()">Back</button>`
     );
   }
   return (
@@ -108,7 +107,7 @@ function edit() {
         F("per", "mg caffeine per can", f.per, "decimal") +
         zeroSelect(zeroOf(f))) +
     (pw ? "" : F("price", "Price per can (" + cur() + ")", f.price, "decimal")) +
-    `<label>Occasion</label>${tagChips(f.tag, "form.tag=")}<label>When<input id="date" type="datetime-local" value="${f.when || d}"></label><p><button class="go" onclick="store()">Save drink</button><button onclick="closeForm()">Cancel</button>${f.t ? '<button onclick="delDrink()">Delete</button>' : ""}${f.t && !pw ? `<button onclick="renameCan(${f.t})">Rename / merge</button>` : ""}`
+    `<label>When<input id="date" type="datetime-local" value="${f.when || d}"></label><p><button class="go" onclick="store()">Save drink</button><button onclick="closeForm()">Cancel</button>${f.t ? '<button onclick="delDrink()">Delete</button>' : ""}${f.t && !pw ? `<button onclick="renameCan(${f.t})">Rename / merge</button>` : ""}`
   );
 }
 const val = (id) => $(id)?.value.trim().replace(/\s+/g, " ") || "";
@@ -202,7 +201,7 @@ function store(sure) {
   keep();
   closeForm();
   offerUndo("Saved", prev);
-  if (!f.t) logged(e);
+  if (!f.t) logged();
 }
 function delDrink() {
   ask(

@@ -2,7 +2,6 @@ package com.daniel.cancount.data
 
 import android.content.Context
 import androidx.room.Room
-import com.daniel.cancount.calc.STACK_WINDOW
 import com.daniel.cancount.calc.dayKey
 import org.json.JSONArray
 import org.json.JSONException
@@ -117,17 +116,16 @@ object Repo {
   fun setLook(c: Context, json: String) = open(c).dao().set(MetaRow("_look", json))
   fun totals(c: Context, days: List<String>) = open(c).dao().totals(days).associateBy { it.day }
 
-  class Logged(val name: String, val stacked: Boolean)
-  fun logSlot(c: Context, slot: Int): Logged? {
+  /** Returns the logged drink's name. */
+  fun logSlot(c: Context, slot: Int): String? {
     val drink = look(c).optJSONArray("top")?.optJSONObject(slot) ?: return null
     val dao = open(c).dao()
     val now = System.currentTimeMillis()
-    val stacked = drink.optDouble("per", 0.0) > 0 && dao.near(now, STACK_WINDOW) > 0
     val t = insert(dao, drink, now)
     val name = "${drink.optString("brand")} ${drink.optString("flavour")}"
     dao.set(MetaRow("_lastExternal", JSONObject().put("t", t).put("name", name).toString()))
     revision++
     onExternalChange?.invoke()
-    return Logged("${drink.optString("brand")} ${drink.optString("flavour")}", stacked)
+    return name
   }
 }

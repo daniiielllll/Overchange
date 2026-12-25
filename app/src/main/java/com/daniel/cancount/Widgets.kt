@@ -12,11 +12,15 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.service.quicksettings.TileService
 import android.view.View
 import android.widget.RemoteViews
@@ -41,18 +45,27 @@ private fun refreshTiles(c: Context) {
 }
 
 private fun chart(bars: List<Double>, today: Int, accent: Int, idle: Int, text: Int): Bitmap {
-  val bmp = Bitmap.createBitmap(420, 120, Bitmap.Config.ARGB_8888)
+  val bmp = Bitmap.createBitmap(420, 130, Bitmap.Config.ARGB_8888)
   val g = Canvas(bmp); val p = Paint(Paint.ANTI_ALIAS_FLAG)
   p.textSize = 18f; p.textAlign = Paint.Align.CENTER
   val top = maxOf(1.0, bars.maxOrNull() ?: 1.0)
   for (i in 0..6) {
     val x = i * 60f
     p.color = if (i == today) accent else idle
-    g.drawRoundRect(x + 5, 96 - maxOf(6f, (bars[i] / top).toFloat() * 92), x + 55, 96f, 8f, 8f, p)
-    p.color = text
-    g.drawText("MTWTFSS"[i].toString(), x + 30, 118f, p)
+    g.drawRoundRect(x + 14, 100 - maxOf(32f, (bars[i] / top).toFloat() * 98), x + 46, 100f, 16f, 16f, p)
+    p.color = if (i == today) accent else text
+    g.drawText("MTWTFSS"[i].toString(), x + 30, 126f, p)
   }
   return bmp
+}
+
+/* Flavour in bold with the brand small underneath. */
+private fun label(brand: String, flavour: String): CharSequence {
+  if (flavour.isBlank() || brand.isBlank()) return flavour.ifBlank { brand }
+  val s = SpannableString("$flavour\n$brand")
+  s.setSpan(StyleSpan(Typeface.BOLD), 0, flavour.length, 0)
+  s.setSpan(RelativeSizeSpan(.85f), flavour.length + 1, s.length, 0)
+  return s
 }
 
 /* Runs on Repo.io. Colours and style come from the app's current theme. */
@@ -102,10 +115,10 @@ private fun drawWidgets(c: Context) {
       val drink = look.optJSONArray("top")?.optJSONObject(i)
       v.setViewVisibility(CELLS[i], if (drink == null) View.INVISIBLE else View.VISIBLE)
       if (drink == null) continue
-      v.setTextViewText(NAMES[i], "${drink.optString("brand")}\n${drink.optString("flavour")}")
+      v.setTextViewText(NAMES[i], label(drink.optString("brand"), drink.optString("flavour")))
       v.setTextColor(NAMES[i], fg)
-      tint(BUTTONS[i], line)
-      v.setInt(BUTTONS[i], "setImageAlpha", 120)
+      tint(BUTTONS[i], fg)
+      v.setInt(BUTTONS[i], "setImageAlpha", 30)
       val tap = Intent(c, LogReceiver::class.java).setData(Uri.parse("voltlog://slot/$i")).putExtra("slot", i)
       v.setOnClickPendingIntent(CELLS[i], PendingIntent.getBroadcast(c, 10 + i, tap, flags))
     }
@@ -147,8 +160,8 @@ fun logOutside(c: Context, slot: Int, finished: () -> Unit = {}) {
       if (logged != null) {
         val look = Repo.look(app)
         Handler(Looper.getMainLooper()).post {
-          val message = app.getString(if (logged.stacked) R.string.logged_stacked else R.string.logged, logged.name)
-          Toast.makeText(app, message, if (logged.stacked) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+          val message = app.getString(R.string.logged, logged)
+          Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
           Feedback.play(app, look.optBoolean("sound", true), look.optBoolean("haptic", true))
         }
         drawWidgets(app)

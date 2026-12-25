@@ -128,7 +128,7 @@ function quickAdd() {
   keep();
   view();
   offerUndo("Added " + l.brand + " " + l.flavour, prev);
-  logged(e);
+  logged();
 }
 function go(t) {
   tab = t;
@@ -164,8 +164,8 @@ function view() {
     const [run, max] = streaks();
     const mg = Math.round(sum(today, "mg"));
     h =
-      `<div class="card hero facts"><h2>Today</h2><div class="r"><span>Caffeine</span><h1>${mg} mg</h1></div>${row("Cans", fmt(sum(today, "cans"))) + row("Quantity", sum(today, "ml") + " ml")}</div><div class="card">${FLAME} <b>${run} day streak</b> · best ${max}<br>${MOON} <b>${daysOff()}</b> days off this month</div>${recent()}` +
-      row("Spent today", sum(today, "cost").toFixed(2) + " " + cur());
+      `<div class="card hero"><small>Caffeine today</small><h1>${mg} mg</h1><div class="stats"><div><b>${fmt(sum(today, "cans"))}</b><small>cans</small></div><div><b>${sum(today, "ml")} ml</b><small>quantity</small></div></div></div><div class="card">${FLAME} <b>${run} day streak</b> · best ${max}<br>${MOON} <b>${daysOff()}</b> days off this month</div>${recent()}` +
+      `<div class="card">${row("Spent today", sum(today, "cost").toFixed(2) + " " + cur())}</div>`;
   } else if (tab == "Badges") h = badgeView();
   else if (tab == "Themes") h = backBtn("Settings") + themeList();
   else if (tab == "Settings")
@@ -174,7 +174,6 @@ function view() {
       `<h2>Settings</h2><p><button onclick="go('Themes')">Themes: ${esc(S.theme || "Frost White")} ›</button></p>${lookSettings()}<label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p><label>Animations<select onchange="S.still=this.value=='Off';keep();view()"><option>On</option><option ${S.still ? "selected" : ""}>Off</option></select></label><label>Online barcode lookup<select onchange="S.offline=this.value=='Off';keep()"><option>On</option><option ${S.offline ? "selected" : ""}>Off</option></select></label><p><small>Unknown barcodes are looked up on Open Food Facts (ODbL). Only the barcode is sent. Your saved corrections always win.</small></p><h2>Quick Settings tiles</h2><p><small>Pull down Quick Settings, edit the tiles, and drag in Overcharge #1, #2 and #3. They log your three most used flavours.</small></p><h2>Backup</h2>${autoPanel()}<button onclick="App.export(JSON.stringify(S))">Export backup (ZIP)</button><button onclick="App.exportCsv(toCsv())">Export CSV</button><button onclick="App.restore()">Import</button><p><small>The ZIP is the full backup, photos included. CSV holds the drink history only.</small></p><h2>Features</h2>` +
       [
         "Live barcode scanner and label matching",
-        "Occasion tags and 2-hour reminder",
         "AMOLED black and accent colours",
         "Partial cans and Undo",
         "Widget and Quick Settings tiles",
@@ -184,7 +183,7 @@ function view() {
       ]
         .map((x) => row(x, ""))
         .join("") +
-      `<h2>What’s new</h2><p><b>Version 4.1</b><br>Voltlog is now Overcharge. Fixes for scanning during a backup, haul mode, widget Undo and label reading.</p><p><b>Version 4.0</b><br>Barcode check digits, faster rescans of saved cans, compressed friend-compare codes that fit more flavours, ZIP backups with photos, Undo for widget and tile logs, app shortcuts, haul mode, pinch and auto zoom, and weekly auto-backup.</p><p><b>Version 3.3</b><br>Safer database storage, three widget sizes and styles that follow your theme, occasion tags, AMOLED black, accent colours, pop-fizz and haptics.<br><br><b>Version 3.2</b><br>Live scanner with barcode lookup, 25/50/100% logging, one-tap widget and tiles, badges, CSV, new recap card and friend compare.<br><br><b>Version 3.1</b><br>Themed widget and app icon, flip cards, Undo, hold Add can to repeat, history search, month comparison and price trend.<br><br><b>Version 3.0</b><br>Themes moved into Settings, calmer corners and cleaner Collection buttons.<br><br><b>Version 2.9</b><br>Barcode scanning, home screen widget, Wrapped images, days off, flavour details and monthly calendar totals.</p>`;
+      `<h2>What’s new</h2><p><b>Version 4.2</b><br>Fresher look and widgets, widget previews, swipe to dismiss Undo, and fewer interruptions.</p><p><b>Version 4.1</b><br>Voltlog is now Overcharge. Fixes for scanning during a backup, haul mode, widget Undo and label reading.</p><p><b>Version 4.0</b><br>Barcode check digits, faster rescans of saved cans, compressed friend-compare codes that fit more flavours, ZIP backups with photos, Undo for widget and tile logs, app shortcuts, haul mode, pinch and auto zoom, and weekly auto-backup.</p><p><b>Version 3.3</b><br>Safer database storage, three widget sizes and styles that follow your theme, occasion tags, AMOLED black, accent colours, pop-fizz and haptics.<br><br><b>Version 3.2</b><br>Live scanner with barcode lookup, 25/50/100% logging, one-tap widget and tiles, badges, CSV, new recap card and friend compare.<br><br><b>Version 3.1</b><br>Themed widget and app icon, flip cards, Undo, hold Add can to repeat, history search, month comparison and price trend.<br><br><b>Version 3.0</b><br>Themes moved into Settings, calmer corners and cleaner Collection buttons.<br><br><b>Version 2.9</b><br>Barcode scanning, home screen widget, Wrapped images, days off, flavour details and monthly calendar totals.</p>`;
   else if (tab == "Calendar") {
     const d = P,
       m = day(d).slice(0, 8),
@@ -229,7 +228,6 @@ function view() {
         row("Cans", best(len, "cans")) +
         row("Quantity", best(len, "ml")) +
         row("Caffeine", best(len, "mg"));
-    h += habitsView();
   } else if (tab == "Wrapped") h = wrapped();
   else {
     const byFlavour = group(drinks(), fkey),
@@ -301,11 +299,8 @@ function okay() {
   f && f();
 }
 function addMenu() {
-  menuTag = "";
   sheet(
-    "<p>Why this one? (optional)</p>" +
-      tagChips("", "menuTag=") +
-      quickRows() +
+    quickRows() +
       `<button class="go" onclick="shut();App.scan('can')">Scan barcode or label</button><button onclick="shut();App.gallery()">Pick from gallery</button><button onclick="shut();open_({})">Type it in</button><button onclick="shut()">Cancel</button>`,
   );
 }
@@ -373,13 +368,12 @@ function back() {
 function logPart(d, part) {
   const prev = JSON.stringify(S),
     e = entry(d, freeTime(Date.now()), part);
-  e.tag = menuTag;
   S.log.push(e);
   S.log.sort((a, b) => a.t - b.t);
   keep();
   view();
   offerUndo(`Added ${part * 100}% of ${d.brand} ${d.flavour}`, prev);
-  logged(e);
+  logged();
 }
 let menu = [];
 function quickRows() {
