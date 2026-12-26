@@ -161,7 +161,7 @@ function widgetSettings() {
     chosen = pins();
   return (
     "<h2>Widget buttons</h2><p><small>Tap a button to choose its drink.</small></p>" +
-    now.map((d, i) => `<button style="display:block;width:100%" onclick="editPin(${i})">Button ${i + 1}: ${esc(d.brand + " " + d.flavour)}${chosen[i] ? "" : " (automatic)"}</button>`).join("")
+    now.map((d, i) => `<button class="pin" onclick="editPin(${i})">Button ${i + 1}: ${esc(d.brand + " " + d.flavour)}${chosen[i] ? "" : " (automatic)"}</button>`).join("")
   );
 }
 /* Your own drinks first, then the built-in list; one entry per name and size. */

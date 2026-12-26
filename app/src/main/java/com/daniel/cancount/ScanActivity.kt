@@ -42,6 +42,7 @@ import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
@@ -75,28 +76,39 @@ class ScanActivity : ComponentActivity() {
     if (ok) start() else { Toast.makeText(this, getString(R.string.camera_needed), Toast.LENGTH_LONG).show(); finish() }
   }
   private lateinit var view: PreviewView
+  /* The page's current theme, saved by Bridge.look(). */
+  private val palette by lazy { try { JSONObject(getSharedPreferences("w", 0).getString("colors", "{}")!!) } catch (e: Exception) { JSONObject() } }
+  private fun themed(name: String, fallback: Int) = try { Color.parseColor("#" + palette.getString(name)) } catch (e: Exception) { fallback }
+  private val page by lazy { themed("bg", getColor(R.color.volt_bg)) }
+  private val card by lazy { themed("card", getColor(R.color.volt_bg)) }
+  private val accent by lazy { themed("a", getColor(R.color.volt_neon)) }
+  private val onAccent by lazy { themed("on", getColor(R.color.volt_bg)) }
+  private val ink by lazy { themed("fg", Color.WHITE) }
+  private val muted by lazy { themed("mute", 0xFFA5AEBB.toInt()) }
+  private val light get() = Color.luminance(page) > .4f
+  private fun faded(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
 
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
     view = PreviewView(this)
-    val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK); if (qr) addView(view) }
+    val root = FrameLayout(this).apply { setBackgroundColor(page); if (qr) addView(view) }
     val bar = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       setPadding(px(20), px(16), px(20), px(14))
       background = GradientDrawable().apply {
-        setColor(getColor(R.color.volt_scrim))
+        setColor(faded(card, 0xF2))
         val r = px(28).toFloat()
         cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
       }
     }
     bar.addView(TextView(this).apply {
       text = getString(if (qr) R.string.scan_friend else R.string.scan_can)
-      setTextColor(Color.WHITE); textSize = 16f; gravity = Gravity.CENTER; setPadding(0, 0, 0, px(14))
+      setTextColor(ink); textSize = 16f; gravity = Gravity.CENTER; setPadding(0, 0, 0, px(14))
     })
     fun full(height: Int) = LinearLayout.LayoutParams(-1, px(height)).apply { topMargin = px(8) }
     if (!qr) {
       val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE; setPadding(0, 0, 0, px(4)) }
-      haulText = TextView(this).apply { setTextColor(getColor(R.color.volt_neon)); textSize = 16f }
+      haulText = TextView(this).apply { setTextColor(accent); textSize = 16f }
       row.addView(haulText, LinearLayout.LayoutParams(0, -2, 1f))
       row.addView(pill(getString(R.string.undo_last)) { order.removeLastOrNull(); showQueue() }, LinearLayout.LayoutParams(-2, px(44)))
       row.addView(pill(getString(R.string.done), Look.MAIN) { sendBatch() }, LinearLayout.LayoutParams(-2, px(44)).apply { marginStart = px(8) })
@@ -133,7 +145,7 @@ class ScanActivity : ComponentActivity() {
     if (qr) root.addView(bar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
     else {
       // The preview ends above the buttons, so the guide matches the centre crop of the saved photo.
-      val stage = FrameLayout(this).apply { addView(view); addView(Guide(this@ScanActivity).also { guide = it }) }
+      val stage = FrameLayout(this).apply { setBackgroundColor(Color.BLACK); addView(view); addView(Guide(this@ScanActivity, accent).also { guide = it }) }
       root.addView(LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -145,6 +157,7 @@ class ScanActivity : ComponentActivity() {
       v.setPadding(i.left, i.top, i.right, i.bottom); insets
     }
     setContentView(root)
+    WindowCompat.getInsetsController(window, root).apply { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
     if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) start() else permission.launch(Manifest.permission.CAMERA)
   }
 
@@ -164,15 +177,14 @@ class ScanActivity : ComponentActivity() {
   }
 
   private fun dress(b: Button, look: Look) {
-    val neon = getColor(R.color.volt_neon)
     val shape = GradientDrawable().apply {
       cornerRadius = px(100).toFloat()
-      setColor(when (look) { Look.MAIN -> neon; Look.PLAIN -> 0x1FFFFFFF; Look.ON -> (neon and 0x00FFFFFF) or 0x33000000; Look.QUIET -> Color.TRANSPARENT })
-      if (look == Look.ON) setStroke(px(1), neon)
+      setColor(when (look) { Look.MAIN -> accent; Look.PLAIN -> faded(ink, 0x1F); Look.ON -> faded(accent, 0x33); Look.QUIET -> Color.TRANSPARENT })
+      if (look == Look.ON) setStroke(px(1), accent)
     }
     val mask = GradientDrawable().apply { cornerRadius = px(100).toFloat(); setColor(Color.WHITE) }
-    b.background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), shape, mask)
-    b.setTextColor(when (look) { Look.MAIN -> getColor(R.color.volt_bg); Look.ON -> neon; Look.QUIET -> 0xFFA5AEBB.toInt(); Look.PLAIN -> Color.WHITE })
+    b.background = RippleDrawable(ColorStateList.valueOf(faded(ink, 0x40)), shape, mask)
+    b.setTextColor(when (look) { Look.MAIN -> onAccent; Look.ON -> accent; Look.QUIET -> muted; Look.PLAIN -> ink })
   }
 
   private fun start() {
@@ -250,8 +262,14 @@ class ScanActivity : ComponentActivity() {
 
   private fun leave() {
     if (order.isEmpty()) finish()
-    else AlertDialog.Builder(this).setMessage(R.string.discard_haul)
-      .setPositiveButton(R.string.discard) { _, _ -> finish() }.setNegativeButton(R.string.cancel, null).show()
+    else {
+      val style = if (light) android.R.style.Theme_Material_Light_Dialog_Alert else android.R.style.Theme_Material_Dialog_Alert
+      val dialog = AlertDialog.Builder(this, style).setMessage(R.string.discard_haul)
+        .setPositiveButton(R.string.discard) { _, _ -> finish() }.setNegativeButton(R.string.cancel, null).show()
+      dialog.window?.setBackgroundDrawable(GradientDrawable().apply { setColor(card); cornerRadius = px(24).toFloat() })
+      dialog.findViewById<TextView>(android.R.id.message)?.setTextColor(ink)
+      for (which in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE)) dialog.getButton(which).setTextColor(accent)
+    }
   }
 
   private fun finished(frame: ImageProxy) {
@@ -292,14 +310,14 @@ class ScanActivity : ComponentActivity() {
 }
 
 /* Dims everything outside a can-shaped window. Touches pass through for tap-to-focus. */
-private class Guide(c: Context) : View(c) {
+private class Guide(c: Context, accent: Int) : View(c) {
   private val thin = 5 * c.resources.displayMetrics.density
   fun flash() {
     line.strokeWidth = thin * 2; invalidate()
     postDelayed({ line.strokeWidth = thin; invalidate() }, 180)
   }
   private val dim = Paint().apply { color = 0x88000000.toInt() }
-  private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.getColor(R.color.volt_neon); style = Paint.Style.STROKE; strokeWidth = thin }
+  private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; style = Paint.Style.STROKE; strokeWidth = thin }
   override fun onDraw(canvas: Canvas) {
     val box = RectF(width * 0.2f, height * 0.125f, width * 0.8f, height * 0.875f)
     val round = width * 0.09f

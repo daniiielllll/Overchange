@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
@@ -20,19 +21,26 @@ object Feedback {
   private var track: AudioTrack? = null
   private val release = Runnable { track?.release(); track = null }
 
-  /** Uses the system's own haptics, the same ones a long press gives. Main thread only. */
-  fun tick(v: View, strong: Boolean = false) {
-    v.performHapticFeedback(if (strong) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.VIRTUAL_KEY)
+  /** System haptics, matched to the action: "tap", "remove", "log" or "badge". Main thread only. */
+  fun tick(v: View, kind: String) {
+    val newer = Build.VERSION.SDK_INT >= 30
+    val confirm = if (newer) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
+    when (kind) {
+      "log" -> v.performHapticFeedback(confirm)
+      "remove" -> v.performHapticFeedback(if (newer) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS)
+      "badge" -> { v.performHapticFeedback(confirm); main.postDelayed({ v.performHapticFeedback(confirm) }, 140) }
+      else -> v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
   }
 
   /** Main thread only. With no view (widgets and tiles) the vibrator is driven directly. */
   @Suppress("DEPRECATION")
   fun play(c: Context, sound: Boolean, haptic: Boolean, view: View? = null) {
     if (haptic) {
-      if (view != null) tick(view, true)
+      if (view != null) tick(view, "log")
       // Marked as a notification, because Android drops unmarked vibration from the background.
       else c.getSystemService(Vibrator::class.java)?.vibrate(
-        VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE),
+        VibrationEffect.createOneShot(20, 80),  // short and soft
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
     }
     if (!sound || c.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL) return

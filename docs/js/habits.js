@@ -7,6 +7,19 @@ function cheer(msg) {
   clearTimeout(cheerTimer);
   cheerTimer = setTimeout(() => (el.textContent = ""), 7000);
 }
+/* One vibration per action: the strongest kind asked for during the same tap wins. */
+const BUZZ = ["tap", "remove", "log", "badge"];
+let buzzing = -1;
+function buzz(kind) {
+  if (S.haptic === false) return;
+  if (buzzing < 0)
+    setTimeout(() => {
+      window.App?.tick?.(BUZZ[buzzing]);
+      buzzing = -1;
+    });
+  buzzing = Math.max(buzzing, BUZZ.indexOf(kind));
+}
 function logged() {
-  window.App?.feedback?.(S.sound !== false, S.haptic !== false);
+  buzz("log");
+  window.App?.feedback?.(S.sound !== false, false);
 }

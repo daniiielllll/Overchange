@@ -139,6 +139,8 @@ class MainActivity : ComponentActivity() {
     })
     web.addJavascriptInterface(Bridge(this, vm), "App")
     setContentView(root)
+    // paint the saved theme straight away, before the page has loaded
+    getSharedPreferences("w", 0).getString("colors", null)?.let { saved -> paintBars(JSONObject(saved).optString("bg")) }
     web.loadUrl("file:///android_asset/index.html")  // same address as before, so old storage is still visible
     if (b == null && intent.getBooleanExtra("add", false)) js("addMenu")
     if (b == null) shortcut(intent)

@@ -654,3 +654,5 @@ label .picked{display:block;width:100%;margin:4px 0;text-align:left}.back .picke
 #party>i{position:absolute;top:-16px;width:9px;height:15px;border-radius:2px;animation:party-fall 2.4s ease-in both}
 @keyframes party-in{from{opacity:0;transform:scale(.5)}}@keyframes party-spin{from{transform:scale(0) rotate(-180deg)}}@keyframes party-fall{to{transform:translateY(110vh) rotate(720deg)}}
 .still #party>i{display:none}@media(prefers-reduced-motion:reduce){#party>i{display:none}}
+.sethead{display:flex;align-items:center;gap:14px}.sethead h2{margin:0;font-size:26px}.sethead .backbtn{flex:none;width:46px;height:46px}
+.tabs{margin:12px 0 0}.tabs button{flex:1}.tabs~h2:first-of-type{margin-top:16px}.pin{display:block;width:100%;margin:6px 0}

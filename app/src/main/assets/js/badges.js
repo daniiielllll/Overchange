@@ -86,6 +86,7 @@ function badgeList() {
 /* The unlock pop-up. Several unlocks at once share one, so they never stack. */
 let partyTimer;
 function celebrate(list) {
+  buzz("badge");
   document.getElementById("party")?.remove();
   clearTimeout(partyTimer);
   const el = document.createElement("div");

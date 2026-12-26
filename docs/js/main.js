@@ -29,9 +29,12 @@ function shortcut(action) {
   else if (action == "add") addMenu();
   else if (action == "pre") pwList();
 }
-// a light tick on every button press; capture phase, so buttons that stop the event still tick
+// every button gets a faint tick, delete and undo a firmer one; capture phase, so stopped events still count
 document.addEventListener(
   "click",
-  (e) => e.target.closest?.("button") && S.haptic !== false && window.App?.tick?.(),
+  (e) => {
+    const b = e.target.closest?.("button");
+    if (b) buzz(b.id == "undo" || /^(delete|remove|undo|discard)/i.test(b.textContent.trim()) ? "remove" : "tap");
+  },
   true,
 );

@@ -338,7 +338,8 @@
       } catch {}
     },
     clean() {},
-    feedback(sound, haptic) { if (haptic) navigator.vibrate?.(45); },
+    feedback() {},
+    tick(kind) { const ms = { remove: [15, 40, 15], log: 20, badge: [15, 60, 25] }[kind]; if (ms) navigator.vibrate?.(ms); },
     lastExternal() { return ""; },
     clearLastExternal() {},
     undoExternal() {},
