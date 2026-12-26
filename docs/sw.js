@@ -1,4 +1,4 @@
-const CACHE = "overchange-pwa-v5";
+const CACHE = "overchange-pwa-v6";
 const ASSETS = [
   "./",
   "./index.html",
@@ -23,6 +23,7 @@ const ASSETS = [
   "./js/social.js",
   "./js/screen.js",
   "./js/swipe.js",
+  "./js/picker.js",
   "./js/main.js"
 ];
 

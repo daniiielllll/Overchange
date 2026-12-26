@@ -637,3 +637,9 @@ header span { white-space: nowrap; }
 
 .backbtn { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border-radius: 50%; }
 .backbtn svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.seg button{flex:1 0 auto;margin:0;box-shadow:none}
+.themes{margin-top:18px}
+label .picked{display:block;width:100%;margin:4px 0;text-align:left}.back .picked{width:100%;padding:6px;margin:6px 0 0}
+#pick{position:fixed;inset:0;z-index:20;background:#0009;display:flex;align-items:flex-end;padding:12px}
+#pick>div{width:100%;max-height:70vh;overflow-y:auto;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:30px;padding:14px}
+#pick button{display:block;width:100%;margin:6px 0;padding:14px;border-radius:99px;box-shadow:none}

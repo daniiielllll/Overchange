@@ -1,64 +1,97 @@
 function period() {
   return S.log.filter((e) => dayOf(e).startsWith(day(P).slice(0, whole ? 4 : 7)));
 }
+/* The share card, drawn in the colours of the chosen theme. */
 function recap(l) {
   const c = document.createElement("canvas"),
-    g = c.getContext("2d");
-  c.width = 1080;
-  c.height = 1350;
-  const neon = "#7dff4f",
-    white = "#f2f5f8",
-    mute = "#a5aebb";
-  g.fillStyle = "#0c0e11";
-  g.fillRect(0, 0, 1080, 1350);
-  g.strokeStyle = neon;
-  g.lineWidth = 8;
-  g.strokeRect(30, 30, 1020, 1290);
-  const text = (t, x, y, size, col, max = 940, al = "center") => {
-    g.fillStyle = col;
-    g.font = `bold ${size}px sans-serif`;
-    g.textAlign = al;
-    g.fillText(t, x, y, max);
+    g = c.getContext("2d"),
+    t = colors(),
+    W = 1080,
+    H = 1350;
+  c.width = W;
+  c.height = H;
+  const hex = (x) => "#" + x;
+  const box = (x, y, w, h, r, fill, edge) => {
+    r = Math.min(r, w / 2, h / 2);
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+    g.fillStyle = fill;
+    g.fill();
+    if (edge) {
+      g.strokeStyle = edge;
+      g.lineWidth = 2;
+      g.stroke();
+    }
   };
-  text("ENERGY WRAPPED", 540, 130, 60, neon);
-  text(
-    whole ? String(P.getFullYear()) : P.toLocaleString("en", { month: "long", year: "numeric" }),
-    540,
-    200,
-    44,
-    white,
-  );
-  text(fmt(sum(l, "cans")), 540, 450, 240, neon);
-  text("cans", 540, 520, 44, mute);
+  const text = (s, x, y, size, col, max = 920, al = "left", weight = 700) => {
+    g.fillStyle = hex(col);
+    g.font = `${weight} ${size}px system-ui, sans-serif`;
+    g.textAlign = al;
+    g.fillText(s, x, y, max);
+  };
+  const card = (x, y, w, h) => box(x, y, w, h, 36, hex(t.card), hex(t.line));
+
+  g.fillStyle = hex(t.bg);
+  g.fillRect(0, 0, W, H);
+  const glow = g.createRadialGradient(W / 2, 0, 0, W / 2, 0, 800);
+  glow.addColorStop(0, hex(t.a) + "40");
+  glow.addColorStop(1, hex(t.a) + "00");
+  g.fillStyle = glow;
+  g.fillRect(0, 0, W, H);
+  box(0, 0, W, 14, 0, hex(t.stripe));
+
+  text("Overcharge", 64, 92, 34, t.mute);
+  text("WRAPPED", W - 64, 92, 34, t.a, 300, "right", 800);
+  text(whole ? String(P.getFullYear()) : P.toLocaleString("en", { month: "long", year: "numeric" }), 64, 180, 72, t.fg, 950, "left", 800);
+
+  // total cans, with caffeine per day (or per month) beside it
+  card(48, 220, 984, 370);
+  const cans = fmt(sum(l, "cans"));
+  text(cans, 100, 450, 220, t.a, 380, "left", 800);
+  text(cans == 1 ? "can" : "cans", 108, 520, 44, t.mute);
+  const n = whole ? 12 : new Date(P.getFullYear(), P.getMonth() + 1, 0).getDate(),
+    bars = Array(n).fill(0);
+  for (const e of l) bars[+dayOf(e).slice(whole ? 5 : 8, whole ? 7 : 10) - 1] += e.mg;
+  const top = Math.max(1, ...bars),
+    step = 480 / n;
+  text(whole ? "CAFFEINE BY MONTH" : "CAFFEINE BY DAY", 504, 290, 24, t.mute);
+  bars.forEach((v, i) => {
+    const h = v ? Math.max(14, (v / top) * 210) : 8;
+    box(504 + i * step, 530 - h, step * 0.68, h, 8, hex(v ? t.a : t.line));
+  });
+
   [
     [(sum(l, "ml") / 1000).toFixed(2), "litres"],
     [(sum(l, "mg") / 1000).toFixed(2) + " g", "caffeine"],
     [sum(l, "cost").toFixed(2), (cur() == "lei" ? "RON" : cur()) + " spent"],
-  ].forEach(([v, n], i) => {
-    const x = 200 + i * 340;
-    text(v, x, 670, 70, white, 310);
-    text(n, x, 725, 34, mute, 310);
+  ].forEach(([v, name], i) => {
+    const x = 48 + i * 336;
+    card(x, 614, 312, 180);
+    text(v, x + 156, 710, 62, t.fg, 270, "center", 800);
+    text(name, x + 156, 758, 30, t.mute, 270, "center");
   });
-  const fav = Object.values(
-    group(
-      l.filter((e) => !e.pw),
-      fkey,
-    ),
-  ).sort((a, b) => sum(b, "cans") - sum(a, "cans"))[0]?.[0];
+
+  const fav = Object.values(group(l.filter((e) => !e.pw), fkey)).sort((a, b) => sum(b, "cans") - sum(a, "cans"))[0];
+  card(48, 818, 984, 214);
+  box(80, 850, 12, 150, 6, hex(t.stripe));
+  text("#1 FLAVOUR", 124, 874, 28, t.a);
+  text(fav ? fav[0].flavour || fav[0].brand : "None yet", 124, 948, 68, t.fg, 860, "left", 800);
+  if (fav) text(`${fav[0].brand} · ${fmt(sum(fav, "cans"))} ${sum(fav, "cans") == 1 ? "can" : "cans"}`, 124, 998, 34, t.mute, 860);
+
   const peak = peakDay(l);
-  text("#1 FLAVOUR", 540, 870, 34, neon);
-  text(fav ? fav.brand + " " + fav.flavour : "none yet", 540, 945, 62, white);
-  text("PEAK DAY", 540, 1080, 34, neon);
-  text(peak ? peak[0] : "none yet", 540, 1155, 62, white);
-  if (peak)
-    text(
-      `${fmt(sum(peak[1], "cans"))} ${sum(peak[1], "cans") == 1 ? "can" : "cans"} · ${Math.round(sum(peak[1], "mg"))} mg`,
-      540,
-      1215,
-      40,
-      mute,
-    );
-  text("Overcharge", 540, 1290, 30, mute);
+  card(48, 1056, 984, 214);
+  box(80, 1088, 12, 150, 6, hex(t.stripe));
+  text("PEAK DAY", 124, 1112, 28, t.a);
+  const when = peak && new Date(peak[0] + "T12:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  text(peak ? when : "None yet", 124, 1186, 60, t.fg, 860, "left", 800);
+  if (peak) text(`${fmt(sum(peak[1], "cans"))} ${sum(peak[1], "cans") == 1 ? "can" : "cans"} · ${Math.round(sum(peak[1], "mg"))} mg caffeine`, 124, 1236, 34, t.mute, 860);
+
+  text(`${new Set(l.filter((e) => !e.pw).map(fkey)).size} different flavours`, W / 2, 1318, 30, t.mute, 900, "center");
   return c.toDataURL("image/png");
 }
 function shareWrapped() {

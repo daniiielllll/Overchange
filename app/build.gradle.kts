@@ -31,8 +31,8 @@ android {
     applicationId = "com.daniel.cancount"
     minSdk = 28
     targetSdk = 35
-    versionCode = 25
-    versionName = "4.5"
+    versionCode = 29
+    versionName = "4.9"
   }
   signingConfigs {
     getByName("debug") {

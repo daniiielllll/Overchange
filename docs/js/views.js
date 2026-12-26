@@ -15,13 +15,8 @@ const day = (t) => {
 };
 const row = (a, b) => `<div class="r"><span>${a}</span><b>${b}</b></div>`;
 let whole = false;
-function pick(m) {
-  whole = m < 0;
-  if (!whole) P.setMonth(m);
-  view();
-}
-function shiftY(n) {
-  P.setFullYear(P.getFullYear() + n);
+function wholeYear() {
+  whole = true;
   view();
 }
 function wrapped() {
@@ -42,13 +37,9 @@ function wrapped() {
   const tile = (n, v) => `<div class="card"><b>${v}</b>${n}</div>`,
     name = whole ? y : P.toLocaleString("en", { month: "long" }) + " " + y;
   return (
-    `<div class="year"><button onclick="shiftY(-1)" aria-label="Previous year">‹</button>${y}<button onclick="shiftY(1)" aria-label="Next year">›</button></div><div class="months">` +
-    Array.from(
-      { length: 12 },
-      (_, i) =>
-        `<button class="${!whole && i == P.getMonth() ? "go" : ""}" onclick="pick(${i})">${new Date(2000, i, 1).toLocaleString("en", { month: "short" })}</button>`,
-    ).join("") +
-    `<button class="wide ${whole ? "go" : ""}" onclick="pick(-1)">Whole year</button></div><div class="card hero">${name}<h1>${fmt(sum(l, "cans"))}</h1>cans</div>` +
+    picker(whole) +
+    ` <button class="${whole ? "go" : ""}" onclick="wholeYear()">Whole year</button></p>` +
+    `<div class="card hero">${name}<h1>${fmt(sum(l, "cans"))}</h1>cans</div>` +
     versus +
     (l.length
       ? `<img class="recap" alt="Recap card" src="${recap(l)}"><button class="go" onclick="shareWrapped()">Share card</button>`
@@ -64,14 +55,15 @@ function wrapped() {
   );
 }
 const unique = () => Object.values(Object.fromEntries(S.log.map((e) => [key(e), e])));
-const picker = () => {
+const picker = (noMonth) => {
   const now = new Date().getFullYear(),
     first = Math.min(now - 1, ...S.log.map((e) => new Date(e.t).getFullYear()));
   let y = "";
   for (let i = now; i >= first; i--) y += `<option ${i == P.getFullYear() ? "selected" : ""}>${i}</option>`;
-  return `<p><select onchange="setM(this.value)">${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${i == P.getMonth() ? "selected" : ""}>${new Date(2000, i, 1).toLocaleString("en", { month: "long" })}</option>`).join("")}</select> <select onchange="setY(this.value)">${y}</select>`;
+  return `<p><select onchange="setM(this.value)">${noMonth ? `<option value="" selected disabled>Month</option>` : ""}${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${!noMonth && i == P.getMonth() ? "selected" : ""}>${new Date(2000, i, 1).toLocaleString("en", { month: "long" })}</option>`).join("")}</select> <select onchange="setY(this.value)">${y}</select>`;
 };
 function setM(m) {
+  if (tab == "Wrapped") whole = false;
   P.setMonth(+m);
   view();
 }
@@ -148,6 +140,26 @@ const items = (l) =>
         `<div class="item"><i class="stripe" style="background:hsl(${hue(e.flavour)} 90% 62%)"></i>${e.photo ? `<img loading="lazy" decoding="async" alt="" src="${esc(e.photo)}">` : ""}<span style="flex:1">${esc(e.brand)} ${esc(e.flavour)}<br><small>${dayOf(e)}, ${Math.round(e.mg)} mg caffeine${e.part < 1 ? ", " + e.part * 100 + "%" : ""}${e.tag ? ", " + TAGS[e.tag] : ""}</small></span><button onclick="open_(S.log.find(x=>x.t==${e.t}))">Edit</button></div>`,
     )
     .join("");
+/* Settings show their choices as buttons, because the system pop-up list ignores the theme. */
+function segments() {
+  $("m").querySelectorAll("select").forEach((s) => {
+    const box = document.createElement("div");
+    box.className = "seg";
+    [...s.options].forEach((o) => {
+      const b = document.createElement("button");
+      b.textContent = o.text;
+      b.className = o.selected ? "go" : "";
+      b.onclick = () => {
+        s.value = o.value;
+        [...box.children].forEach((x) => (x.className = x == b ? "go" : ""));
+        s.dispatchEvent(new Event("change"));
+      };
+      box.appendChild(b);
+    });
+    s.hidden = true;
+    s.parentElement.after(box);
+  });
+}
 /* Settings, split into three tabs. */
 let setTab = "General";
 function settingsView() {
@@ -252,6 +264,7 @@ function view() {
   }
   if (!form && !S.log.length && (tab == "Today" || tab == "Records" || tab == "Collection")) h = empty();
   $("m").innerHTML = h;
+  if (!form && (tab == "Settings" || tab == "Themes")) segments();
   pushLook();
   checkBadges();
   saveScreen();
@@ -363,6 +376,7 @@ function busy() {
   note("Scanning…");
 }
 function back() {
+  if (window.closePicker?.()) return true;
   if ($("sheet").innerHTML) {
     shut();
     return true;
