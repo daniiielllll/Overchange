@@ -10,19 +10,6 @@
 | Pure logic with unit tests | calc/ and app/src/test/ |
 | JS tests, backup samples | tests/, test-fixtures/ |
 
-## "overchange" (the app's shown name is Overcharge)
-- `.github/workflows/pages.yml:1`
-- `docs/sw.js:1`
-- `docs/js/web-shim.js:1`
-- `docs/js/web-shim.js:6`
-- `docs/js/web-shim.js:7`
-- `docs/js/web-shim.js:32`
-- `docs/js/web-shim.js:394`
-- `docs/js/web-shim.js:400`
-- `docs/js/web-shim.js:403`
-
-Do not rename the two `overchange_web_*` storage keys or the `overchange-auto-` style prefixes without reading the old names too, or saved settings and backup pruning break.
-
 ## Version
 - "4.5": only the What's new text, js/views.js line 185 (app and docs).
 - Real version: app/build.gradle.kts, versionName 5.1, versionCode 31. The What's new list is behind.
@@ -68,3 +55,7 @@ Fields are documented at the top of js/schema.js. Migration is additive and runs
 - Deleted entries go to state.tombstones with deletedAt. Nothing merges backups yet.
 - CSV does not carry ids yet.
 - test-fixtures/ were generated from the v5.1 code. They are not exports from a real phone.
+
+# Stage 1C and 1D (5.2)
+- The old misspelled app name is gone from code and filenames.
+- docs/catalog.json has 24 barcodes. Web lookup is App.lookup in docs/js/web-shim.js.

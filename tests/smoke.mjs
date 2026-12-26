@@ -37,6 +37,7 @@ const catalog = fs.readFileSync(new URL("../app/src/main/assets/catalog.json", i
 for (const [code, x] of Object.entries(JSON.parse(catalog).codes)) {
   const sum = [...code.slice(0, -1)].reverse().reduce((t, d, i) => t + d * (i % 2 ? 1 : 3), 0);
   assert.equal((10 - (sum % 10)) % 10, +code.at(-1), code);
+  assert.deepStrictEqual(JSON.parse(run(`JSON.stringify(keysOf(${JSON.stringify(x.brand)}, ${JSON.stringify(x.flavour)}))`)), { brandKey: x.brandKey, flavourKey: x.flavourKey }, code);
   assert.ok(x.brand && x.each >= 50 && x.each <= 1000 && x.per > 0 && x.per <= 500, code);
 }
 

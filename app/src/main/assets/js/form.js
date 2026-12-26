@@ -73,7 +73,7 @@ function edit() {
     );
   }
   return (
-    `<h2>${pw ? "Pre-workout" : "Check the drink"}</h2>${f.photo ? `<img class="preview" alt="" src="${esc(f.photo)}">` : ""}` +
+    `<h2>${pw ? "Pre-workout" : "Check the drink"}</h2>${shot(f.photo) ? `<img class="preview" alt="" src="${esc(shot(f.photo))}">` : ""}` +
     (f.hit
       ? "<p>Barcode recognised.</p>"
       : f.code && !f.t
@@ -89,7 +89,7 @@ function edit() {
           : "") +
     (f.sug || [])
       .map((e, i) => {
-        const p = [...S.log].reverse().find((x) => x.photo && fkey(x) == fkey(e))?.photo;
+        const p = shot([...S.log].reverse().find((x) => shot(x.photo) && fkey(x) == fkey(e))?.photo);
         return `<button class="sug" onclick="useSug(${i})">${p ? `<img alt="" src="${esc(p)}">` : ""}${esc(e.brand)} ${esc(e.flavour)} ${e.each} ml</button>`;
       })
       .join("") +

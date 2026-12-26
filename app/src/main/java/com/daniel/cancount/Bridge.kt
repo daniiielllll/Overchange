@@ -38,6 +38,12 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
   @JavascriptInterface fun tick(kind: String, strong: Boolean) { a.runOnUiThread { Feedback.buzz(a, kind, strong) } }
 
   @JavascriptInterface fun scan(mode: String) { a.runOnUiThread { a.scan(mode) } }
+  /** Bytes used by the drink database and saved pictures. */
+  @JavascriptInterface fun storage(): String {
+    val db = a.getDatabasePath("voltlog.db")
+    val data = listOf(db, java.io.File(db.path + "-wal")).sumOf { it.length() }
+    return (data + (a.filesDir.listFiles()?.filter { it.name.endsWith(".jpg") }?.sumOf { it.length() } ?: 0L)).toString()
+  }
   @JavascriptInterface fun gallery() { a.runOnUiThread { a.pickPhoto() } }
   @JavascriptInterface fun catalog(): String = LabelReader.catalog(a)
   @JavascriptInterface fun lookup(code: String) { thread { val body = LabelReader.lookup(a, code); a.runOnUiThread { a.js("looked", code, body) } } }

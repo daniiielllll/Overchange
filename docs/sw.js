@@ -1,4 +1,4 @@
-const CACHE = "overchange-pwa-v10";
+const CACHE = "overcharge-pwa-v12";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,7 +9,9 @@ const ASSETS = [
   "./vendor/zxing.js",
   "./vendor/qrcode.js",
   "./vendor/pako.js",
+  "./vendor/jszip.min.js",
   "./js/web-shim.js",
+  "./js/web-backup.js",
   "./js/calc.js",
   "./js/theme.js",
   "./js/schema.js",
@@ -43,7 +45,8 @@ self.addEventListener("activate", (e) => {
 });
 
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET") return;
+  // other sites (Open Food Facts) go straight to the network
+  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   // Network first, so updates reach the phone; the saved copy is for offline use
   e.respondWith(
     fetch(e.request, { cache: "no-cache" }).then((res) => {

@@ -1,43 +1,70 @@
-function restore(d) {
-  try {
-    const x = JSON.parse(d);
-    if (
-      !Array.isArray(x.log) ||
-      x.log.some(
-        (e) =>
-          !(e.t > 0) || typeof e.brand != "string" || !["mg", "ml", "cans", "cost"].every((k) => Number.isFinite(e[k])),
-      )
-    )
-      throw 0;
-    for (const k of ["seen", "seenMeta", "rate", "codes"])
-      if (!x[k] || typeof x[k] != "object" || Array.isArray(x[k])) x[k] = {};
-    ask(
-      "Replace your history with this backup?",
-      () => {
-        lastLow = null;
-        x.seen ??= {};
-        x.rate ??= {};
-        x.codes ??= {};
-        if (!Array.isArray(x.pre)) x.pre = [];
-        const times = new Set();
-        x.log.forEach((e) => {
-          e.t = +e.t;
-          while (times.has(e.t)) e.t++; // the database keys drinks by time
-          times.add(e.t);
-          e.flavour = String(e.flavour || "");
-        });
-        S = x;
-        normalize();
-        needMark = true;
-        replacing = true;
-        keep();
-        go("Today");
-      },
-      "Replace",
-    );
-  } catch (e) {
-    note("That file is not an Overcharge, Voltlog or Energy Max backup.");
+/* Checks a whole backup in memory. Throws unless every part the app reads has the right type. */
+function checkBackup(text) {
+  const x = JSON.parse(String(text).replace(/^\uFEFF/, ""));
+  const obj = (v) => !!v && typeof v == "object" && !Array.isArray(v);
+  const num = (v) => typeof v == "number" && Number.isFinite(v);
+  const need = (ok) => {
+    if (!ok) throw new Error("not a backup");
+  };
+  need(obj(x) && Array.isArray(x.log) && x.log.length);
+  for (const e of x.log) {
+    need(obj(e) && typeof e.brand == "string" && e.t > 0 && !isNaN(new Date(+e.t)));
+    need(["mg", "ml", "cans", "cost"].every((k) => num(e[k])));
+    need(["flavour", "photo", "img", "id"].every((k) => e[k] == null || typeof e[k] == "string"));
   }
+  // missing or wrong-shaped extras are dropped, as before
+  for (const k of ["seen", "seenMeta", "rate", "codes", "badges"]) if (!obj(x[k])) delete x[k];
+  for (const k of ["pre", "tombstones", "pins"]) if (!Array.isArray(x[k])) delete x[k];
+  for (const k in x.seen) if (!Array.isArray(x.seen[k])) delete x.seen[k];
+  for (const k of ["codes", "seenMeta"]) for (const n in x[k]) if (!obj(x[k][n])) delete x[k][n];
+  for (const k of ["pre", "tombstones"]) if (x[k]) x[k] = x[k].filter(obj);
+  const flavours = new Set(x.log.map((e) => (e.brand + "|" + (e.flavour || "")).trim().toLowerCase()));
+  return { x, entries: x.log.length, flavours: flavours.size };
+}
+/* Swaps the history. If it cannot be saved, the old one stays. */
+function applyBackup(x) {
+  const old = S;
+  try {
+    lastLow = null;
+    x.seen ??= {};
+    x.rate ??= {};
+    x.codes ??= {};
+    x.pre ??= [];
+    const times = new Set();
+    x.log.forEach((e) => {
+      e.t = +e.t;
+      while (times.has(e.t)) e.t++; // the database keys drinks by time
+      times.add(e.t);
+      e.flavour = String(e.flavour || "");
+    });
+    S = x;
+    normalize();
+    needMark = true;
+    replacing = true;
+    if (!keep()) throw new Error("save failed");
+    go("Today");
+    return true;
+  } catch (e) {
+    S = old;
+    replacing = needMark = false;
+    note("Could not restore. Your history was not changed.");
+    return false;
+  }
+}
+/* prepare: optional web step that stores photos after the user confirms. */
+function restore(d, prepare) {
+  let b;
+  try {
+    b = checkBackup(d);
+  } catch (e) {
+    return note("That file is not an Overcharge, Voltlog or Energy Max backup.");
+  }
+  const n = (c, one, many) => c + " " + (c == 1 ? one : many);
+  ask(
+    `Found ${n(b.entries, "entry", "entries")}, ${n(b.flavours, "flavour", "flavours")} — replace current ${S.log.length}?`,
+    () => (prepare ? prepare(b.x) : applyBackup(b.x)),
+    "Replace",
+  );
 }
 const COLS = [
   "time",
@@ -186,7 +213,7 @@ function importCsv(text) {
   }
 }
 function autoPanel() {
-  if (!window.App?.autoBackup) return "";
+  if (window.ocWeb || !window.App?.autoBackup) return "";
   const a = JSON.parse(App.autoBackup());
   return `<p><button class="${a.on ? "go" : ""}" ${a.on || a.folder ? "" : "disabled"} onclick="App.autoToggle(${!a.on});view()">Weekly auto-backup: ${a.on ? "On" : "Off"}</button><button onclick="App.chooseFolder()">Choose folder</button><button onclick="App.backupNow()">Back up now</button><br><small>${esc(a.status || (a.folder ? "No backup yet" : "No folder chosen"))}</small></p>`;
 }

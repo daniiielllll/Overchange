@@ -113,12 +113,7 @@ function lookSettings(part) {
       Object.keys(ACCENTS).map((n) => [n, n]),
       S.accent || "Theme colour",
     ) +
-    select(
-      "Widget style",
-      "wstyle",
-      ["Solid", "Outline", "Clear"].map((n) => [n, n]),
-      S.wstyle || "Solid",
-    )
+    (window.ocWeb ? "" : select("Widget style", "wstyle", ["Solid", "Outline", "Clear"].map((n) => [n, n]), S.wstyle || "Solid"))
     );
   const strength = S.haptic === false ? "" : S.strong ? "2" : "1",
     vibration = select("Vibration", "haptic", [["", "Off"], ["1", "Normal"], ["2", "Strong"]], strength),

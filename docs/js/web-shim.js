@@ -1,10 +1,9 @@
-/* Browser / iOS PWA compatibility shim for Overchange when Android window.App is absent. */
+/* Browser / iOS PWA compatibility shim for Overcharge when Android window.App is absent. */
 (function () {
   if (window.App) return;
   window.ocWeb = true;
 
-  const SCREEN_KEY = "overchange_web_screen_v1";
-  const AUTO_KEY = "overchange_web_autobackup_v1";
+  const SCREEN_KEY = "overcharge_web_screen_v1";
 
   function downloadFile(filename, content, mime) {
     const blob = content instanceof Blob ? content : new Blob([content], { type: mime || "application/octet-stream" });
@@ -29,7 +28,7 @@
 
   function showToast(text) {
     if (typeof note === "function") note(text);
-    else console.log("[Overchange]", text);
+    else console.log("[Overcharge]", text);
   }
 
   function compress(text) {
@@ -340,6 +339,55 @@
   const sheetObs = new MutationObserver(() => enhanceCompareSheet());
   sheetObs.observe(document.documentElement, { childList: true, subtree: true });
 
+  /* Open Food Facts v2. No custom headers: a browser sends its own User-Agent, and adding one breaks CORS in Safari. */
+  const OFF_KEY = "overcharge_off_v1",
+    DAY = 86400000,
+    FIELDS = ["code", "brands", "generic_name", "quantity", "product_quantity", "serving_size", "serving_quantity", "nutriments"]
+      .concat(["product_name", "ingredients_text"].flatMap((f) => ["", "_en", "_ro", "_hu", "_de"].map((l) => f + l)))
+      .join(",");
+  const stored = () => {
+    try { return JSON.parse(localStorage[OFF_KEY]) || {}; } catch { return {}; }
+  };
+  let off = stored();
+  async function lookup(code) {
+    const done = (body) => looked(code, body);
+    const now = Date.now(),
+      hit = off.cache?.[code];
+    if (hit && hit.until > now) return done(hit.body);
+    off = stored(); // another tab may have used part of the limit
+    const calls = (off.calls || []).filter((t) => now - t < 60000);
+    if (!/^\d{8,14}$/.test(code) || navigator.onLine === false) return done("");
+    if (calls.length >= 14) {
+      done("");
+      return showToast("Too many lookups. Try again in a minute.");
+    }
+    const save = (body, ttl) => {
+      const cache = Object.entries({ ...off.cache, [code]: { body, until: Date.now() + ttl } }).slice(-60);
+      off = { calls, cache: Object.fromEntries(cache) };
+      try { localStorage[OFF_KEY] = JSON.stringify(off); } catch {} // storage full: keep it in memory
+    };
+    calls.push(now);
+    save("", 0);
+    const stop = new AbortController(),
+      timer = setTimeout(() => stop.abort(), 6000);
+    let body = "",
+      ttl = 120000;
+    try {
+      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${FIELDS}`, { signal: stop.signal });
+      if (r.status === 404) ttl = DAY;
+      else if (r.ok) {
+        const text = await r.text();
+        JSON.parse(text); // a sign-in page or error page is not an answer
+        body = text;
+        ttl = 7 * DAY;
+      }
+    } catch {} finally {
+      clearTimeout(timer);
+    }
+    save(body, ttl);
+    done(body);
+  }
+
   window.App = {
     isWebShim: true,
     savedScreen() {
@@ -372,55 +420,17 @@
     lastExternal() { return ""; },
     clearLastExternal() {},
     undoExternal() {},
-    autoBackup() {
-      try {
-        return localStorage.getItem(AUTO_KEY) || JSON.stringify({ enabled: false, folder: "" });
-      } catch {
-        return JSON.stringify({ enabled: false, folder: "" });
-      }
-    },
-    autoToggle(on) {
-      try {
-        localStorage.setItem(AUTO_KEY, JSON.stringify({ enabled: !!on, folder: "Browser storage" }));
-      } catch {}
-      showToast(on ? "Browser auto-save is on." : "Browser auto-save paused.");
-    },
-    chooseFolder() {
-      showToast("iOS Safari uses browser storage + Export Backup.");
-    },
-    backupNow() {
-      try {
-        const raw = localStorage.cc || "{}";
-        downloadFile("overchange-backup-" + new Date().toISOString().slice(0, 10) + ".json", raw, "application/json");
-      } catch {
-        showToast("Could not create backup file.");
-      }
-    },
     export(state) {
-      downloadFile("overchange-export.json", state, "application/json");
+      ocExport(state, "overcharge-export.json");
     },
     exportCsv(text) {
-      downloadFile("overchange-log.csv", text, "text/csv;charset=utf-8");
+      downloadFile("overcharge-log.csv", text, "text/csv;charset=utf-8");
     },
     restore() {
       const input = document.createElement("input");
       input.type = "file";
-      input.accept = "application/json,.json";
-      input.onchange = () => {
-        const file = input.files && input.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            localStorage.cc = String(reader.result || "");
-            showToast("Backup restored. Reloading...");
-            setTimeout(() => location.reload(), 500);
-          } catch {
-            showToast("Invalid backup file.");
-          }
-        };
-        reader.readAsText(file);
-      };
+      input.accept = ".json,.zip,.csv,application/json,application/zip,text/csv";
+      input.onchange = () => input.files?.[0] && ocImport(input.files[0]);
       input.click();
     },
     share(pngBase64) {
@@ -444,12 +454,7 @@
     catalog() {
       return catalogCache ? JSON.stringify(catalogCache) : "{}";
     },
-    lookup(code) {
-      const entry = catalogCache?.codes?.[code];
-      if (typeof looked === "function") {
-        looked(code, entry ? JSON.stringify(entry) : "");
-      }
-    },
+    lookup,
     scan(mode) {
       startWebScanner(mode || "can");
     },
@@ -468,15 +473,4 @@
       input.click();
     }
   };
-
-  window.addEventListener("DOMContentLoaded", () => {
-    setTimeout(() => {
-      document.querySelectorAll("button, a").forEach((el) => {
-        const t = (el.textContent || "").trim().toLowerCase();
-        if (t.includes("widget") || t.includes("tile") || t.includes("auto backup") || t.includes("choose folder")) {
-          el.style.display = "none";
-        }
-      });
-    }, 200);
-  });
 })();
