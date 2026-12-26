@@ -7,6 +7,7 @@ function closePicker() {
 function openPicker(select) {
   closePicker();
   const shade = document.createElement("div"),
+    frame = document.createElement("div"),
     list = document.createElement("div");
   shade.id = "pick";
   shade.onclick = (e) => e.target == shade && closePicker();
@@ -24,7 +25,8 @@ function openPicker(select) {
     };
     list.appendChild(b);
   });
-  shade.appendChild(list);
+  frame.appendChild(list);
+  shade.appendChild(frame);
   document.body.appendChild(shade);
   list.querySelector(".go")?.scrollIntoView({ block: "center" });
 }
