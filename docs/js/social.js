@@ -113,14 +113,14 @@ function recap(range, shape = cardShape) {
   // total cans, with the caffeine chart below (story) or beside it (square)
   const cans = fmt(sum(l, "cans")),
     unit = cans == 1 ? "can" : "cans";
-  card(48, pick(300, 216, 174), 984, pick(640, 560, 390));
+  card(48, pick(300, 216, 174), 984, pick(730, 560, 390));
   text(cans, 100, pick(560, 420, 390), pick(260, 200, 170), t.a, stack ? 880 : 340, "left", 800);
   text(unit, 108, pick(630, 478, 460), 44, t.mute);
   const chart = buckets(l, range.from, range.to),
     x0 = stack ? 100 : 480,
     width = stack ? 880 : 504,
-    base = pick(866, 716, 494),
-    tall = stack ? 150 : 220,
+    base = pick(956, 716, 494),
+    tall = pick(240, 150, 220),
     step = width / chart.values.length,
     top = Math.max(1, ...chart.values);
   text("CAFFEINE BY " + chart.by, x0, base - tall - 30, 24, t.mute);
@@ -152,7 +152,7 @@ function recap(range, shape = cardShape) {
     [money(sum(l, "cost")), "spent"],
   ].forEach(([v, name], i) => {
     const x = 48 + i * 336,
-      y = pick(964, 800, 584);
+      y = pick(1054, 800, 584);
     card(x, y, 312, pick(210, 170, 160));
     text(v, x + 156, y + pick(112, 90, 84), 62, t.fg, 270, "center", 800);
     text(name, x + 156, y + pick(164, 138, 130), 30, t.mute, 270, "center");
@@ -166,22 +166,22 @@ function recap(range, shape = cardShape) {
   // two cards, stacked in a story and side by side in a square
   const panel = (i, label, big, small, extra) => {
     const x = stack || !i ? 48 : 552,
-      y = pick(1198 + i * 274, 994 + i * 172, 768),
+      y = pick(1288 + i * 304, 994 + i * 172, 768),
       w = stack ? 984 : 480,
-      h = pick(250, 156, 264),
+      h = pick(280, 156, 264),
       inner = w - 104;
     card(x, y, w, h);
     box(x + 30, y + pick(34, 24, 34), 12, h - pick(68, 48, 68), 6, hex(t.stripe));
-    text(label, x + 70, y + pick(62, 44, 62), 28, t.a, inner);
+    text(label, x + 70, y + pick(72, 44, 62), 28, t.a, inner);
     // a long name takes two lines in the narrow square card
     g.font = "800 50px system-ui, sans-serif";
     const words = String(big).split(" "),
       half = Math.ceil(words.length / 2);
     if (!stack && words.length > 1 && g.measureText(String(big)).width > inner * 1.15)
       [words.slice(0, half), words.slice(half)].forEach((w, n) => text(w.join(" "), x + 70, y + 114 + n * 42, 38, t.fg, inner, "left", 800));
-    else text(big, x + 70, y + pick(150, 100, 146), pick(68, 52, 50), t.fg, inner, "left", 800);
-    if (small) text(small, x + 70, y + pick(206, 138, 196), pick(30, 26, 30), t.mute, inner);
-    if (extra) text(extra, stack ? x + w - 40 : x + 70, y + pick(62, 44, 236), 26, t.mute, inner, stack ? "right" : "left");
+    else text(big, x + 70, y + pick(168, 100, 146), pick(68, 52, 50), t.fg, inner, "left", 800);
+    if (small) text(small, x + 70, y + pick(230, 138, 196), pick(30, 26, 30), t.mute, inner);
+    if (extra) text(extra, stack ? x + w - 40 : x + 70, y + pick(72, 44, 236), 26, t.mute, inner, stack ? "right" : "left");
   };
   panel(0, "#1 FLAVOUR", fav ? fav[0].flavour || fav[0].brand : "None yet", fav ? `${fav[0].brand} · ${plural(sum(fav, "cans"), "can")}` : "", `${flavours} different ${word(flavours, "flavour")}`);
   panel(1, "PEAK DAY", peak ? when : "None yet", peak ? `${plural(sum(peak[1], "cans"), "can")} · ${caffeine(sum(peak[1], "mg"))} caffeine` : "");
