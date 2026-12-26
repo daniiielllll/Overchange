@@ -104,10 +104,8 @@ function recent() {
 const backBtn = (t) => `<button class="backbtn" aria-label="Back" onclick="go('${t}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>`;
 function offerUndo(m, prev) {
   clearTimeout(timer);
-  // new logs are undone from the drawer; other changes keep a one-tap Undo
-  const log = /^(Saved|Added)/.test(m);
-  $("msg").innerHTML = esc(m) + (log ? '<button onclick="drawer()">Recent</button>' : '<button id="undo">Undo</button>');
-  !log && $("undo") &&
+  $("msg").innerHTML = esc(m) + '<button id="undo">Undo</button>';
+  $("undo") &&
     ($("undo").onclick = () => {
       S = JSON.parse(prev);
       keep();
@@ -256,7 +254,6 @@ function view() {
     h =
       `<input style="width:100%" placeholder="Search brand or flavour" value="${esc(query)}" oninput="find(this.value)"><div id="found">${found()}</div>` +
       picker() +
-      `<div class="year"><button aria-label="Previous month" onclick="stepM(-1)">&lt;</button><span>${P.toLocaleString(locale(), { month: "long", year: "numeric" })}</span><button aria-label="Next month" onclick="stepM(1)">&gt;</button></div>` +
       (() => {
         const l = S.log.filter((e) => dayOf(e).startsWith(m));
         return `<div class="tiles">${[
@@ -316,7 +313,7 @@ function view() {
   saveScreen();
   $("a").innerHTML =
     !form && tab == "Today"
-      ? `<button class="go" onpointerdown="hold()" onpointerup="release()" onpointerleave="release()" onpointercancel="release()" oncontextmenu="return false" onclick="if(!held)addMenu()">Add can</button><button onclick="pwList()">Pre-workout</button><button onclick="drawer()">Recent</button>`
+      ? `<button class="go" onpointerdown="hold()" onpointerup="release()" onpointerleave="release()" onpointercancel="release()" oncontextmenu="return false" onclick="if(!held)addMenu()">Add can</button><button onclick="pwList()">Pre-workout</button>`
       : "";
   $("n").innerHTML = TABS.map((t) => `<button class="${t == tab ? "on" : ""}" onclick="go('${t}')">${t}</button>`).join(
     "",
@@ -379,7 +376,7 @@ function addMenu() {
   sheet(
     openCans().slice(-3).reverse().map((e) => `<button onclick="finishCan(${e.t})">Finish can: ${esc(e.brand)} ${esc(e.flavour)} (${Math.round(leftOf(e) * 100)}%)</button>`).join("") +
       quickRows() +
-      `<button class="go" onclick="shut();App.scan('can')">Scan barcode or label</button>${window.ocWeb ? `<button onclick="snapLabel()">Read label from photo</button>` : ""}<button onclick="shut();App.gallery()">Pick from gallery</button><button onclick="shut();open_({})">Type it in</button><button onclick="shut();open_({custom:1})">Custom ml / mg</button><button onclick="shut()">Cancel</button>`,
+      `<button class="go" onclick="shut();App.scan('can')">Scan barcode or label</button>${window.ocWeb ? `<button onclick="snapLabel()">Read label from photo</button>` : ""}<button onclick="shut();App.gallery()">Pick from gallery</button><button onclick="shut();open_({})">Type it in</button>`,
   );
 }
 let byRate = false,
