@@ -18,6 +18,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Add Supabase config from secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          node <<'JS'
+          const fs = require("fs");
+          const url = (process.env.SUPABASE_URL || "").trim(), key = (process.env.SUPABASE_ANON_KEY || "").trim();
+          let role = "";
+          try { role = JSON.parse(Buffer.from(key.split(".")[1], "base64")).role; } catch {}
+          if (key.startsWith("sb_secret_") || role === "service_role") throw new Error("SUPABASE_ANON_KEY holds a secret key. Use the anon/publishable key.");
+          for (const f of ["app/src/main/assets/js/cloud-config.js", "docs/js/cloud-config.js"])
+            fs.writeFileSync(f, "const CLOUD = " + JSON.stringify({ url, key }) + ";\n");
+          JS
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
