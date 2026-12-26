@@ -201,6 +201,99 @@
     }
   }
 
+
+  function makeQrBase64(text) {
+    try {
+      const s = String(text || "");
+      if (!s) return "";
+      let canvas = null;
+      if (typeof window.qrcode === "function") {
+        const qr = window.qrcode(0, "M");
+        qr.addData(s);
+        qr.make();
+        const n = qr.getModuleCount();
+        const scale = 8;
+        const pad = 24;
+        canvas = document.createElement("canvas");
+        canvas.width = n * scale + pad * 2;
+        canvas.height = n * scale + pad * 2;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#0c0e11";
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (qr.isDark(r, c)) {
+              ctx.fillRect(pad + c * scale, pad + r * scale, scale, scale);
+            }
+          }
+        }
+      } else {
+        // Fallback canvas badge so compare() never shows a dead blank when offline/CDN blocked
+        canvas = document.createElement("canvas");
+        canvas.width = 512;
+        canvas.height = 180;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#0c0e11";
+        ctx.font = "bold 18px monospace";
+        ctx.fillText("QR library unavailable offline", 24, 42);
+        ctx.font = "14px monospace";
+        ctx.fillText(s.slice(0, 52), 24, 84);
+        if (s.length > 52) ctx.fillText(s.slice(52, 104), 24, 110);
+      }
+      const dataUrl = canvas.toDataURL("image/png");
+      return dataUrl.split(",")[1] || "";
+    } catch {
+      return "";
+    }
+  }
+
+  function enhanceCompareSheet() {
+    const sheetEl = document.getElementById("sheet");
+    if (!sheetEl) return;
+    const box = sheetEl.querySelector("div");
+    if (!box || box.dataset.ocQrEnhanced) return;
+    const text = box.textContent || "";
+    if (!text.includes("Let your friend scan this")) return;
+    box.dataset.ocQrEnhanced = "1";
+
+    const copyBtn = document.createElement("button");
+    copyBtn.textContent = "Copy my code";
+    copyBtn.onclick = () => {
+      try {
+        const drinks = (JSON.parse(localStorage.cc || "{}").log || []).filter((e) => !e.pw);
+        const map = {};
+        for (const e of drinks) map[(e.brand + "|" + e.flavour).toLowerCase()] = (e.brand + " " + e.flavour).slice(0, 50);
+        const f = Object.values(map);
+        const code = "VOLTLOG1:" + JSON.stringify({ c: f.length, f });
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(code);
+        showToast("Copied friend code.");
+      } catch {
+        showToast("Could not copy code.");
+      }
+    };
+
+    const pasteBtn = document.createElement("button");
+    pasteBtn.textContent = "Paste friend's code";
+    pasteBtn.onclick = () => {
+      shut();
+      openManualCodeFallback("qr");
+    };
+
+    const closeBtn = [...box.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Close");
+    if (closeBtn) {
+      box.insertBefore(copyBtn, closeBtn);
+      box.insertBefore(pasteBtn, closeBtn);
+    } else {
+      box.append(copyBtn, pasteBtn);
+    }
+  }
+
+  const sheetObs = new MutationObserver(() => enhanceCompareSheet());
+  sheetObs.observe(document.documentElement, { childList: true, subtree: true });
+
   window.App = {
     isWebShim: true,
     savedScreen() {
@@ -291,6 +384,9 @@
         downloadFile("energy-wrapped.png", blob, "image/png");
         showToast("Saved Energy Wrapped image.");
       }
+    },
+    qr(text) {
+      return makeQrBase64(text);
     },
     decompress(payload) {
       return fallbackDecompress(payload);
