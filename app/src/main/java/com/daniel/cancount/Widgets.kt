@@ -74,7 +74,8 @@ private fun label(brand: String, flavour: String): CharSequence {
 /* Runs on Repo.io. Colours and style come from the app's current theme. */
 private fun drawWidgets(c: Context) {
   val m = AppWidgetManager.getInstance(c)
-  val kinds = listOf(CanWidget::class.java to R.layout.widget, QuickWidget::class.java to R.layout.widget_quick, MiniWidget::class.java to R.layout.widget_mini)
+  val kinds = listOf(CanWidget::class.java to R.layout.widget, QuickWidget::class.java to R.layout.widget_quick, MiniWidget::class.java to R.layout.widget_mini,
+    TinyWidget::class.java to R.layout.widget_tiny)
   val placed = kinds.map { (cls, layout) -> layout to m.getAppWidgetIds(ComponentName(c, cls)) }
   if (placed.all { it.second.isEmpty() }) return
 
@@ -122,7 +123,14 @@ private fun drawWidgets(c: Context) {
     }
     tint(R.id.addBg, accent); tint(R.id.addIcon, on)
     v.setImageViewBitmap(R.id.chart, graph)
-    v.setOnClickPendingIntent(R.id.bg, open)
+    // The 1x1 widget is one big quick-log button.
+    v.setOnClickPendingIntent(R.id.bg, if (layout == R.layout.widget_tiny) add else open)
+    if (layout == R.layout.widget_tiny) {
+      val count = c.resources.getQuantityString(R.plurals.widget_cans, quantity, amount(cans))
+      v.setTextViewText(R.id.cans, count)
+      v.setTextColor(R.id.cans, mute)
+      v.setContentDescription(R.id.bg, "$mg, $count. ${c.getString(R.string.widget_add)}")
+    }
     v.setOnClickPendingIntent(R.id.add, add)
     for (i in 0..2) {
       val drink = drinks.getOrNull(i)
@@ -158,6 +166,7 @@ abstract class VoltWidget : AppWidgetProvider() {
 class CanWidget : VoltWidget()
 class QuickWidget : VoltWidget()
 class MiniWidget : VoltWidget()
+class TinyWidget : VoltWidget()
 
 private val lastTap = LongArray(4) { -10000L }
 private const val REPEAT = 3
@@ -173,8 +182,10 @@ fun logOutside(c: Context, slot: Int, finished: () -> Unit = {}) {
   lastTap[slot] = time
   Repo.io.execute {
     try {
-      val logged = if (slot == REPEAT) Repo.logLast(app) else Repo.logSlot(app, slot)
+      val repeated = if (slot == REPEAT) Repo.logLast(app) else null
+      val logged = if (slot == REPEAT) repeated?.name else Repo.logSlot(app, slot)
       if (logged != null) {
+        repeated?.let { UndoNotice.show(app, it) }
         val look = Repo.look(app)
         Handler(Looper.getMainLooper()).post {
           val message = app.getString(R.string.logged, logged)

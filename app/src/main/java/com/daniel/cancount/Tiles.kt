@@ -12,6 +12,7 @@ import com.daniel.cancount.data.Repo
 
 class RepeatTile : TileService() {
   override fun onStartListening() {
+    UndoNotice.tileSeen(this)
     Repo.io.execute {
       val d = try { Repo.lastDrink(this) } catch (e: Exception) { null }
       Handler(Looper.getMainLooper()).post {

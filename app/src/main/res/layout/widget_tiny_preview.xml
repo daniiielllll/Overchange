@@ -1,0 +1,8 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/border" android:src="@drawable/w_border" android:scaleType="fitXY" android:importantForAccessibility="no" android:alpha="0.45" />
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/bg" android:src="@drawable/w_card" android:scaleType="fitXY" android:layout_margin="1.5dp" android:contentDescription="@string/widget_add" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="7dp">
+<TextView android:layout_width="match_parent" android:layout_height="26dp" android:id="@+id/mg" android:text="@string/widget_preview_mg" android:textColor="#FFFFFF" android:maxLines="1" android:gravity="center" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="22sp" android:importantForAccessibility="no" />
+<TextView android:layout_width="match_parent" android:layout_height="14dp" android:id="@+id/cans" android:text="@string/widget_preview_cans" android:textColor="#C2B4B4" android:maxLines="1" android:gravity="center" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11sp" android:importantForAccessibility="no" />
+</LinearLayout>
+</FrameLayout>

@@ -35,6 +35,15 @@
   <string name="discard">Discard</string>
   <string name="haul_locked">Finish or undo the queued cans first</string>
   <string name="folder_failed">That folder can’t be used for auto-backup. Pick another one.</string>
+  <string name="widget_tiny">Overcharge: 1×1</string>
+  <string name="widget_preview_mg">160 mg</string>
+  <string name="widget_preview_cans">2 cans</string>
+  <string name="undo_channel">Undo tile log</string>
+  <string name="undo_action">Undo</string>
+  <plurals name="widget_cans">
+    <item quantity="one">%1$s can</item>
+    <item quantity="other">%1$s cans</item>
+  </plurals>
   <plurals name="widget_sub">
     <item quantity="one">%1$s can · %2$d ml</item>
     <item quantity="other">%1$s cans · %2$d ml</item>

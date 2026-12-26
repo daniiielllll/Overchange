@@ -214,6 +214,8 @@ function settingsView() {
       "<h2>Features</h2>" +
       features.map((x) => row(x, "")).join("") +
       "<h2>What’s new</h2>" +
+      ver("5.8", web ? "Version alignment with Android. No Wear OS app." : "New 1×1 widget with today’s caffeine and cans. Repeat last now offers Undo in a silent notification. No Wear OS app.") +
+      ver("5.7", "Optional Online Friends on Supabase Free, with email or Google sign-in. Your drinks still work fully offline.") +
       ver("5.6", "Scheduled, verified backups with a warning when one fails. CSV date range and safer merging. Story and square recap cards, semester, 100th can and date ranges, and saved friends.") +
       ver("5.5", "Label reading, barcode packs and Romanian.") +
       ver("5.4", "Auto light and dark, night mode, your own colours and theme codes. Clearer theme previews.") +
@@ -346,7 +348,7 @@ function countUp(to, moved) {
 }
 /* Web keeps photos in IndexedDB; Android paths pass through unchanged. */
 const shot = (s) => (window.ocPhoto ? ocPhoto(s) : s) || "";
-const APP_VERSION = "5.6";
+const APP_VERSION = "5.8";
 /* Android reports file sizes; the web adds its saved history and photo blobs. */
 function storageUsed() {
   const bytes = window.App?.storage

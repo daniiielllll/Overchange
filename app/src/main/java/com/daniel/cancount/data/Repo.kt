@@ -2,14 +2,20 @@ package com.daniel.cancount.data
 
 import android.content.Context
 import androidx.room.Room
+import com.daniel.cancount.calc.bury
 import com.daniel.cancount.calc.dayKey
+import com.daniel.cancount.calc.planUndo
 import com.daniel.cancount.calc.starterFill
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
+
+/** A drink logged from outside the app: its name and the UUID of that one log entry. */
+data class Logged(val name: String, val id: String)
 
 /* The only door to the database. Everything runs on one background thread, in order. */
 object Repo {
@@ -130,8 +136,8 @@ object Repo {
     .sortedByDescending { it.t }
     .firstNotNullOfOrNull { r -> try { JSONObject(r.body).takeIf { it.optInt("pw") == 0 } } catch (e: JSONException) { null } }
 
-  /** Copies the last drink, partial amount included, and returns its name. */
-  fun logLast(c: Context): String? {
+  /** Copies the last drink, partial amount included. The copy gets its own UUID, so it can be undone exactly. */
+  fun logLast(c: Context): Logged? {
     val e = lastDrink(c) ?: return null
     val dao = open(c).dao()
     var t = System.currentTimeMillis()
@@ -140,12 +146,37 @@ object Repo {
     // a repeated "Finish can" part is a new can, so it costs money again
     if (e.remove("finish") != null) e.put("cost", e.optDouble("price", 0.0))
     e.put("d", dayKey(t))
+    val id = UUID.randomUUID().toString()
+    e.put("id", id).put("canInstanceId", id).put("createdAt", t).put("updatedAt", t)
     while (dao.add(row(e.put("t", t))) == -1L) t++
     val name = "${e.optString("brand")} ${e.optString("flavour")}"
     dao.set(MetaRow("_lastExternal", JSONObject().put("t", t).put("name", name).toString()))
     revision++
     onExternalChange?.invoke()
-    return name
+    return Logged(name, id)
+  }
+
+  /**
+   * Removes the one entry with this UUID and records the deletion the same way the page does,
+   * so a later backup merge does not bring it back. False when it is already gone. Must run on io.
+   */
+  fun undoLog(c: Context, id: String): Boolean {
+    val d = open(c); val dao = d.dao()
+    val entries = dao.drinks().mapNotNull { r -> try { JSONObject(r.body) } catch (e: JSONException) { null } }
+    val now = System.currentTimeMillis()
+    val plan = planUndo(entries, id, now) ?: return false
+    d.runInTransaction {
+      val t = plan.gone.getLong("t")
+      dao.delete(listOf(t))
+      plan.heir?.let { dao.put(listOf(row(it))) }
+      val old = try { JSONArray(dao.value("tombstones") ?: "[]") } catch (e: JSONException) { null }
+      // Unreadable text is left alone rather than replaced.
+      if (old != null) dao.set(MetaRow("tombstones", bury(old, plan.gone, now).toString()))
+      forget(dao, t)
+    }
+    revision++
+    onExternalChange?.invoke()
+    return true
   }
 
   /** Returns the logged drink's name. */

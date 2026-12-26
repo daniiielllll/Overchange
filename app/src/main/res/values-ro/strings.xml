@@ -33,6 +33,16 @@
   <string name="discard">Renunță</string>
   <string name="haul_locked">Termină sau anulează întâi dozele în așteptare</string>
   <string name="folder_failed">Folderul nu poate fi folosit pentru copii automate. Alege altul.</string>
+  <string name="widget_tiny">Overcharge: 1×1</string>
+  <string name="widget_preview_mg">160 mg</string>
+  <string name="widget_preview_cans">2 doze</string>
+  <string name="undo_channel">Anulare adăugare din panou</string>
+  <string name="undo_action">Anulează</string>
+  <plurals name="widget_cans">
+    <item quantity="one">%1$s doză</item>
+    <item quantity="few">%1$s doze</item>
+    <item quantity="other">%1$s de doze</item>
+  </plurals>
   <plurals name="widget_sub">
     <item quantity="one">%1$s doză · %2$d ml</item>
     <item quantity="few">%1$s doze · %2$d ml</item>

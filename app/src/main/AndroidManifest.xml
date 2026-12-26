@@ -2,6 +2,7 @@
   <uses-permission android:name="android.permission.CAMERA"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-feature android:name="android.hardware.camera" android:required="false"/>
 
   <application android:allowBackup="false" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:theme="@style/Theme.Overcharge">
@@ -62,7 +63,16 @@
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mini_info"/>
     </receiver>
+    <receiver android:name=".TinyWidget" android:exported="false" android:label="@string/widget_tiny">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+        <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+        <action android:name="android.intent.action.TIME_SET"/>
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tiny_info"/>
+    </receiver>
     <receiver android:name=".LogReceiver" android:exported="false"/>
+    <receiver android:name=".UndoReceiver" android:exported="false"/>
     <service android:name=".RepeatTile" android:exported="true" android:label="@string/tile_repeat" android:icon="@drawable/ic_tile_repeat_last" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
       <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
     </service>

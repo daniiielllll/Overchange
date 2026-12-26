@@ -31,6 +31,9 @@ class MainActivity : ComponentActivity() {
   private lateinit var web: WebView
   private lateinit var root: FrameLayout
   private var ready = false
+  /** True when a shortcut or tile opened the app to do something; no permission dialog then. */
+  private var busyWithShortcut = false
+  private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
   private val waiting = mutableListOf<String>()
 
   private val scanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -171,6 +174,7 @@ class MainActivity : ComponentActivity() {
       uri.getQueryParameter("code")?.let { js("cloudCallback", it) }
     }
     val action = i.getStringExtra("action") ?: return
+    busyWithShortcut = true
     i.removeExtra("action")
     js("shortcut", action)
   }
@@ -191,8 +195,12 @@ class MainActivity : ComponentActivity() {
     js("themeRefresh")
     Repo.onExternalChange = { runOnUiThread { js("reload") } }
     if (ready && vm.seen != Repo.revision) js("reload")
+    if (!busyWithShortcut && UndoNotice.shouldAsk(this)) {
+      UndoNotice.asked(this)
+      askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
   }
-  override fun onPause() { super.onPause(); Repo.onExternalChange = null }
+  override fun onPause() { super.onPause(); Repo.onExternalChange = null; busyWithShortcut = false }
 
   /* The launcher icon follows the theme, switched only when leaving the app. */
   override fun onStop() {
