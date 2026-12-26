@@ -121,7 +121,7 @@ function setTheme(n) {
   view();
 }
 function previewCard(n, c) {
-  return `<button class="preset" onclick="setTheme('${n}')" style="background:#${c[0]};color:#${c[2]};border:2px solid #${c[S.theme == n ? 4 : 6]}"><i style="background:#${c[1]}"></i><i style="background:#${c[4]}"></i> ${n}${S.theme == n ? " ✓" : ""}</button>`;
+  return `<button class="preset" onclick="setTheme('${n}')" style="background:#${c[0]};color:#${c[2]};border:2px solid #${c[S.theme == n ? 4 : 6]}"><span style="display:block;background:#${c[1]};border:1px solid #${c[6]};border-radius:10px;padding:6px 8px"><b style="font-size:18px">240 mg</b><span style="display:block;background:#${c[4]};color:#${c[5]};border-radius:99px;text-align:center;font-size:11px;margin-top:4px;padding:3px">${L("Add can", "Adaugă doză")}</span></span><small style="display:block;margin-top:6px;color:inherit">${n}${S.theme == n ? " ✓" : ""}</small></button>`;
 }
 function themeList() {
   const auto = previewCard("Auto", palette(system().dark ? "Black" : "Frost White"));

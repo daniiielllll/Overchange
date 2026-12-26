@@ -40,14 +40,17 @@ function wrapped() {
   const chips = (list, now, call) => `<div class="chips wrap">${list.map(([v, n]) => `<button class="${v == now ? "go" : ""}" onclick="${call(v)}">${n}</button>`).join("")}</div>`;
   const dates = `<label>From<input type="date" value="${esc(rangeFrom)}" onchange="rangeFrom=this.value;view()"></label><label>To<input type="date" value="${esc(rangeTo)}" onchange="rangeTo=this.value;view()"></label>`;
   return (
-    chips([["month", L("Month", "Lună")], ["year", L("Year", "An")], ["custom", L("From–to", "De la–până la")]], span, (v) => `setSpan('${v}')`) +
-    (span == "custom" ? dates : span == "century" ? "" : picker(span == "year") + "</p>") +
+    (span == "custom" ? dates : span == "century" ? "" : "") +
+    (() => {
+      const b = `<button class="${span == "custom" ? "go" : ""}" onclick="setSpan(span == 'custom' ? 'month' : 'custom')">${L("From–to", "De la–până la")}</button>`;
+      return span == "custom" || span == "century" ? b : picker(span == "year") + " " + b + "</p>";
+    })() +
     versus +
     (l.length
       ? chips([["story", "9:16 Story"], ["square", "1:1 Square"]], cardShape, (v) => `cardShape='${v}';view()`) +
-        `<button class="go" onclick="shareWrapped()">Share card</button><img class="recap" alt="Recap card" src="${recap(range)}">`
+        `<img class="recap" alt="Recap card" src="${recap(range)}">`
       : "") +
-    `<button onclick="friendsSheet()">${L("Offline QR compare", "Compară offline prin QR")}</button>` +
+    `<div class="two">${l.length ? `<button class="go" onclick="shareWrapped()">Share card</button>` : ""}<button onclick="friendsSheet()">${L("Offline QR compare", "Compară offline prin QR")}</button></div>` +
     (l.length ? "" : `<p>${range.hint || "Nothing logged here. Pick another month."}</p>`)
   );
 }
@@ -57,9 +60,10 @@ const picker = (noMonth) => {
     first = Math.min(now - 1, ...S.log.map((e) => new Date(e.t).getFullYear()));
   let y = "";
   for (let i = now; i >= first; i--) y += `<option ${i == P.getFullYear() ? "selected" : ""}>${i}</option>`;
-  return `<p><select onchange="setM(this.value)">${noMonth ? `<option value="" selected disabled>Month</option>` : ""}${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${!noMonth && i == P.getMonth() ? "selected" : ""}>${new Date(2000, i, 1).toLocaleString(locale(), { month: "long" })}</option>`).join("")}</select> <select onchange="setY(this.value)">${y}</select>`;
+  return `<p><select onchange="setM(this.value)">${tab == "Wrapped" ? `<option value="all" ${noMonth ? "selected" : ""}>${L("Whole year", "Tot anul")}</option>` : noMonth ? `<option value="" selected disabled>Month</option>` : ""}${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${!noMonth && i == P.getMonth() ? "selected" : ""}>${new Date(2000, i, 1).toLocaleString(locale(), { month: "long" })}</option>`).join("")}</select> <select onchange="setY(this.value)">${y}</select>`;
 };
 function setM(m) {
+  if (m == "all") return setSpan("year");
   if (tab == "Wrapped" && span != "semester") span = "month";
   P.setMonth(+m);
   view();
@@ -292,7 +296,7 @@ function view() {
       c = all.filter((e) => brandF == "All" || e.brand.trim().toUpperCase() == brandF);
     if (byRate) c.sort((a, b) => rate(b) - rate(a));
     h =
-      colTab == "try" ? colTabs(c.length) + wishList() : `<h2>${plural(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}<button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><div class="chips">${["All", ...brands].map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(all.find((e) => e.brand.trim().toUpperCase() == b)?.brand.trim() || b)}</button>`).join("")}</div><div class="grid">` +
+      colTab == "try" ? colTabs(c.length) + wishList() : `<h2>${plural(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}<div class="brandrow"><button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><div class="chips">${["All", ...brands].map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(all.find((e) => e.brand.trim().toUpperCase() == b)?.brand.trim() || b)}</button>`).join("")}</div></div><div class="grid">` +
       c.map((e) => card(byFlavour[fkey(e)])).join("") +
       "</div>";
   }
@@ -387,7 +391,7 @@ function card(l) {
     usual = old.length ? sum(old, "price") / old.length : 0,
     diff = usual ? last.price - usual : 0;
   return (
-    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${hue(e.flavour)} 90% 62%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" src="${esc(pic)}">` : window.ocWeb ? canArt(e) : ""}<div class="cap"><b>${esc(k)}</b><br><small>${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"} · ⟲ tap to flip</small><br><small>×${fmt(sum(l, "cans"))} · ${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}</small></div></div><div class="face back">` +
+    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${hue(e.flavour)} 90% 62%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" src="${esc(pic)}">` : canArt(e)}<div class="cap"><b>${esc(k)}</b><br><small>${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"} · ⟲ tap to flip</small><br><small>×${fmt(sum(l, "cans"))} · ${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}</small></div></div><div class="face back">` +
     row("Cans", fmt(sum(l, "cans"))) +
     row("Last had", nice(dayOf(l.at(-1)))) +
     row("Price", last ? money(last.price) : "none") +
@@ -462,7 +466,7 @@ function sift(v) {
   document.querySelectorAll(".fc").forEach((c) => (c.hidden = !c.dataset.q.includes(q)));
 }
 let colTab = "got";
-const colTabs = (n) => `<div class="chips">${[["got", `${L("Collected", "Colecție")} (${n})`], ["try", `${L("To try", "De încercat")} (${(S.wish || []).length})`]].map(([k, t]) => `<button class="${colTab == k ? "go" : ""}" onclick="colTab='${k}';view()">${t}</button>`).join("")}</div>`;
+const colTabs = (n) => `<div class="two">${[["got", `${L("Collected", "Colecție")} (${n})`], ["try", `${L("To try", "De încercat")} (${(S.wish || []).length})`]].map(([k, t]) => `<button class="${colTab == k ? "go" : ""}" onclick="colTab='${k}';view()">${t}</button>`).join("")}</div>`;
 const wishName = (w) => (typeof w == "string" ? w : w.name);
 const wishList = () =>
   `<div class="card"><h2>+ ${L("Add flavour", "Adaugă aromă")}</h2><input id="wish" placeholder="${L("Name", "Nume")}"><input id="wishNote" placeholder="${L("Brand, store or price (optional)", "Marcă, magazin sau preț (opțional)")}"><button class="go" onclick="addWish()">${L("Add", "Adaugă")}</button></div>` +
