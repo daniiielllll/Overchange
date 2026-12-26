@@ -40,22 +40,15 @@ function wrapped() {
   const chips = (list, now, call) => `<div class="chips wrap">${list.map(([v, n]) => `<button class="${v == now ? "go" : ""}" onclick="${call(v)}">${n}</button>`).join("")}</div>`;
   const dates = `<label>From<input type="date" value="${esc(rangeFrom)}" onchange="rangeFrom=this.value;view()"></label><label>To<input type="date" value="${esc(rangeTo)}" onchange="rangeTo=this.value;view()"></label>`;
   return (
-    chips([["month", "Month"], ["year", "Whole year"], ["semester", "Semester recap"], ["century", "100th can"], ["custom", "From–to"]], span, (v) => `setSpan('${v}')`) +
+    chips([["month", L("Month", "Lună")], ["year", L("Year", "An")], ["custom", L("From–to", "De la–până la")]], span, (v) => `setSpan('${v}')`) +
     (span == "custom" ? dates : span == "century" ? "" : picker(span == "year") + "</p>") +
-    `<div class="card hero">${esc(range.title)}<h1>${fmt(sum(l, "cans"))}</h1>${word(sum(l, "cans"), "can")}</div>` +
     versus +
     (l.length
       ? chips([["story", "9:16 Story"], ["square", "1:1 Square"]], cardShape, (v) => `cardShape='${v}';view()`) +
-        `<img class="recap" alt="Recap card" src="${recap(range)}"><button class="go" onclick="shareWrapped()">Share card</button>`
+        `<button class="go" onclick="shareWrapped()">Share card</button><img class="recap" alt="Recap card" src="${recap(range)}">`
       : "") +
-    '<button onclick="compare()">Compare with a friend</button><button onclick="friendsSheet()">Saved friends</button>' +
-    (l.length
-      ? `<div class="card">` +
-        row("Top brand", esc(topOf(l, (e) => e.brand))) +
-        row("Top flavour", esc(topOf(l, (e) => e.flavour))) +
-        row("Biggest day", nice(d[0]) + ", " + caffeine(sum(d[1], "mg"))) +
-        "</div>"
-      : `<p>${range.hint || "Nothing logged here. Pick another month."}</p>`)
+    `<button onclick="friendsSheet()">${L("Offline QR compare", "Compară offline prin QR")}</button>` +
+    (l.length ? "" : `<p>${range.hint || "Nothing logged here. Pick another month."}</p>`)
   );
 }
 const unique = () => Object.values(Object.fromEntries(S.log.map((e) => [key(e), e])));
@@ -180,11 +173,10 @@ let setTab = "General";
 function settingsView() {
   const tabs = `<div class="chips tabs">${["General", "Themes", "Updates"].map((t) => `<button class="${t == setTab ? "go" : ""}" onclick="setTab='${t}';view()">${t}</button>`).join("")}</div>`;
   const general = () =>
-    widgetSettings() +
-    '<button onclick="onlineSheet()">Online Friends</button>' +
-    `<label>Language<select onchange="setLanguage(this.value)">${[["","System"],["en","English"],["ro","Română"]].map(([v,n]) => `<option value="${v}" ${(S.lang||"")==v?"selected":""}>${n}</option>`).join("")}</select></label><label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}<label>Online barcode lookup<select onchange="S.offline=this.value=='Off';keep()"><option>On</option><option ${S.offline ? "selected" : ""}>Off</option></select></label><p><small>Your saved cans and a built-in list are checked first, without internet. With this on, other barcodes are looked up on Open Food Facts (ODbL). Only the barcode is sent, and the answer is kept on this phone for up to a week.</small></p><h2>Barcode packs</h2><button onclick="exportPack()">Export pack</button><button onclick="importPack()">Import pack</button><h2>Backup</h2>${autoPanel()}<button onclick="App.export(JSON.stringify(S))">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button><button onclick="App.restore()">Import</button>${csvPanel()}<button onclick="exportCsvRange()">Export CSV</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only; leave both dates empty for all of it.</small></p>`;
+    `<div class="card"><h2>${L("Preferences", "Preferințe")}</h2><label>Language<select onchange="setLanguage(this.value)">${[["","System"],["en","English"],["ro","Română"]].map(([v,n]) => `<option value="${v}" ${(S.lang||"")==v?"selected":""}>${n}</option>`).join("")}</select></label><label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}${sw("Online barcode lookup", !S.offline, "S.offline=!this.checked;keep()")}<p><small>${L("Only the barcode is sent to Open Food Facts.", "Se trimite doar codul de bare la Open Food Facts.")}</small></p></div><div class="card"><h2>${L("Data & Backup", "Date și copii de siguranță")}</h2><h2>Barcode packs</h2><div class="two"><button onclick="exportPack()">Export pack</button><button onclick="importPack()">Import pack</button></div><h2>Backup</h2>${autoPanel()}<div class="two"><button onclick="App.export(JSON.stringify(S))">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button><button onclick="App.restore()">Import</button></div><details><summary>${L("Date range", "Interval de date")}</summary>${csvPanel()}</details><button onclick="exportCsvRange()">Export CSV</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only; leave both dates empty for all of it.</small></p></div>`;
   const themes = () =>
-    `${lookSettings("look")}<label>Animations<select onchange="S.still=this.value=='Off';keep();view()"><option>On</option><option ${S.still ? "selected" : ""}>Off</option></select></label>` + themeList();
+    `<div class="card"><h2>${L("Display", "Afișaj")}</h2>${lookSettings("look")}</div>` + themeList() +
+    (window.ocWeb ? "" : `<div class="card"><h2>${L("Widgets", "Widgeturi")}</h2>${lookSettings("widget")}${widgetPreview()}${widgetSettings()}</div>`);
   const updates = () => {
     const web = !!window.ocWeb,
       ver = (n, text) => `<p><b>Version ${n}</b><br>${text}</p>`,
@@ -300,10 +292,9 @@ function view() {
       c = all.filter((e) => brandF == "All" || e.brand.trim().toUpperCase() == brandF);
     if (byRate) c.sort((a, b) => rate(b) - rate(a));
     h =
-      `<h2>${plural(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)"><button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><div class="chips">${["All", ...brands].map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(all.find((e) => e.brand.trim().toUpperCase() == b)?.brand.trim() || b)}</button>`).join("")}</div><div class="grid">` +
+      colTab == "try" ? colTabs(c.length) + wishList() : `<h2>${plural(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}<button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><div class="chips">${["All", ...brands].map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(all.find((e) => e.brand.trim().toUpperCase() == b)?.brand.trim() || b)}</button>`).join("")}</div><div class="grid">` +
       c.map((e) => card(byFlavour[fkey(e)])).join("") +
-      "</div>" +
-      wishList();
+      "</div>";
   }
   if (!form && !S.log.length && (tab == "Today" || tab == "Records" || tab == "Collection")) h = empty();
   $("m").innerHTML = h;
@@ -470,15 +461,28 @@ function sift(v) {
   const q = v.trim().toLowerCase();
   document.querySelectorAll(".fc").forEach((c) => (c.hidden = !c.dataset.q.includes(q)));
 }
+let colTab = "got";
+const colTabs = (n) => `<div class="chips">${[["got", `${L("Collected", "Colecție")} (${n})`], ["try", `${L("To try", "De încercat")} (${(S.wish || []).length})`]].map(([k, t]) => `<button class="${colTab == k ? "go" : ""}" onclick="colTab='${k}';view()">${t}</button>`).join("")}</div>`;
+const wishName = (w) => (typeof w == "string" ? w : w.name);
 const wishList = () =>
-  `<h2>To try</h2><input id="wish" placeholder="Drink to try"><button onclick="addWish()">Add</button>` +
-  (S.wish || []).map((w, i) => `<div class="item"><span style="flex:1">${esc(w)}</span><button onclick="S.wish.splice(${i},1);keep();view()">Remove</button></div>`).join("");
+  `<div class="card"><h2>+ ${L("Add flavour", "Adaugă aromă")}</h2><input id="wish" placeholder="${L("Name", "Nume")}"><input id="wishNote" placeholder="${L("Brand, store or price (optional)", "Marcă, magazin sau preț (opțional)")}"><button class="go" onclick="addWish()">${L("Add", "Adaugă")}</button></div>` +
+  ((S.wish || []).map((w, i) => `<div class="item"><svg width="18" height="30" viewBox="0 0 18 30" aria-hidden="true"><rect x="1" y="1" width="16" height="28" rx="4" fill="hsl(${[...wishName(w)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)} 70% 50%)"/></svg><span style="flex:1">${esc(wishName(w))}${w.note ? `<br><small>${esc(w.note)}</small>` : ""}</span><button onclick="gotWish(${i})">${L("Got it", "L-am luat")}</button><button onclick="S.wish.splice(${i},1);keep();view()">${L("Delete", "Șterge")}</button></div>`).join("") ||
+    `<p>${L("Nothing to try yet. Add the next can you spot.", "Nimic de încercat încă. Adaugă următoarea doză pe care o vezi.")}</p>`);
 function addWish() {
-  const w = val("wish");
+  const w = val("wish"),
+    n = val("wishNote");
   if (!w) return;
-  (S.wish ??= []).push(w);
+  (S.wish ??= []).push(n ? { name: w, note: n } : w);
   keep();
   view();
+}
+function gotWish(i) {
+  const w = S.wish[i];
+  open_({ flavour: wishName(w) });
+  ask(L("Remove it from To try?", "O scoți din De încercat?"), () => {
+    S.wish = S.wish.filter((x) => x !== w);
+    keep();
+  }, L("Remove", "Scoate"));
 }
 /* Cover photos: chosen by hand, cropped to the card, kept apart from scan photos. */
 const coverOf = (e) => (!e.pw && S.cover?.[fkey(e)]) || "";

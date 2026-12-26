@@ -708,3 +708,8 @@ body{padding-bottom:calc(136px + env(safe-area-inset-bottom,0px))}#a{background:
   #party > i { display: none; }
 }
 .warn{border:2px solid #d9480f;border-radius:var(--round);padding:12px;margin:10px 0;background:color-mix(in srgb,#d9480f 14%,var(--card))}
+
+#acct{margin:0;width:40px;padding:0;position:relative}#acct.has::after{content:"";position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;background:#f44}
+label.sw{display:flex;justify-content:space-between;align-items:center;min-height:44px}label.sw input{width:22px;height:22px;flex:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.two button{margin:0}.preset{min-height:44px;text-align:left}.preset i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px}
+.avatar{width:56px;height:56px;margin:auto;border-radius:50%;display:grid;place-items:center;font-size:24px;background:var(--a);color:var(--on)}

@@ -243,23 +243,30 @@ async function fetchShared() {
 /* ---- screen ---- */
 function onlineSheet() {
   const c = cloudState(),
-    close = '<button onclick="shut()">Close</button>';
-  if (!cloudReady()) return sheet("<h2>Online Friends</h2><p>Online Friends is not set up in this build.</p>" + close);
+    title = `<h2>${L("Account", "Cont")}</h2>`,
+    btn = (t, fn, cls = "") => `<button class="${cls}" onclick="${fn}">${t}</button>`,
+    close = btn(L("Close", "Închide"), "shut()");
+  if (!cloudReady()) return sheet(title + `<p>${L("Accounts are not set up in this build.", "Conturile nu sunt configurate în această versiune.")}</p>` + close);
   if (!c.session)
     return sheet(
-      '<h2>Online Friends</h2><p>Optional. Shares your totals, spending and flavour list with friends you accept.</p><label>Email<input id="oce" type="email" autocapitalize="off"></label><label>Password<input id="ocp" type="password"></label><button class="go" onclick="signIn()">Sign in</button><button onclick="signIn(true)">Sign up</button><button onclick="googleSignIn()">Continue with Google</button>' + close,
+      title + `<p>${L("Optional. Shares your totals, spending and flavour list with friends you accept.", "Opțional. Totalurile, cheltuielile și aromele tale sunt partajate cu prietenii acceptați.")}</p>` +
+        btn(L("Continue with Google", "Continuă cu Google"), "googleSignIn()", "go") +
+        `<label>Email<input id="oce" type="email" autocapitalize="off"></label><label>${L("Password", "Parolă")}<input id="ocp" type="password"></label><div class="two">${btn(L("Sign in", "Conectare"), "signIn()")}${btn(L("Sign up", "Cont nou"), "signIn(true)")}</div>` + close,
     );
-  const rows = (c.list || [])
-    .map((f) => {
-      const b = (label, yes) => `<button onclick="answerFriend('${esc(f.pair)}',${yes})">${label}</button>`,
-        who = `<p><b>${esc(f.name)}</b></p>`;
-      if (f.status == "accepted") return who + (savedFriends().some((x) => x.friendId == CLOUD_PRE + f.id) ? `<button onclick="showFriend('${CLOUD_PRE + esc(f.id)}')">Compare</button>` : "") + b("Remove friend", false);
-      return who + (f.mine ? "<small>Request sent</small>" + b("Cancel", false) : b("Accept", true) + b("Decline", false));
-    })
-    .join("");
+  const name = myProfile().name || "";
   sheet(
-    `<div id="ocf"><h2>Online Friends</h2><label>Your friend code<input readonly value="${esc(c.code || "")}" onfocus="this.select()"></label><label>Your name<input maxlength="30" value="${esc(myProfile().name)}" onchange="S.me.name=this.value.trim().slice(0,30);keep()"></label><label>Friend code<input id="occ" autocapitalize="characters" placeholder="OVC-XXXX"></label><button class="go" onclick="addFriend()">Add friend</button>${rows || "<p>No online friends yet.</p>"}<button onclick="syncNow()">Sync now</button><small>Pull down to refresh.</small><h2>Share codes</h2><button onclick="uploadTheme()">Share my theme</button><button onclick="uploadPack()">Share my barcodes</button><label>Share code<input id="ocs" autocapitalize="characters"></label><button onclick="fetchShared()">Get</button><button onclick="signOut()">Sign out</button><button onclick="deleteAccount()">Delete Account</button>${close}</div>`,
+    `<div id="ocf">${title}<div class="avatar">${esc((name.trim()[0] || "?").toUpperCase())}</div>` +
+      `<label>${L("Display name", "Nume afișat")}<input maxlength="30" value="${esc(name)}" onchange="S.me.name=this.value.trim().slice(0,30);keep()"></label>` +
+      `<p><b>${esc(c.code || "")}</b> ${btn(L("Copy", "Copiază"), "copyCode()")}</p>` +
+      btn(L("Sync now", "Sincronizează"), "syncNow()", "go") +
+      `<details><summary>${L("Share codes", "Coduri de partajare")}</summary>${btn(L("Share my theme", "Partajează tema"), "uploadTheme()")}${btn(L("Share my barcodes", "Partajează codurile de bare"), "uploadPack()")}<label>${L("Share code", "Cod de partajare")}<input id="ocs" autocapitalize="characters"></label>${btn(L("Get", "Descarcă"), "fetchShared()")}</details>` +
+      `<div class="two">${btn(L("Sign out", "Deconectare"), "signOut()")}${btn(L("Delete Account", "Șterge contul"), "deleteAccount()")}</div>${close}</div>`,
   );
+}
+function copyCode() {
+  const done = () => note(L("Copied.", "Copiat.")),
+    no = () => note(cloudState().code);
+  navigator.clipboard ? navigator.clipboard.writeText(cloudState().code).then(done, no) : no();
 }
 let pullY = null;
 document.addEventListener("touchstart", (e) => (pullY = $("ocf") && !e.target.closest("#sheet > div")?.scrollTop ? e.touches[0].clientY : null), { passive: true });

@@ -103,13 +103,8 @@ function colors() {
     [bg, card, fg, mute, line] = ["000000", "0e0e10", "f5f7fa", "b6bec9", "2c2f36"];
     if (lum(a) < 0.18) a = readable(a, [card], 4.5, "ffffff");
   }
-  const picked = S.accent == "Custom" ? S.hex : S.accent == "Material You" ? system().accent : ACCENTS[S.accent];
-  if (isHex(picked)) {
-    a = picked;
-    stripe = picked;
-  }
   // A custom button colour is shown exactly as chosen.
-  if (name != "Custom" || isHex(picked)) a = readable(a, [card, bg], 3, fg);
+  if (name != "Custom") a = readable(a, [card, bg], 3, fg);
   mute = readable(mute, [card, bg], 4.5, fg);
   if (ratio(on, a) < 4.5) on = ratio("0c0e11", a) > ratio("ffffff", a) ? "0c0e11" : "ffffff";
   return { bg, card, fg, mute, a, on, line, stripe: stripe || a };
@@ -126,34 +121,49 @@ function setTheme(n) {
   view();
 }
 function previewCard(n, c) {
-  const style = window.ocWeb ? "Solid" : S.wstyle || "Solid";
-  const look = style == "Solid" ? `background:#${c[4]};color:#${c[5]};border-color:#${c[4]}` : `background:transparent;color:#${c[2]};border-color:#${c[4]}`;
-  const logs = widgetTop().map((d) => `<i style="${look}">+ ${esc(d.flavour)}</i>`).join("");
-  return `<button onclick="setTheme('${n}')" style="background:#${c[0]};color:#${c[2]};border-color:#${c[S.theme == n ? 4 : 6]}">${n}${S.theme == n ? " ✓" : ""}<span style="background:#${c[1]};border-top:3px solid #${c[7] || c[4]}"><b style="border-bottom:3px solid #${c[4]}">Today</b><b class="mg" style="color:#${c[4]}">240 mg</b>Cans 2 · 750 ml</span><span class="logs${style == "Clear" ? " clear" : ""}">${logs}</span></button>`;
+  return `<button class="preset" onclick="setTheme('${n}')" style="background:#${c[0]};color:#${c[2]};border:2px solid #${c[S.theme == n ? 4 : 6]}"><i style="background:#${c[1]}"></i><i style="background:#${c[4]}"></i> ${n}${S.theme == n ? " ✓" : ""}</button>`;
 }
 function themeList() {
   const auto = previewCard("Auto", palette(system().dark ? "Black" : "Frost White"));
   const own = validTheme(S.custom) ? previewCard("Custom", customPalette(S.custom)) : "";
-  return '<div class="themes">' + auto + own + Object.entries(THEMES).map(([n, c]) => previewCard(n, c)).join("") + "</div>" + builder();
+  return builder() + `<div class="card"><h2>${L("Theme presets", "Teme predefinite")}</h2><div class="two">${auto + own + Object.entries(THEMES).map(([n, c]) => previewCard(n, c)).join("")}</div></div>`;
 }
+/* One bar showing background, card, border and button together. */
+const themeBar = (t) => `<div style="background:#${t.bg};padding:8px;border-radius:12px"><div style="background:#${t.card};border:2px solid #${t.border};border-radius:10px;padding:8px;display:flex;justify-content:space-between;align-items:center;color:#${customPalette(t)[2]}">240 mg<span style="background:#${t.button};color:#${ratio("0c0e11", t.button) > ratio("ffffff", t.button) ? "0c0e11" : "ffffff"};border-radius:99px;padding:4px 12px">${L("Add can", "Adaugă doză")}</span></div></div>`;
 /* Custom theme builder. */
 const draft = () => (validTheme(S.custom) ? S.custom : (({ bg, line, card, a }) => ({ bg, border: line, card, button: a }))(colors()));
 function builder() {
-  const t = draft();
-  return `<h2>Your theme</h2>${PARTS.map((k) => `<button class="pin" onclick="editPart('${k}')"><span class="dot" style="background:#${t[k]}"></span>${PART_NAMES[k]} #${t[k]}</button>`).join("")}<button onclick="shareTheme()">Export theme code</button><button onclick="importTheme()">Import theme code</button>`;
+  const d = draft();
+  return `<div class="card"><h2>${L("Your theme", "Tema ta")}</h2>${themeBar(d)}<div class="two">${PARTS.map((k) => `<button onclick="editPart('${k}')"><span class="dot" style="background:#${d[k]}"></span>${PART_NAMES[k]}<br><small>#${d[k]}</small></button>`).join("")}</div><div class="two"><button onclick="shareTheme()">${L("Export code", "Exportă codul")}</button><button onclick="importTheme()">${L("Import code", "Importă codul")}</button></div></div>`;
 }
 function editPart(k) {
-  pickHex(PART_NAMES[k], draft()[k], (hex) => {
+  const save = (hex) => {
     S.custom = { ...draft(), [k]: hex };
     S.theme = "Custom";
-  });
+  };
+  pickHex(PART_NAMES[k], draft()[k], save);
+  const c = palette(system().dark ? "Black" : "Frost White"),
+    b = document.createElement("button");
+  b.textContent = L("Reset", "Resetează");
+  b.onclick = () => {
+    save({ bg: c[0], card: c[1], button: c[4], border: c[6] }[k]);
+    keep();
+    shut();
+    view();
+  };
+  $("sheet").firstElementChild.append(b);
 }
 function shareTheme() {
   const code = themeCode(draft());
   sheet(`<label>Theme code<input readonly value="${code}" onfocus="this.select()"></label><button class="go" onclick="navigator.clipboard?.writeText('${code}').then(()=>note('Copied.'),()=>note('Hold the code to copy it.'))">Copy</button><button onclick="shut()">Close</button>`);
 }
 function importTheme() {
-  sheet(`<label>Paste a theme code<input id="tc" autocapitalize="off"></label><button class="go" onclick="applyCode()">Use theme</button><button onclick="shut()">Cancel</button>`);
+  sheet(`<label>${L("Paste a theme code", "Lipește un cod de temă")}<input id="tc" autocapitalize="off" oninput="previewCode()"></label><div id="tp"></div><button class="go" id="ta" disabled onclick="applyCode()">${L("Apply", "Aplică")}</button><button onclick="shut()">${L("Cancel", "Anulează")}</button>`);
+}
+function previewCode() {
+  const t = parseTheme(val("tc"));
+  $("ta").disabled = !t;
+  $("tp").innerHTML = t ? themeBar(t) : val("tc") ? `<p>${L("That theme code is not valid.", "Codul de temă nu este valid.")}</p>` : "";
 }
 function applyCode() {
   const t = parseTheme(val("tc"));
@@ -163,6 +173,7 @@ function applyCode() {
   keep();
   shut();
   view();
+  note(L("Theme applied.", "Tema a fost aplicată."));
 }
 /* Hex picker: type a code, or drag red, green and blue. Android WebView has no built-in one. */
 let pickDone;
@@ -204,6 +215,7 @@ setInterval(() => {
     themeRefresh();
   }
 }, 15000);
+const sw = (label, on, fn) => `<label class="sw">${label}<input type="checkbox" role="switch" ${on ? "checked" : ""} onchange="${fn}"></label>`;
 function lookSettings(part) {
   const select = (label, key, options, current) =>
       `<label>${label}<select onchange="setLook('${key}',this.value)">${options.map(([v, n]) => `<option value="${v}" ${v == current ? "selected" : ""}>${n}</option>`).join("")}</select></label>`,
@@ -213,30 +225,18 @@ function lookSettings(part) {
     ];
   if (part == "look")
     return (
-    select(
-      "AMOLED black",
-      "amoled",
-      [
-        ["", "Off"],
-        ["1", "On"],
-      ],
-      S.amoled ? "1" : "",
-    ) +
-    select(
-      "Accent colour",
-      "accent",
-      [...Object.keys(ACCENTS), ...(system().accent ? ["Material You"] : []), "Custom"].map((n) => [n, n]),
-      S.accent || "Theme colour",
-    ) +
-    select("Night mode", "night", [["", "Off"], ["1", "On"]], S.night ? "1" : "") +
-    (S.night
-      ? [["From", "nightFrom", "22:00"], ["Until", "nightTo", "07:00"]].map(([l, k, d]) => `<label>${l}<input type="time" value="${S[k] || d}" onchange="if(this.value)setLook('${k}',this.value)"></label>`).join("")
-      : "") +
-    (window.ocWeb ? "" : select("Widget style", "wstyle", ["Solid", "Outline", "Clear"].map((n) => [n, n]), S.wstyle || "Solid"))
+      sw("AMOLED black", S.amoled, "setLook('amoled',this.checked?'1':'')") +
+      sw("Animations", !S.still, "S.still=!this.checked;keep();view()") +
+      sw("Night mode", S.night, "setLook('night',this.checked?'1':'')") +
+      (S.night
+        ? [["From", "nightFrom", "22:00"], ["Until", "nightTo", "07:00"]].map(([l, k, d]) => `<label>${l}<input type="time" value="${S[k] || d}" onchange="if(this.value)setLook('${k}',this.value)"></label>`).join("")
+        : "")
     );
+  if (part == "widget")
+    return select("Widget style", "wstyle", ["Solid", "Outline", "Clear"].map((n) => [n, n]), S.wstyle || "Solid");
   const strength = S.haptic === false ? "" : S.strong ? "2" : "1",
     vibration = select("Vibration", "haptic", [["", "Off"], ["1", "Normal"], ["2", "Strong"]], strength),
-    sound = select("Pop-fizz sound", "sound", onOff, S.sound === false ? "" : "1");
+    sound = sw("Pop-fizz sound", S.sound !== false, "setLook('sound',this.checked?'1':'')");
   // iPhone browsers cannot vibrate
   return sound + (window.ocWeb && !navigator.vibrate ? "" : vibration);
 }
@@ -248,11 +248,6 @@ function setLook(key, v) {
     view();
     return buzz("log"); // a sample of the new strength
   }
-  if (key == "accent" && v == "Custom")
-    return pickHex("Accent colour", S.hex || colors().a, (hex) => {
-      S.hex = hex;
-      S.accent = "Custom";
-    });
   S[key] = ["night", "amoled", "sound", "haptic"].includes(key) ? !!v : v;
   keep();
   view();
@@ -330,4 +325,12 @@ function setPin(i, drink) {
   keep();
   shut();
   view();
+}
+
+/* The single widget preview: active theme plus widget style. */
+function widgetPreview() {
+  const c = colors(),
+    style = S.wstyle || "Solid",
+    look = style == "Solid" ? `background:#${c.a};color:#${c.on}` : `color:#${c.fg}`;
+  return `<div style="background:${style == "Clear" ? "transparent" : "#" + c.card};border:1px solid #${c.line};border-radius:16px;padding:10px">${widgetTop().map((d) => `<span style="${look};display:inline-block;border:1px solid #${c.a};border-radius:99px;padding:4px 8px;margin:2px">+ ${esc(d.flavour)}</span>`).join("")}</div>`;
 }
