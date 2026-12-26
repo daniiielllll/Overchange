@@ -111,7 +111,7 @@ private fun drawWidgets(c: Context) {
     val mg = c.getString(R.string.widget_mg, Math.round(now?.mg ?: 0.0).toInt())
     v.setTextViewText(R.id.mg, SpannableString(mg).apply { setSpan(RelativeSizeSpan(.55f), mg.indexOf(' ').coerceAtLeast(0), mg.length, 0) })
     v.setTextColor(R.id.mg, fg)
-    v.setTextViewText(R.id.sub, c.getString(R.string.widget_sub, amount(now?.cans ?: 0.0), Math.round(now?.ml ?: 0.0).toInt()))
+    v.setTextViewText(R.id.sub, c.getString(if (now?.cans == 1.0) R.string.widget_sub_one else R.string.widget_sub, amount(now?.cans ?: 0.0), Math.round(now?.ml ?: 0.0).toInt()))
     v.setTextColor(R.id.sub, mute)
     if (layout == R.layout.widget) {
       // A short widget has no room for the second line.

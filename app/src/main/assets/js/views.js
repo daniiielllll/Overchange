@@ -32,24 +32,24 @@ function wrapped() {
       ? ""
       : `<div class="card">` +
         row("Cans vs last month", dc ? fmt(Math.abs(dc)) + (dc < 0 ? " fewer" : " more") : "same") +
-        row("Spending vs last month", Math.abs(ds).toFixed(2) + " " + cur() + (ds < 0 ? " less" : " more")) +
+        row("Spending vs last month", money(Math.abs(ds)) + (ds < 0 ? " less" : " more")) +
         "</div>";
   const tile = (n, v) => `<div class="card"><b>${v}</b>${n}</div>`,
     name = whole ? y : P.toLocaleString("en", { month: "long" }) + " " + y;
   return (
     picker(whole) +
     ` <button class="${whole ? "go" : ""}" onclick="wholeYear()">Whole year</button></p>` +
-    `<div class="card hero">${name}<h1>${fmt(sum(l, "cans"))}</h1>cans</div>` +
+    `<div class="card hero">${name}<h1>${fmt(sum(l, "cans"))}</h1>${word(sum(l, "cans"), "can")}</div>` +
     versus +
     (l.length
       ? `<img class="recap" alt="Recap card" src="${recap(l)}"><button class="go" onclick="shareWrapped()">Share card</button>`
       : "") +
     '<button onclick="compare()">Compare with a friend</button>' +
     (l.length
-      ? `<div class="tiles">${tile("litres quantity", (sum(l, "ml") / 1000).toFixed(2)) + tile("mg caffeine", Math.round(sum(l, "mg"))) + tile(cur() + " spent", sum(l, "cost").toFixed(2))}</div><div class="card">` +
+      ? `<div class="tiles">${tile(" quantity", volume(sum(l, "ml"))) + tile("mg caffeine", Math.round(sum(l, "mg"))) + tile(" spent", money(sum(l, "cost")))}</div><div class="card">` +
         row("Top brand", esc(topOf(l, (e) => e.brand))) +
         row("Top flavour", esc(topOf(l, (e) => e.flavour))) +
-        row("Biggest day", d[0] + ", " + Math.round(sum(d[1], "mg")) + " mg") +
+        row("Biggest day", nice(d[0]) + ", " + Math.round(sum(d[1], "mg")) + " mg") +
         "</div>"
       : "<p>Nothing logged here. Pick another month.</p>")
   );
@@ -71,6 +71,17 @@ function setY(y) {
   P.setFullYear(+y);
   view();
 }
+function stepM(n) {
+  P.setMonth(P.getMonth() + n);
+  view();
+}
+function jump(k) {
+  const [y, m] = k.split("-").map(Number);
+  P = new Date(y, (m || 1) - 1, 1);
+  go("Calendar");
+  sel = k.length == 10 ? k : "";
+  view();
+}
 function recent() {
   const mon = (new Date().getDay() + 6) % 7,
     v = weekMg(),
@@ -80,17 +91,19 @@ function recent() {
     v
       .map(
         (x, i) =>
-          `<div class="${x ? "has" : ""} ${i == mon ? "now" : ""}"><i style="height:${(x / max) * 68}px"></i>${"MTWTFSS"[i]}</div>`,
+          `<div class="${x ? "has" : ""} ${i == mon ? "now" : ""}" onclick="this.parentNode.nextSibling.textContent='${"Mon Tue Wed Thu Fri Sat Sun".split(" ")[i]}: ${Math.round(x)} mg'"><i style="height:${(x / max) * 68}px"></i>${"MTWTFSS"[i]}</div>`,
       )
       .join("") +
-    "</div></div>"
+    `</div><small>mg per day, peak ${Math.round(Math.max(...v))} mg. Tap a bar.</small></div>`
   );
 }
 const backBtn = (t) => `<button class="backbtn" aria-label="Back" onclick="go('${t}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>`;
 function offerUndo(m, prev) {
   clearTimeout(timer);
-  $("msg").innerHTML = esc(m) + '<button id="undo">Undo</button>';
-  $("undo") &&
+  // new logs are undone from the drawer; other changes keep a one-tap Undo
+  const log = /^(Saved|Added)/.test(m);
+  $("msg").innerHTML = esc(m) + (log ? '<button onclick="drawer()">Recent</button>' : '<button id="undo">Undo</button>');
+  !log && $("undo") &&
     ($("undo").onclick = () => {
       S = JSON.parse(prev);
       keep();
@@ -137,7 +150,7 @@ const items = (l) =>
     .reverse()
     .map(
       (e) =>
-        `<div class="item"><i class="stripe" style="background:hsl(${hue(e.flavour)} 90% 62%)"></i>${shot(e.photo) ? `<img loading="lazy" decoding="async" alt="" src="${esc(shot(e.photo))}">` : ""}<span style="flex:1">${esc(e.brand)} ${esc(e.flavour)}<br><small>${dayOf(e)}, ${Math.round(e.mg)} mg caffeine${e.part < 1 ? ", " + e.part * 100 + "%" : ""}${e.tag ? ", " + TAGS[e.tag] : ""}</small></span><button onclick="open_(S.log.find(x=>x.t==${e.t}))">Edit</button></div>`,
+        `<div class="item"><i class="stripe" style="background:hsl(${hue(e.flavour)} 90% 62%)"></i>${coverOf(e) || (!e.code && shot(e.photo)) ? `<img loading="lazy" decoding="async" alt="" src="${esc(coverOf(e) || shot(e.photo))}">` : ""}<span style="flex:1">${esc(e.brand)} ${esc(e.flavour)}<br><small>${nice(dayOf(e))}, ${Math.round(e.mg)} mg caffeine${e.part < 1 ? ", " + e.part * 100 + "%" : ""}${e.tag ? ", " + TAGS[e.tag] : ""}</small></span><button onclick="open_(S.log.find(x=>x.t==${e.t}))">Edit</button><button onclick="dropLog(${e.t},true)">Delete</button></div>`,
     )
     .join("");
 /* Settings show their choices as buttons, because the system pop-up list ignores the theme. */
@@ -196,6 +209,7 @@ function settingsView() {
       "<h2>Features</h2>" +
       features.map((x) => row(x, "")).join("") +
       "<h2>What’s new</h2>" +
+      ver("5.3", "Finish a shared can, log custom drinks in ml and mg, and fix or delete recent logs.") +
       ver("5.2", "Safer import that checks the file and asks first. Android ZIP backups open on web and iPhone, with photos. Online barcode lookup on web and iPhone, and more built-in barcodes.") +
       ver("5.1", "Different vibration patterns for different kinds of buttons.") +
       `<details><summary>Older versions</summary>${ver("5.0", "Small fixes to the pop-up pickers.")}${ver("4.9", "Themed pop-up pickers, whole-year recap, new friend compare and recap cards.")}<p><b>Version 4.5</b><br>Settings are split into General, Themes and Updates.</p><p><b>Version 4.4</b><br>Two Quick Settings tiles: Repeat last and Scan can. Better scanning and friend codes on iPhone.</p><p><b>Version 4.3</b><br>Widgets always show three quick-log buttons, with a cleaner layout. A built-in barcode list works offline.</p><p><b>Version 4.2</b><br>Fresher look and widgets, widget previews, swipe to dismiss Undo, and fewer interruptions.</p><p><b>Version 4.1</b><br>Voltlog is now Overcharge. Fixes for scanning during a backup, haul mode, widget Undo and label reading.</p><p><b>Version 4.0</b><br>Barcode check digits, faster rescans of saved cans, compressed friend-compare codes that fit more flavours, ZIP backups with photos, Undo for widget and tile logs, app shortcuts, haul mode, pinch and auto zoom, and weekly auto-backup.</p><p><b>Version 3.3</b><br>Safer database storage, three widget sizes and styles that follow your theme, occasion tags, AMOLED black, accent colours, pop-fizz and haptics.<br><br><b>Version 3.2</b><br>Live scanner with barcode lookup, 25/50/100% logging, one-tap widget and tiles, badges, CSV, new recap card and friend compare.<br><br><b>Version 3.1</b><br>Themed widget and app icon, flip cards, Undo, hold Add can to repeat, history search, month comparison and price trend.<br><br><b>Version 3.0</b><br>Themes moved into Settings, calmer corners and cleaner Collection buttons.<br><br><b>Version 2.9</b><br>Barcode scanning, home screen widget, Wrapped images, days off, flavour details and monthly calendar totals.</p></details>`
@@ -219,8 +233,8 @@ function view() {
     const [run, max] = streaks();
     const mg = Math.round(sum(today, "mg"));
     h =
-      `<div class="card hero"><small>Caffeine today</small><h1>${mg} mg</h1><div class="stats"><div><b>${fmt(sum(today, "cans"))}</b><small>cans</small></div><div><b>${sum(today, "ml")} ml</b><small>quantity</small></div></div></div><div class="card">${FLAME} <b>${run} day streak</b> · best ${max}<br>${MOON} <b>${daysOff()}</b> days off this month</div>${recent()}` +
-      `<div class="card">${row("Spent today", sum(today, "cost").toFixed(2) + " " + cur())}</div>`;
+      `<div class="card hero"><small>Caffeine today</small><h1>${mg} mg</h1><div class="stats"><div><b>${fmt(sum(today, "cans"))}</b><small>${word(sum(today, "cans"), "can")}</small></div><div><b>${volume(sum(today, "ml"))}</b><small>quantity</small></div></div></div><div class="card">${FLAME} <b>${run} day streak</b> · best ${max}<br>${MOON} <b>${daysOff()}</b> ${word(daysOff(), "day")} off this month (since your first log)</div>${recent()}` +
+      `<div class="card">${row("Spent today", money(sum(today, "cost")))}</div><h2>Today’s log</h2>${items(today) || "<p>Nothing yet today.</p>"}`;
   } else if (tab == "Badges") h = badgeView();
   else if (tab == "Settings" || tab == "Themes") h = settingsView();
   else if (tab == "Calendar") {
@@ -232,41 +246,43 @@ function view() {
     h =
       `<input style="width:100%" placeholder="Search brand or flavour" value="${esc(query)}" oninput="find(this.value)"><div id="found">${found()}</div>` +
       picker() +
-      `<h2>${P.toLocaleString("en", { month: "long", year: "numeric" })}</h2>` +
+      `<div class="year"><button aria-label="Previous month" onclick="stepM(-1)">&lt;</button><span>${P.toLocaleString("en", { month: "long", year: "numeric" })}</span><button aria-label="Next month" onclick="stepM(1)">&gt;</button></div>` +
       (() => {
         const l = S.log.filter((e) => dayOf(e).startsWith(m));
         return `<div class="tiles">${[
-          ["cans", fmt(sum(l, "cans"))],
+          [word(sum(l, "cans"), "can"), fmt(sum(l, "cans"))],
           ["mg caffeine", Math.round(sum(l, "mg"))],
-          [cur() + " spent", sum(l, "cost").toFixed(2)],
+          ["spent", money(sum(l, "cost"))],
         ]
           .map(([n, v]) => `<div class="card"><b>${v}</b>${n}</div>`)
           .join("")}</div>`;
       })() +
-      `<div class="heat" style="margin-top:10px">` +
+      `<div class="heat dow">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((x) => `<em>${x}</em>`).join("")}</div><div class="heat">` +
       '<i style="background:none"></i>'.repeat((new Date(d.getFullYear(), d.getMonth(), 1).getDay() + 6) % 7);
     for (let i = 1; i <= n; i++) {
       const k = m + String(i).padStart(2, "0");
-      h += `<i class="${k == sel ? "sel" : ""}" onclick="dayInfo('${k}')"><b style="opacity:${sum(g[k] || [], "mg") / max}"></b><span>${i}</span></i>`;
+      h += `<i class="${k == sel ? "sel" : ""} ${k == day(Date.now()) ? "today" : k > day(Date.now()) ? "future" : g[k] ? "logged" : "blank"}" onclick="dayInfo('${k}')"><b style="opacity:${sum(g[k] || [], "mg") / max}"></b><span>${i}</span></i>`;
     }
     const dl = S.log.filter((e) => dayOf(e) == sel);
     h +=
       "</div>" +
       (sel.startsWith(m)
-        ? `<h2>${sel}</h2>` + (dl.length ? stats(dl) + items(dl) : "<p>Nothing logged this day.</p>")
+        ? `<h2>${nice(sel)}</h2>` + (dl.length ? stats(dl) + items(dl) : "<p>Nothing logged this day.</p>")
         : "<p>Tap a day to see its history.</p>");
   } else if (tab == "Records") {
-    h = "<h2>Prediction for this year</h2><p>" + predict();
-    for (const [n, len] of [
-      ["Daily", 10],
-      ["Monthly", 7],
-      ["Yearly", 4],
-    ])
-      h +=
-        `<h2>${n} highscores</h2>` +
-        row("Cans", best(len, "cans")) +
-        row("Quantity", best(len, "ml")) +
-        row("Caffeine", best(len, "mg"));
+    const p = predict(),
+      gate = p.match(/\((\d+) so far/),
+      v = valueFinds().low;
+    h = `<h2>Prediction for this year</h2><p>${p}</p>${gate ? `<div class="bar"><i style="width:${(gate[1] / 14) * 100}%"></i></div>` : ""}`;
+    if (v) h += `<div class="card">${row("Best value", money(v.v * 100) + " per 100 mg") + row("Drink", esc(v.e.brand + " " + v.e.flavour))}</div>`;
+    for (const [n, len] of [["Daily", 10], ["Monthly", 7], ["Yearly", 4]]) {
+      h += `<h2>${n} high scores</h2>`;
+      for (const [name, k] of [["Cans", "cans"], ["Quantity", "ml"], ["Caffeine", "mg"]]) {
+        const [when, x] = best(len, k),
+          text = k == "cans" ? plural(x, "can") : k == "ml" ? volume(x) : Math.round(x) + " mg";
+        h += when ? `<div onclick="jump('${when}')">${row(name, text + " · " + nice(when) + " ›")}</div>` : row(name, "none yet");
+      }
+    }
   } else if (tab == "Wrapped") h = wrapped();
   else {
     const byFlavour = group(drinks(), fkey),
@@ -277,9 +293,10 @@ function view() {
       c = all.filter((e) => brandF == "All" || e.brand.trim().toUpperCase() == brandF);
     if (byRate) c.sort((a, b) => rate(b) - rate(a));
     h =
-      `<h2>${c.length} flavours collected</h2><button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"}</button><div class="chips">${["All", ...brands].map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(b)}</button>`).join("")}</div><div class="grid">` +
+      `<h2>${plural(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)"><button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><div class="chips">${["All", ...brands].map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(all.find((e) => e.brand.trim().toUpperCase() == b)?.brand.trim() || b)}</button>`).join("")}</div><div class="grid">` +
       c.map((e) => card(byFlavour[fkey(e)])).join("") +
-      "</div>";
+      "</div>" +
+      wishList();
   }
   if (!form && !S.log.length && (tab == "Today" || tab == "Records" || tab == "Collection")) h = empty();
   $("m").innerHTML = h;
@@ -289,7 +306,7 @@ function view() {
   saveScreen();
   $("a").innerHTML =
     !form && tab == "Today"
-      ? `<button class="go" onpointerdown="hold()" onpointerup="release()" onpointerleave="release()" onpointercancel="release()" oncontextmenu="return false" onclick="if(!held)addMenu()">Add can</button><button onclick="pwList()">Pre-workout</button>`
+      ? `<button class="go" onpointerdown="hold()" onpointerup="release()" onpointerleave="release()" onpointercancel="release()" oncontextmenu="return false" onclick="if(!held)addMenu()">Add can</button><button onclick="pwList()">Pre-workout</button><button onclick="drawer()">Recent</button>`
       : "";
   $("n").innerHTML = TABS.map((t) => `<button class="${t == tab ? "on" : ""}" onclick="go('${t}')">${t}</button>`).join(
     "",
@@ -321,7 +338,7 @@ function countUp(to, moved) {
 }
 /* Web keeps photos in IndexedDB; Android paths pass through unchanged. */
 const shot = (s) => (window.ocPhoto ? ocPhoto(s) : s) || "";
-const APP_VERSION = "5.2";
+const APP_VERSION = "5.3";
 /* Android reports file sizes; the web adds its saved history and photo blobs. */
 function storageUsed() {
   const bytes = window.App?.storage
@@ -350,8 +367,9 @@ function okay() {
 }
 function addMenu() {
   sheet(
-    quickRows() +
-      `<button class="go" onclick="shut();App.scan('can')">Scan barcode or label</button><button onclick="shut();App.gallery()">Pick from gallery</button><button onclick="shut();open_({})">Type it in</button><button onclick="shut()">Cancel</button>`,
+    openCans().slice(-3).reverse().map((e) => `<button onclick="finishCan(${e.t})">Finish can: ${esc(e.brand)} ${esc(e.flavour)} (${Math.round(leftOf(e) * 100)}%)</button>`).join("") +
+      quickRows() +
+      `<button class="go" onclick="shut();App.scan('can')">Scan barcode or label</button><button onclick="shut();App.gallery()">Pick from gallery</button><button onclick="shut();open_({})">Type it in</button><button onclick="shut();open_({custom:1})">Custom ml / mg</button><button onclick="shut()">Cancel</button>`,
   );
 }
 let byRate = false,
@@ -365,18 +383,18 @@ function card(l) {
   const e = l.at(-1),
     priced = l.filter((x) => x.price > 0),
     k = e.brand + " " + e.flavour,
-    pic = shot([...l].reverse().find((x) => shot(x.photo))?.photo),
+    pic = coverOf(e) || shot([...l].reverse().find((x) => !x.code && shot(x.photo))?.photo),
     old = priced.slice(0, -1),
     last = priced.at(-1),
     usual = old.length ? sum(old, "price") / old.length : 0,
     diff = usual ? last.price - usual : 0;
   return (
-    `<div class="fc" style="--hue:hsl(${hue(e.flavour)} 90% 62%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" src="${esc(pic)}">` : ""}<div class="cap"><b>${esc(k)}</b><br><small>${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"}</small></div></div><div class="face back">` +
+    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${hue(e.flavour)} 90% 62%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" src="${esc(pic)}">` : window.ocWeb ? canArt(e) : ""}<div class="cap"><b>${esc(k)}</b><br><small>${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"} · ⟲ tap to flip</small><br><small>×${fmt(sum(l, "cans"))} · ${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}</small></div></div><div class="face back">` +
     row("Cans", fmt(sum(l, "cans"))) +
-    row("Last had", dayOf(l.at(-1))) +
-    row("Price", last ? last.price.toFixed(2) + " " + cur() : "none") +
-    row("Trend", Math.abs(diff) < 0.01 ? "steady" : Math.abs(diff).toFixed(2) + (diff > 0 ? " dearer" : " cheaper")) +
-    `<select data-k="${esc(k)}" onclick="event.stopPropagation()" onchange="S.rate[this.dataset.k]=this.value;keep();this.closest('.fc').querySelector('.cap small').textContent=this.value?this.value+'/10':'not rated'"><option value="">Rate</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<option ${S.rate[k] == i ? "selected" : ""}>${i}</option>`).join("")}</select><button onclick="event.stopPropagation();renameCan(${e.t})">Rename / merge</button></div></div></div>`
+    row("Last had", nice(dayOf(l.at(-1)))) +
+    row("Price", last ? money(last.price) : "none") +
+    row("Trend", Math.abs(diff) < 0.01 ? "steady" : money(Math.abs(diff)) + (diff > 0 ? " dearer" : " cheaper")) +
+    `<select data-k="${esc(k)}" onclick="event.stopPropagation()" onchange="S.rate[this.dataset.k]=this.value;keep();this.closest('.fc').querySelector('.cap small').textContent=(this.value?this.value+'/10':'not rated')+' · ⟲ tap to flip'"><option value="">Rate</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<option ${S.rate[k] == i ? "selected" : ""}>${i}</option>`).join("")}</select><button onclick="event.stopPropagation();renameCan(${e.t})">Rename / merge</button><button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();pickCover(this.dataset.k)">Set cover</button>${coverOf(e) ? `<button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();delete S.cover[this.dataset.k];keep();view()">Remove cover</button>` : ""}</div></div></div>`
   );
 }
 function found() {
@@ -428,11 +446,93 @@ function logPart(d, part) {
 }
 let menu = [];
 function quickRows() {
-  menu = top3();
+  const l = [...S.log].reverse().find((e) => !e.pw),
+    same = (d) => l && fkey(d) == fkey(l) && d.each == l.each;
+  menu = [...(l ? [template(l)] : []), ...top3().filter((d) => !same(d))];
   return menu
     .map(
       (d, i) =>
+        (i == 0 ? "<small>Repeat last:</small>" : i == 1 ? "<small>Favourites:</small>" : "") +
         `<div class="quick"><span>${esc(d.brand)} ${esc(d.flavour)}<br><small>${d.each} ml</small></span>${[0.25, 0.5, 1].map((p) => `<button onclick="shut();logPart(menu[${i}],${p})">${p * 100}%</button>`).join("")}</div>`,
     )
     .join("");
+}
+const canArt = (e) =>
+  `<svg viewBox="0 0 100 150" aria-hidden="true" style="display:block;width:100%;height:100%;color:hsl(${hue(e.flavour)} 80% 52%)"><rect x="28" y="12" width="44" height="8" rx="3" fill="#bbb"/><rect x="22" y="18" width="56" height="114" rx="12" fill="currentColor"/><rect x="28" y="24" width="7" height="102" rx="3" fill="#fff" opacity=".3"/><path d="M55 40 40 76h11l-6 30 18-40H52z" fill="#fff"/></svg>`;
+function sift(v) {
+  const q = v.trim().toLowerCase();
+  document.querySelectorAll(".fc").forEach((c) => (c.hidden = !c.dataset.q.includes(q)));
+}
+const wishList = () =>
+  `<h2>To try</h2><input id="wish" placeholder="Drink to try"><button onclick="addWish()">Add</button>` +
+  (S.wish || []).map((w, i) => `<div class="item"><span style="flex:1">${esc(w)}</span><button onclick="S.wish.splice(${i},1);keep();view()">Remove</button></div>`).join("");
+function addWish() {
+  const w = val("wish");
+  if (!w) return;
+  (S.wish ??= []).push(w);
+  keep();
+  view();
+}
+/* Cover photos: chosen by hand, cropped to the card, kept apart from scan photos. */
+const coverOf = (e) => (!e.pw && S.cover?.[fkey(e)]) || "";
+let crop;
+function pickCover(k) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.onchange = () => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => editCover(k, img);
+      img.onerror = () => note("That picture could not be opened.");
+      img.src = reader.result;
+    };
+    if (input.files[0]) reader.readAsDataURL(input.files[0]);
+  };
+  input.click();
+}
+function editCover(k, img) {
+  crop = { k, img, rot: 0, zoom: 1, x: 0, y: 0 };
+  sheet(
+    `<p>Drag to move, slide to zoom.</p><canvas id="crop" width="300" height="400" style="display:block;width:100%;max-width:270px;margin:auto;touch-action:none"></canvas><input type="range" aria-label="Zoom" min="1" max="4" step="0.01" value="1" style="width:100%" oninput="crop.zoom=+this.value;drawCover()"><button onclick="crop.rot=(crop.rot+1)%4;crop.x=crop.y=0;drawCover()">Rotate</button><button class="go" onclick="saveCover()">Save cover</button><button onclick="shut()">Cancel</button>`,
+  );
+  const el = $("crop");
+  let last;
+  el.onpointerdown = (ev) => {
+    last = ev;
+    el.setPointerCapture(ev.pointerId);
+  };
+  el.onpointerup = el.onpointercancel = () => (last = null);
+  el.onpointermove = (ev) => {
+    if (!last) return;
+    const k = 300 / el.clientWidth;
+    crop.x += (ev.clientX - last.clientX) * k;
+    crop.y += (ev.clientY - last.clientY) * k;
+    last = ev;
+    drawCover();
+  };
+  drawCover();
+}
+function drawCover() {
+  const g = $("crop").getContext("2d"),
+    { img, rot, zoom } = crop,
+    w = rot % 2 ? img.height : img.width,
+    h = rot % 2 ? img.width : img.height,
+    s = Math.max(300 / w, 400 / h) * zoom,
+    limit = (v, max) => Math.max(-max, Math.min(max, v));
+  crop.x = limit(crop.x, (w * s - 300) / 2);
+  crop.y = limit(crop.y, (h * s - 400) / 2);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, 300, 400);
+  g.translate(150 + crop.x, 200 + crop.y);
+  g.rotate((rot * Math.PI) / 2);
+  g.scale(s, s);
+  g.drawImage(img, -img.width / 2, -img.height / 2);
+}
+function saveCover() {
+  (S.cover ??= {})[crop.k] = $("crop").toDataURL("image/jpeg", 0.82);
+  keep();
+  shut();
+  view();
 }

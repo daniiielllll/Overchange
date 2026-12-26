@@ -1,9 +1,9 @@
 const sum = (l, k) => l.reduce((a, e) => a + e[k], 0);
 const stats = (l) =>
   row("Cans", fmt(sum(l, "cans"))) +
-  row("Quantity (litres)", (sum(l, "ml") / 1000).toFixed(2)) +
+  row("Quantity", volume(sum(l, "ml"))) +
   row("Caffeine", Math.round(sum(l, "mg")) + " mg") +
-  row("Spent", sum(l, "cost").toFixed(2) + " " + cur());
+  row("Spent", money(sum(l, "cost")));
 const group = (l, f) => l.reduce((o, e) => ((o[f(e)] ??= []).push(e), o), {});
 const topOf = (l, f) =>
   Object.entries(
@@ -33,7 +33,7 @@ function best(len, k) {
     const v = sum(g[p], k);
     if (v > r[1]) r = [p, v];
   }
-  return r[0] ? `${k == "cans" ? fmt(r[1]) : Math.round(r[1])} (${r[0]})` : "none yet";
+  return r;
 }
 function predict() {
   const now = Date.now(),
@@ -53,7 +53,9 @@ function predict() {
     left = (new Date(y + 1, 0, 1) - now) / 864e5;
   const p = (r) => Math.round(sum(l, "cans") + r * left);
   if (days(first) < 14) return `Needs 14 days of logs (${days(first)} so far)`;
-  return `${p(0.6 * recent + 0.4 * all)} cans (${p(Math.min(all, recent))} to ${p(Math.max(all, recent))})`;
+  const lo = p(Math.min(all, recent)),
+    hi = p(Math.max(all, recent));
+  return plural(p(0.6 * recent + 0.4 * all), "can") + (lo == hi ? "" : ` (${lo} to ${hi})`);
 }
 const key = (e) => [e.pw, e.brand, e.flavour, e.each].join("|").toLowerCase();
 const pack = (a) => btoa(String.fromCharCode(...a.map((x) => x & 255)));
@@ -180,3 +182,19 @@ function pruneMeta() {
   const used = new Set(Object.values(S.seen).flat());
   for (const k in S.seenMeta) if (!used.has(k)) delete S.seenMeta[k];
 }
+/* Shared formatting: money, volume, plurals, dates. */
+const money = (n) => {
+  const c = S.cur || "lei",
+    v = (+n || 0).toFixed(c == "Ft" ? 0 : 2);
+  return c == "lei" || c == "Ft" ? v + " " + c : c + v;
+};
+const volume = (ml) => (ml < 1000 ? Math.round(ml) + " ml" : +(ml / 1000).toFixed(2) + " L");
+const word = (n, one, many = one + "s") => (+n == 1 ? one : many);
+const plural = (n, one, many) => fmt(n) + " " + word(n, one, many);
+const nice = (k) => {
+  const [y, m, d] = k.split("-").map(Number);
+  if (!m) return k;
+  const o = d ? { day: "numeric", month: "short" } : { month: "short", year: "numeric" };
+  if (d && y != new Date().getFullYear()) o.year = "numeric";
+  return new Date(y, m - 1, d || 1).toLocaleDateString("en-GB", o);
+};

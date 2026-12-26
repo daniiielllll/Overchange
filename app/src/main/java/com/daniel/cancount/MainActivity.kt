@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -73,6 +74,10 @@ class MainActivity : ComponentActivity() {
       } catch (e: SecurityException) { note(R.string.folder_failed) }
     }
   }
+  private var chooser: ValueCallback<Array<Uri>>? = null
+  private val cover = registerForActivityResult(ActivityResultContracts.GetContent()) { u ->
+    chooser?.onReceiveValue(u?.let { arrayOf(it) }); chooser = null
+  }
   fun pickFolder() = folder.launch(null)
   fun scan(mode: String) = scanner.launch(Intent(this, ScanActivity::class.java).putExtra("mode", mode))
   fun pickPhoto() = gallery.launch("image/*")
@@ -123,7 +128,15 @@ class MainActivity : ComponentActivity() {
     web.settings.domStorageEnabled = true  // still needed to migrate data from 3.2 and earlier
     web.settings.allowFileAccess = true
     web.setBackgroundColor(Color.TRANSPARENT)
-    web.webChromeClient = WebChromeClient()
+    web.webChromeClient = object : WebChromeClient() {
+      // the page's own file inputs (cover photos) do nothing without this
+      override fun onShowFileChooser(v: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+        chooser?.onReceiveValue(null)
+        chooser = callback
+        cover.launch("image/*")
+        return true
+      }
+    }
     web.webViewClient = object : WebViewClient() {
       override fun onPageFinished(v: WebView, url: String) { ready = true; waiting.forEach { v.evaluateJavascript(it, null) }; waiting.clear() }
     }

@@ -60,6 +60,7 @@ const F = (id, n, v, mode = "text") =>
   `<label>${n}<input id="${id}" inputmode="${mode}" value="${esc(v)}" onchange="fill()"></label>`;
 const local = (t) => new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
 function edit() {
+  if (form.custom || form.entryType == "custom_pour") return customForm();
   const f = form,
     pw = f.pw,
     d = local(f.t || Date.now());
@@ -171,8 +172,9 @@ function store(sure) {
     cans: f.pw ? 0 : q * part,
     ml: f.pw ? 0 : q * each * part,
     mg: q * per * part,
-    cost: f.pw ? 0 : q * num("price"),
+    cost: f.pw || f.finish ? 0 : q * num("price"),
   };
+  if (f.finish) e.finish = 1;
   if (f.q) e.q = f.q;
   // an edit keeps its identity and the fields the form does not show
   if (f.t)
@@ -215,7 +217,7 @@ function delDrink() {
     () => {
       if (!form) return;
       const prev = JSON.stringify(S);
-      S.log = S.log.filter((e) => e.t != form.t);
+      removeEntry(form.t);
       keep();
       form = null;
       view();

@@ -137,6 +137,8 @@ object Repo {
     var t = System.currentTimeMillis()
     // a repeat is a new can: the page assigns it its own identity
     for (k in listOf("photo", "id", "createdAt", "updatedAt", "canInstanceId", "deletedAt")) e.remove(k)
+    // a repeated "Finish can" part is a new can, so it costs money again
+    if (e.remove("finish") != null) e.put("cost", e.optDouble("price", 0.0))
     e.put("d", dayKey(t))
     while (dao.add(row(e.put("t", t))) == -1L) t++
     val name = "${e.optString("brand")} ${e.optString("flavour")}"

@@ -13,7 +13,7 @@ function checkBackup(text) {
     need(["flavour", "photo", "img", "id"].every((k) => e[k] == null || typeof e[k] == "string"));
   }
   // missing or wrong-shaped extras are dropped, as before
-  for (const k of ["seen", "seenMeta", "rate", "codes", "badges"]) if (!obj(x[k])) delete x[k];
+  for (const k of ["seen", "seenMeta", "rate", "codes", "badges", "cover"]) if (!obj(x[k])) delete x[k];
   for (const k of ["pre", "tombstones", "pins"]) if (!Array.isArray(x[k])) delete x[k];
   for (const k in x.seen) if (!Array.isArray(x.seen[k])) delete x.seen[k];
   for (const k of ["codes", "seenMeta"]) for (const n in x[k]) if (!obj(x[k][n])) delete x[k][n];
@@ -97,7 +97,7 @@ function toCsv() {
       const z = zeroOf(e);
       return [
         new Date(e.t).toISOString(),
-        e.pw ? "pre-workout" : "drink",
+        isCustom(e) ? "custom" : e.pw ? "pre-workout" : "drink",
         e.brand,
         e.flavour,
         e.pw ? e.scoops : (e.count ?? e.cans),
@@ -163,10 +163,11 @@ function importCsv(text) {
       const o = Object.fromEntries(h.map((k, i) => [k, (r[i] ?? "").replace(/^'(?=[=+\-@\t\r])/, "")])),
         n = (k) => Math.max(0, parseFloat(String(o[k] || "").replace(",", ".")) || 0);
       const t = Date.parse(o.time),
-        pw = o.type == "pre-workout" ? 1 : 0,
+        custom = o.type == "custom",
+        pw = custom || o.type == "pre-workout" ? 1 : 0,
         q = n("cans"),
         part = pw ? 1 : n("portion_pct") / 100 || 1;
-      if (!(t > 0) || !o.brand || !q) throw 0;
+      if (!(t > 0) || !o.brand || (!q && !custom)) throw 0;
       const e = {
         t,
         d: /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : day(t),
@@ -187,8 +188,9 @@ function importCsv(text) {
         cans: pw ? 0 : q * part,
         ml: pw ? 0 : q * part * n("ml_per_can"),
         mg: q * part * n("mg_per_can"),
-        cost: pw ? 0 : q * n("price"),
+        cost: o.total_cost ? n("total_cost") : pw ? 0 : q * n("price"),
       };
+      if (custom) Object.assign(e, { entryType: "custom_pour", per: n("total_mg"), mg: n("total_mg"), each: n("total_ml"), ml: n("total_ml") });
       if (!seen.has(t + "|" + fkey(e))) {
         seen.add(t + "|" + fkey(e));
         add.push(e);
@@ -196,7 +198,7 @@ function importCsv(text) {
     }
     if (!add.length) return note("Nothing new in that CSV.");
     ask(
-      `Add ${add.length} entries from the CSV?`,
+      `Add ${plural(add.length, "entry", "entries")} from the CSV?`,
       () => {
         for (const e of add) {
           e.t = freeTime(e.t);

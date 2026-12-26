@@ -67,8 +67,8 @@ function badgeList() {
     badge("lab", "🧪", "Lab Rat", "Try 15 different flavours", new Set(list.map(fkey)).size, 15),
     badge("loyal", "💍", "It's Official", "Log the same flavour 10 times", Math.max(0, ...Object.values(group(list, fkey)).map((l) => l.length)), 10),
     badge("half", "✌️", "Half Measures", "Log 5 cans at 25% or 50%", count((e) => e.part && e.part <= 0.5), 5),
-    badge("pocket", "🪙", "Pocket Change", `Log a full can that cost 4 ${cur()} or less`, count((e) => e.price > 0 && e.price <= 4 && (e.part ?? 1) == 1), 1),
-    badge("fancy", "🎩", "Fancy Sip", `Log a can that cost 10 ${cur()} or more`, count((e) => e.price >= 10), 1),
+    badge("pocket", "🪙", "Pocket Change", `Log a full can that cost ${money(4)} or less`, count((e) => e.price > 0 && e.price <= 4 && (e.part ?? 1) == 1), 1),
+    badge("fancy", "🎩", "Fancy Sip", `Log a can that cost ${money(10)} or more`, count((e) => e.price >= 10), 1),
     badge("ghost", "👻", "Sugar Ghost", "7 drinking days in a row, all zero sugar", zeroStreak()[1], 7),
     badge("break", "😴", "Who Needs It?", "3 days in a row without a drink", longestBreak(list), 3),
     ...LINES.map((l) => {
@@ -122,8 +122,7 @@ function checkBadges() {
 }
 function badgeView() {
   const l = badgeList().map((b) => ({ ...b, on: b.done || !!S.badges?.[b.id] })),
-    n = l.filter((b) => b.on).length,
-    v = valueFinds().low;
+    n = l.filter((b) => b.on).length;
   return (
     backBtn("Today") +
     "<h2>Badges</h2>" +
@@ -133,9 +132,6 @@ function badgeView() {
         (b) =>
           `<div class="item badge ${b.on ? "got" : ""}"><span class="icon">${b.icon}</span><span style="flex:1"><b>${esc(b.name)}</b><br><small>${esc(b.note)}</small></span><b>${b.on ? "Unlocked" : "Locked"}</b></div>`,
       )
-      .join("") +
-    (v
-      ? `<div class="card">${row("Best value", (v.v * 100).toFixed(2) + " " + cur() + " per 100 mg") + row("Drink", esc(v.e.brand + " " + v.e.flavour))}</div>`
-      : "")
+      .join("")
   );
 }

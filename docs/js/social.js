@@ -66,9 +66,9 @@ function recap(l) {
   });
 
   [
-    [(sum(l, "ml") / 1000).toFixed(2), "litres"],
+    [volume(sum(l, "ml")), "quantity"],
     [(sum(l, "mg") / 1000).toFixed(2) + " g", "caffeine"],
-    [sum(l, "cost").toFixed(2), (cur() == "lei" ? "RON" : cur()) + " spent"],
+    [money(sum(l, "cost")), "spent"],
   ].forEach(([v, name], i) => {
     const x = 48 + i * 336;
     card(x, 614, 312, 180);
@@ -91,7 +91,7 @@ function recap(l) {
   text(peak ? when : "None yet", 124, 1186, 60, t.fg, 860, "left", 800);
   if (peak) text(`${fmt(sum(peak[1], "cans"))} ${sum(peak[1], "cans") == 1 ? "can" : "cans"} · ${Math.round(sum(peak[1], "mg"))} mg caffeine`, 124, 1236, 34, t.mute, 860);
 
-  text(`${new Set(l.filter((e) => !e.pw).map(fkey)).size} different flavours`, W / 2, 1318, 30, t.mute, 900, "center");
+  text(`${new Set(l.filter((e) => !e.pw).map(fkey)).size} different ${word(new Set(l.filter((e) => !e.pw).map(fkey)).size, "flavour")}`, W / 2, 1318, 30, t.mute, 900, "center");
   return c.toDataURL("image/png");
 }
 function shareWrapped() {
@@ -115,7 +115,7 @@ function myCode(plain) {
 function compare() {
   const png = window.App?.qr?.(myCode()) || window.App?.qr?.(myCode(true));
   sheet(
-    `<p>You have <b>${flavourCount()}</b> unique flavours. Let your friend scan this.</p>${png ? `<img class="qr" alt="Your Overcharge code" src="data:image/png;base64,${png}">` : "<p>The code could not be drawn.</p>"}<button class="go" onclick="shut();App.scan('qr')">Scan friend's code</button><button onclick="shut()">Close</button>`,
+    `<p>You have <b>${flavourCount()}</b> unique ${word(flavourCount(), "flavour")}. Let your friend scan this.</p>${png ? `<img class="qr" alt="Your Overcharge code" src="data:image/png;base64,${png}">` : "<p>The code could not be drawn.</p>"}<button class="go" onclick="shut();App.scan('qr')">Scan friend's code</button><button onclick="shut()">Close</button>`,
   );
 }
 function friend(code) {

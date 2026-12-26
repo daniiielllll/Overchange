@@ -8,6 +8,7 @@
   <string name="tile_empty">Log a drink first</string>
   <string name="logged">Logged %1$s</string>
   <string name="widget_mg">%1$d mg</string>
+  <string name="widget_sub_one">%1$s can · %2$d ml</string>
   <string name="widget_sub">%1$s cans · %2$d ml</string>
   <string name="widget_add">Add can</string>
   <string name="widget_week">Caffeine this week</string>
