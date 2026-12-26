@@ -321,7 +321,6 @@ function looked(code, body) {
   $("msg").textContent = "";
   finishScan(w.text, w.photo, w.v, code, parseProduct(body));
 }
-const STACK_MG = 200;
 /* Haul mode: every known can is logged in one save; unknown barcodes are listed. */
 let unknown = [],
   pending = null; // { code, count }: applies only to the form for that barcode
@@ -347,10 +346,6 @@ function batchLogged(json) {
     const total = sum(known, "count");
     offerUndo("Logged " + total + (total == 1 ? " can" : " cans"), prev);
     logged();
-    /* One notice for the whole haul, counting every can in it and anything from the 2 hours before. */
-    const now = Date.now(),
-      recent = Math.round(sum(S.log.filter((x) => x.t > now - 72e5 && x.t < now + 3e5), "mg"));
-    if (recent > STACK_MG) cheer(recent + " mg caffeine in the last 2 hours");
   }
   showUnknown();
 }

@@ -45,7 +45,7 @@ let asked = 0;
 App.catalog = () => catalog;
 run("listed = undefined"); // drop the empty list cached by the tests above
 App.lookup = () => asked++;
-Object.assign(c, { open_: (x) => (c.opened = x), fill() {}, sum: run("sum"), cheer: (m) => (c.said = m) });
+Object.assign(c, { open_: (x) => (c.opened = x), fill() {}, sum: run("sum") });
 run('S = { log: [], seen: {}, rate: {}, codes: {} }; scanned("", "", "", "611269991000", "1", "{}")');
 assert.equal(c.opened.cat, 1);
 assert.equal(run("Object.keys(S.codes).length"), 0, "the built-in list is not copied into saved codes");
@@ -56,9 +56,9 @@ assert.equal(asked, 1);
 run('S.offline = true; scanned("", "", "", "4006381333931", "1", "{}")');
 assert.equal(asked, 1, "no request when online lookup is off");
 
-/* A haul counts all of its cans towards the 2-hour notice. */
+/* A haul logs listed cans too. */
 run('batchLogged(JSON.stringify([{ code: "5999884034469", count: 2 }, { code: "90162602", count: 1 }]))');
-assert.match(c.said, /240 mg/);
+assert.equal(run('S.log.reduce((t, x) => t + x.cans, 0)'), 3);
 
 /* Online answers: varied fields, and junk. */
 const parse = (product) => run(`parseProduct(${JSON.stringify(JSON.stringify({ product }))})`);
