@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
       val code = d.getStringExtra("code") ?: ""; val photo = d.getStringExtra("photo")
       val batch = d.getStringExtra("batch")
       if (batch != null) js("batchLogged", batch)
-      else if ((code.startsWith("VOLTLOG1:") || code.startsWith("VOLTLOG2:"))) js("friend", code)
+      else if ((code.startsWith("VOLTLOG1:") || code.startsWith("VOLTLOG2:") || code.startsWith("OCF2:"))) js("friend", code)
       else if (photo != null) read(File(photo), code, aspect = d.getFloatExtra("aspect", 0f))
       else js("scanned", "", "", "", code)
     }
@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
     if (u != null) {
       try {
         contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        AutoBackup.prefs(this).edit().putString("tree", u.toString()).remove("status").apply()
+        AutoBackup.setFolder(this, u.toString())
         js("autoStatus")
       } catch (e: SecurityException) { note(R.string.folder_failed) }
     }
@@ -95,9 +95,10 @@ class MainActivity : ComponentActivity() {
     if (u == null) return
     val data = vm.export
     thread {
-      val ok = try { if (csv) writeText(this, u, data) else writeBackup(this, u, data); data.isNotEmpty() } catch (e: Exception) { false }
+      val ok = try { if (csv) writeText(this, u, data) else verifyBackupAt(this, u, writeBackup(this, u, data)); data.isNotEmpty() } catch (e: Exception) { false }
       if (!ok) try { DocumentsContract.deleteDocument(contentResolver, u) } catch (e: Exception) {}
-      runOnUiThread { note(if (ok) R.string.export_saved else R.string.export_failed) }
+      if (!csv) AutoBackup.exported(this, ok)
+      runOnUiThread { js("autoStatus"); note(if (ok) R.string.export_saved else R.string.export_failed) }
     }
   }
 

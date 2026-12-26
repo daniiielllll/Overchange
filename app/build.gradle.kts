@@ -31,8 +31,8 @@ android {
     applicationId = "com.daniel.cancount"
     minSdk = 28
     targetSdk = 35
-    versionCode = 35
-    versionName = "5.5"
+    versionCode = 36
+    versionName = "5.6"
   }
   signingConfigs {
     getByName("debug") {
@@ -49,6 +49,7 @@ ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
   implementation(libs.work)
   testImplementation(libs.junit)
+  testImplementation("org.json:json:20240303") // the Android one is only a stub in unit tests
   implementation(libs.activity)
   implementation(libs.core)
   implementation(libs.camera.camera2)

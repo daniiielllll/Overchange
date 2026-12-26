@@ -59,7 +59,7 @@
   function handleDecodedCode(mode, code) {
     const cleaned = String(code || "").trim();
     if (!cleaned) return;
-    if (mode === "qr" || cleaned.startsWith("VOLTLOG1:") || cleaned.startsWith("VOLTLOG2:")) {
+    if (mode === "qr" || cleaned.startsWith("VOLTLOG1:") || cleaned.startsWith("VOLTLOG2:") || cleaned.startsWith("OCF2:")) {
       if (typeof friend === "function") friend(cleaned);
       return;
     }

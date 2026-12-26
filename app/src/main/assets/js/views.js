@@ -14,44 +14,48 @@ const day = (t) => {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 };
 const row = (a, b) => `<div class="r"><span>${a}</span><b>${b}</b></div>`;
-let whole = false;
-function wholeYear() {
-  whole = true;
+/* What the Wrapped screen and its card cover. */
+let span = "month",
+  rangeFrom = "",
+  rangeTo = "",
+  cardShape = "story";
+function setSpan(v) {
+  span = v;
   view();
 }
 function wrapped() {
-  const len = whole ? 4 : 7,
-    l = S.log.filter((e) => dayOf(e).startsWith(day(P).slice(0, len))),
+  const range = recapRange(),
+    l = range.list,
     d = peakDay(l),
-    y = P.getFullYear();
-  const before = S.log.filter((e) => dayOf(e).startsWith(day(new Date(y, P.getMonth() - 1, 1)).slice(0, 7))),
+    before = S.log.filter((e) => dayOf(e).startsWith(day(new Date(P.getFullYear(), P.getMonth() - 1, 1)).slice(0, 7))),
     dc = sum(l, "cans") - sum(before, "cans"),
     ds = sum(l, "cost") - sum(before, "cost");
   const versus =
-    whole || !before.length
+    span != "month" || !before.length
       ? ""
       : `<div class="card">` +
         row("Cans vs last month", dc ? fmt(Math.abs(dc)) + (dc < 0 ? " fewer" : " more") : "same") +
         row("Spending vs last month", money(Math.abs(ds)) + (ds < 0 ? " less" : " more")) +
         "</div>";
-  const tile = (n, v) => `<div class="card"><b>${v}</b>${n}</div>`,
-    name = whole ? y : P.toLocaleString(locale(), { month: "long" }) + " " + y;
+  const chips = (list, now, call) => `<div class="chips wrap">${list.map(([v, n]) => `<button class="${v == now ? "go" : ""}" onclick="${call(v)}">${n}</button>`).join("")}</div>`;
+  const dates = `<label>From<input type="date" value="${esc(rangeFrom)}" onchange="rangeFrom=this.value;view()"></label><label>To<input type="date" value="${esc(rangeTo)}" onchange="rangeTo=this.value;view()"></label>`;
   return (
-    picker(whole) +
-    ` <button class="${whole ? "go" : ""}" onclick="wholeYear()">Whole year</button></p>` +
-    `<div class="card hero">${name}<h1>${fmt(sum(l, "cans"))}</h1>${word(sum(l, "cans"), "can")}</div>` +
+    chips([["month", "Month"], ["year", "Whole year"], ["semester", "Semester recap"], ["century", "100th can"], ["custom", "From–to"]], span, (v) => `setSpan('${v}')`) +
+    (span == "custom" ? dates : span == "century" ? "" : picker(span == "year") + "</p>") +
+    `<div class="card hero">${esc(range.title)}<h1>${fmt(sum(l, "cans"))}</h1>${word(sum(l, "cans"), "can")}</div>` +
     versus +
     (l.length
-      ? `<img class="recap" alt="Recap card" src="${recap(l)}"><button class="go" onclick="shareWrapped()">Share card</button>`
+      ? chips([["story", "9:16 Story"], ["square", "1:1 Square"]], cardShape, (v) => `cardShape='${v}';view()`) +
+        `<img class="recap" alt="Recap card" src="${recap(range)}"><button class="go" onclick="shareWrapped()">Share card</button>`
       : "") +
-    '<button onclick="compare()">Compare with a friend</button>' +
+    '<button onclick="compare()">Compare with a friend</button><button onclick="friendsSheet()">Saved friends</button>' +
     (l.length
-      ? `<div class="tiles">${tile(" quantity", volume(sum(l, "ml"))) + tile("mg caffeine", Math.round(sum(l, "mg"))) + tile(" spent", money(sum(l, "cost")))}</div><div class="card">` +
+      ? `<div class="card">` +
         row("Top brand", esc(topOf(l, (e) => e.brand))) +
         row("Top flavour", esc(topOf(l, (e) => e.flavour))) +
-        row("Biggest day", nice(d[0]) + ", " + Math.round(sum(d[1], "mg")) + " mg") +
+        row("Biggest day", nice(d[0]) + ", " + caffeine(sum(d[1], "mg"))) +
         "</div>"
-      : "<p>Nothing logged here. Pick another month.</p>")
+      : `<p>${range.hint || "Nothing logged here. Pick another month."}</p>`)
   );
 }
 const unique = () => Object.values(Object.fromEntries(S.log.map((e) => [key(e), e])));
@@ -63,7 +67,7 @@ const picker = (noMonth) => {
   return `<p><select onchange="setM(this.value)">${noMonth ? `<option value="" selected disabled>Month</option>` : ""}${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${!noMonth && i == P.getMonth() ? "selected" : ""}>${new Date(2000, i, 1).toLocaleString(locale(), { month: "long" })}</option>`).join("")}</select> <select onchange="setY(this.value)">${y}</select>`;
 };
 function setM(m) {
-  if (tab == "Wrapped") whole = false;
+  if (tab == "Wrapped" && span != "semester") span = "month";
   P.setMonth(+m);
   view();
 }
@@ -179,7 +183,7 @@ function settingsView() {
   const tabs = `<div class="chips tabs">${["General", "Themes", "Updates"].map((t) => `<button class="${t == setTab ? "go" : ""}" onclick="setTab='${t}';view()">${t}</button>`).join("")}</div>`;
   const general = () =>
     widgetSettings() +
-    `<label>Language<select onchange="setLanguage(this.value)">${[["","System"],["en","English"],["ro","Română"]].map(([v,n]) => `<option value="${v}" ${(S.lang||"")==v?"selected":""}>${n}</option>`).join("")}</select></label><label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}<label>Online barcode lookup<select onchange="S.offline=this.value=='Off';keep()"><option>On</option><option ${S.offline ? "selected" : ""}>Off</option></select></label><p><small>Your saved cans and a built-in list are checked first, without internet. With this on, other barcodes are looked up on Open Food Facts (ODbL). Only the barcode is sent, and the answer is kept on this phone for up to a week.</small></p><h2>Barcode packs</h2><button onclick="exportPack()">Export pack</button><button onclick="importPack()">Import pack</button><h2>Backup</h2>${autoPanel()}<button onclick="App.export(JSON.stringify(S))">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button><button onclick="App.exportCsv(toCsv())">Export CSV</button><button onclick="App.restore()">Import</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only.</small></p>`;
+    `<label>Language<select onchange="setLanguage(this.value)">${[["","System"],["en","English"],["ro","Română"]].map(([v,n]) => `<option value="${v}" ${(S.lang||"")==v?"selected":""}>${n}</option>`).join("")}</select></label><label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}<label>Online barcode lookup<select onchange="S.offline=this.value=='Off';keep()"><option>On</option><option ${S.offline ? "selected" : ""}>Off</option></select></label><p><small>Your saved cans and a built-in list are checked first, without internet. With this on, other barcodes are looked up on Open Food Facts (ODbL). Only the barcode is sent, and the answer is kept on this phone for up to a week.</small></p><h2>Barcode packs</h2><button onclick="exportPack()">Export pack</button><button onclick="importPack()">Import pack</button><h2>Backup</h2>${autoPanel()}<button onclick="App.export(JSON.stringify(S))">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button><button onclick="App.restore()">Import</button>${csvPanel()}<button onclick="exportCsvRange()">Export CSV</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only; leave both dates empty for all of it.</small></p>`;
   const themes = () =>
     `${lookSettings("look")}<label>Animations<select onchange="S.still=this.value=='Off';keep();view()"><option>On</option><option ${S.still ? "selected" : ""}>Off</option></select></label>` + themeList();
   const updates = () => {
@@ -200,7 +204,7 @@ function settingsView() {
         "Pop-fizz sound",
         !web && "Widgets and Quick Settings tiles",
         !web && "App shortcuts (hold the app icon)",
-        web ? "JSON and CSV backup, ZIP import" : "ZIP and CSV backup",
+        web ? "JSON and CSV backup, ZIP import" : "Scheduled ZIP backup and CSV",
       ].filter(Boolean);
     return (
       row("Current version", APP_VERSION) +
@@ -209,6 +213,7 @@ function settingsView() {
       "<h2>Features</h2>" +
       features.map((x) => row(x, "")).join("") +
       "<h2>What’s new</h2>" +
+      ver("5.6", "Scheduled, verified backups with a warning when one fails. CSV date range and safer merging. Story and square recap cards, semester, 100th can and date ranges, and saved friends.") +
       ver("5.5", "Label reading, barcode packs and Romanian.") +
       ver("5.4", "Auto light and dark, night mode, your own colours and theme codes. Clearer theme previews.") +
       ver("5.3", "Finish a shared can, log custom drinks in ml and mg, and fix or delete recent logs.") +
@@ -217,7 +222,7 @@ function settingsView() {
       `<details><summary>Older versions</summary>${ver("5.0", "Small fixes to the pop-up pickers.")}${ver("4.9", "Themed pop-up pickers, whole-year recap, new friend compare and recap cards.")}<p><b>Version 4.5</b><br>Settings are split into General, Themes and Updates.</p><p><b>Version 4.4</b><br>Two Quick Settings tiles: Repeat last and Scan can. Better scanning and friend codes on iPhone.</p><p><b>Version 4.3</b><br>Widgets always show three quick-log buttons, with a cleaner layout. A built-in barcode list works offline.</p><p><b>Version 4.2</b><br>Fresher look and widgets, widget previews, swipe to dismiss Undo, and fewer interruptions.</p><p><b>Version 4.1</b><br>Voltlog is now Overcharge. Fixes for scanning during a backup, haul mode, widget Undo and label reading.</p><p><b>Version 4.0</b><br>Barcode check digits, faster rescans of saved cans, compressed friend-compare codes that fit more flavours, ZIP backups with photos, Undo for widget and tile logs, app shortcuts, haul mode, pinch and auto zoom, and weekly auto-backup.</p><p><b>Version 3.3</b><br>Safer database storage, three widget sizes and styles that follow your theme, occasion tags, AMOLED black, accent colours, pop-fizz and haptics.<br><br><b>Version 3.2</b><br>Live scanner with barcode lookup, 25/50/100% logging, one-tap widget and tiles, badges, CSV, new recap card and friend compare.<br><br><b>Version 3.1</b><br>Themed widget and app icon, flip cards, Undo, hold Add can to repeat, history search, month comparison and price trend.<br><br><b>Version 3.0</b><br>Themes moved into Settings, calmer corners and cleaner Collection buttons.<br><br><b>Version 2.9</b><br>Barcode scanning, home screen widget, Wrapped images, days off, flavour details and monthly calendar totals.</p></details>`
     );
   };
-  return `<div class="sethead">${backBtn("Today")}<div><h2>Settings</h2><small>Made with AI by B.C. Daniel</small></div></div>` + tabs + (setTab == "Themes" ? themes() : setTab == "Updates" ? updates() : general());
+  return `<div class="sethead">${backBtn("Today")}<div><h2>Settings</h2><small>Made with AI by B.C. Daniel</small></div></div>` + backupBanner() + tabs + (setTab == "Themes" ? themes() : setTab == "Updates" ? updates() : general());
 }
 function view() {
   const screen = form ? "form" : tab,
@@ -340,7 +345,7 @@ function countUp(to, moved) {
 }
 /* Web keeps photos in IndexedDB; Android paths pass through unchanged. */
 const shot = (s) => (window.ocPhoto ? ocPhoto(s) : s) || "";
-const APP_VERSION = "5.5";
+const APP_VERSION = "5.6";
 /* Android reports file sizes; the web adds its saved history and photo blobs. */
 function storageUsed() {
   const bytes = window.App?.storage

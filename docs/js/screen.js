@@ -5,7 +5,7 @@ function saveScreen() {
   if (restoring || !window.App?.screen) return;
   const fields = {};
   document.querySelectorAll("#m input[id],#m select[id]").forEach((el) => (fields[el.id] = el.value));
-  App.screen(JSON.stringify({ tab, form, sel, brandF, query, whole, P: +P, fields }));
+  App.screen(JSON.stringify({ tab, form, sel, brandF, query, span, rangeFrom, rangeTo, cardShape, P: +P, fields }));
 }
 function restoreScreen(json) {
   let x;
@@ -15,7 +15,7 @@ function restoreScreen(json) {
     return view();
   }
   restoring = true;
-  ({ tab, form, sel, brandF, query, whole } = x);
+  ({ tab, form, sel, brandF, query, span = "month", rangeFrom = "", rangeTo = "", cardShape = "story" } = x);
   P = new Date(x.P);
   view();
   for (const id in x.fields) if ($(id)) $(id).value = x.fields[id];

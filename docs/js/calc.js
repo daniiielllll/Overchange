@@ -183,9 +183,8 @@ function pruneMeta() {
   for (const k in S.seenMeta) if (!used.has(k)) delete S.seenMeta[k];
 }
 /* Shared formatting: money, volume, plurals, dates. */
-const money = (n) => {
-  const c = S.cur || "lei",
-    v = (+n || 0).toFixed(c == "Ft" ? 0 : 2);
+const money = (n, c = S.cur || "lei") => {
+  const v = (+n || 0).toFixed(c == "Ft" ? 0 : 2);
   return c == "lei" || c == "Ft" ? v + " " + c : c + v;
 };
 const volume = (ml) => (ml < 1000 ? Math.round(ml) + " ml" : +(ml / 1000).toFixed(2) + " L");

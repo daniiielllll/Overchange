@@ -4,6 +4,7 @@ package com.daniel.cancount
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
+import com.daniel.cancount.calc.verifyZip
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -17,12 +18,12 @@ fun writeText(c: Context, to: Uri, text: String) = c.contentResolver.openOutputS
 private const val MAX_ENTRIES = 5000
 private const val MAX_TOTAL = 500L * 1024 * 1024
 
-/** ZIP with state.json, photos/ and refs/. Streams one file at a time. */
-fun writeBackup(c: Context, to: Uri, state: String) {
+/** ZIP with state.json, photos/ and refs/. Streams one file at a time. Returns the names written. */
+fun writeBackup(c: Context, to: Uri, state: String): Set<String> {
+  val done = HashSet<String>()
   val d = JSONObject(state)
   ZipOutputStream(c.contentResolver.openOutputStream(to, "wt")!!.buffered()).use { zip ->
     zip.putNextEntry(ZipEntry("state.json")); zip.write(state.toByteArray()); zip.closeEntry()
-    val done = HashSet<String>()
     fun add(folder: String, uri: String) {
       val f = File(Uri.parse(uri).path ?: return)
       if (!f.isFile || !done.add("$folder/${f.name}")) return
@@ -32,6 +33,17 @@ fun writeBackup(c: Context, to: Uri, state: String) {
     for (i in 0 until log.length()) add("photos", log.getJSONObject(i).optString("photo"))
     d.optJSONObject("seenMeta")?.let { m -> for (k in m.keys()) add("refs", m.optJSONObject(k)?.optString("ref") ?: "") }
   }
+  return done + "state.json"
+}
+
+/** Opens a written backup again from a local copy, which also checks the ZIP's central directory. */
+fun verifyBackupAt(c: Context, from: Uri, expected: Set<String>): Int {
+  val copy = File.createTempFile("verify", ".zip", c.cacheDir)
+  try {
+    requireNotNull(c.contentResolver.openInputStream(from)) { "Could not reopen the backup" }
+      .use { input -> copy.outputStream().use { input.copyTo(it) } }
+    return verifyZip(copy, expected)
+  } finally { copy.delete() }
 }
 
 /* Files are extracted flat under new names, so nothing is overwritten before the user taps Replace.

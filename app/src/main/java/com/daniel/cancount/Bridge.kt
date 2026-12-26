@@ -102,7 +102,8 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
   }
 
   @JavascriptInterface fun autoBackup(): String = AutoBackup.state(a)
-  @JavascriptInterface fun autoToggle(on: Boolean) { AutoBackup.enable(a.applicationContext, on) }
+  @JavascriptInterface fun autoSchedule(every: String) { AutoBackup.schedule(a.applicationContext, every) }
+  @JavascriptInterface fun autoKeep(n: Int) { AutoBackup.setKeep(a, n) }
   @JavascriptInterface fun chooseFolder() { a.runOnUiThread { a.pickFolder() } }
   @JavascriptInterface fun backupNow() { thread { AutoBackup.run(a.applicationContext); a.runOnUiThread { a.js("autoStatus") } } }
 

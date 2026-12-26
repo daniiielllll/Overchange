@@ -220,7 +220,7 @@ class ScanActivity : ComponentActivity() {
           if (done) return@addOnSuccessListener
           if (code == null) { if (++misses >= 3) hits = 0; return@addOnSuccessListener }
           misses = 0
-          if (qr) { if (code.startsWith("VOLTLOG1:") || code.startsWith("VOLTLOG2:")) { done = true; tick(); reply(code, null) } }
+          if (qr) { if (code.startsWith("VOLTLOG1:") || code.startsWith("VOLTLOG2:") || code.startsWith("OCF2:")) { done = true; tick(); reply(code, null) } }
           else if (validBarcode(code)) {
             hits = if (code == seen) hits + 1 else 1
             seen = code

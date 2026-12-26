@@ -54,3 +54,5 @@ assert.strictEqual(run("keep()"), false);
 console.log("regression tests passed");
 await import("./migrate.mjs");
 await import("./logging.mjs");
+await import("./merge.mjs");
+await import("./social.mjs");

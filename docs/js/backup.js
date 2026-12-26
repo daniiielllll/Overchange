@@ -14,10 +14,10 @@ function checkBackup(text) {
   }
   // missing or wrong-shaped extras are dropped, as before
   for (const k of ["seen", "seenMeta", "rate", "codes", "badges", "cover"]) if (!obj(x[k])) delete x[k];
-  for (const k of ["pre", "tombstones", "pins"]) if (!Array.isArray(x[k])) delete x[k];
+  for (const k of ["pre", "tombstones", "pins", "friends"]) if (!Array.isArray(x[k])) delete x[k];
   for (const k in x.seen) if (!Array.isArray(x.seen[k])) delete x.seen[k];
   for (const k of ["codes", "seenMeta"]) for (const n in x[k]) if (!obj(x[k][n])) delete x[k][n];
-  for (const k of ["pre", "tombstones"]) if (x[k]) x[k] = x[k].filter(obj);
+  for (const k of ["pre", "tombstones", "friends"]) if (x[k]) x[k] = x[k].filter(obj);
   const flavours = new Set(x.log.map((e) => (e.brand + "|" + (e.flavour || "")).trim().toLowerCase()));
   return { x, entries: x.log.length, flavours: flavours.size };
 }
@@ -84,16 +84,18 @@ const COLS = [
   "total_cost",
   "occasion",
   "day",
+  "id",
 ];
 const cell = (v) => {
   let s = String(v ?? "");
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",;\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
-function toCsv() {
+const inRange = (from, to) => S.log.filter((e) => (!from || dayOf(e) >= from) && (!to || dayOf(e) <= to));
+function toCsv(from = "", to = "") {
   return [
     COLS.join(","),
-    ...S.log.map((e) => {
+    ...inRange(from, to).map((e) => {
       const z = zeroOf(e);
       return [
         new Date(e.t).toISOString(),
@@ -113,6 +115,7 @@ function toCsv() {
         e.cost,
         e.tag || "",
         dayOf(e),
+        e.id,
       ]
         .map(cell)
         .join(",");
@@ -152,12 +155,75 @@ function parseCsv(text) {
   }
   return rows;
 }
+/* CSV date range; empty means no limit. */
+let csvFrom = "",
+  csvTo = "";
+const csvPanel = () =>
+  `<label>CSV from<input type="date" value="${esc(csvFrom)}" onchange="csvFrom=this.value"></label><label>CSV to<input type="date" value="${esc(csvTo)}" onchange="csvTo=this.value"></label>`;
+function exportCsvRange() {
+  if (csvFrom && csvTo && csvFrom > csvTo) return note("The start date is after the end date.");
+  if (!inRange(csvFrom, csvTo).length) return note("No drinks in those dates.");
+  App.exportCsv(toCsv(csvFrom, csvTo));
+}
+/* brandKey is part of the match so two brands with the same flavour name stay apart. */
+const sigOf = (e) => {
+  const k = keysOf(e.brand, e.flavour);
+  return [k.brandKey, k.flavourKey, Math.round((e.part ?? 1) * 100), e.entryType == "custom_pour" ? "custom_pour" : e.pw ? "preworkout" : "can"].join("|");
+};
+/* Dry run: decides what CSV rows would add. Nothing is changed. */
+function planMerge(rows) {
+  const byId = new Map(S.log.map((e) => [e.id, e])),
+    gone = new Set((S.tombstones || []).map((e) => e.id)),
+    free = new Set(S.log),
+    ids = new Set(),
+    rest = [];
+  let skipped = 0,
+    deleted = 0;
+  // 1. same id
+  for (const e of rows) {
+    if (e.id) {
+      const repeat = ids.has(e.id);
+      ids.add(e.id);
+      if (repeat || byId.has(e.id) || gone.has(e.id)) {
+        free.delete(byId.get(e.id));
+        if (!repeat && gone.has(e.id)) deleted++;
+        skipped++;
+        continue;
+      }
+    }
+    rest.push(e);
+  }
+  // 2. same drink within a minute: closest first, and each saved drink absorbs only one row
+  const near = group([...free], sigOf),
+    pairs = [],
+    matched = new Set();
+  for (const e of rest)
+    for (const o of near[sigOf(e)] || []) if (Math.abs(o.t - e.t) <= 60000) pairs.push([Math.abs(o.t - e.t), e, o]);
+  for (const [, e, o] of pairs.sort((a, b) => a[0] - b[0]))
+    if (!matched.has(e) && free.has(o)) {
+      matched.add(e);
+      free.delete(o);
+      skipped++;
+    }
+  // 3. identical rows without an id are one drink listed twice
+  const seen = new Set(),
+    add = [];
+  for (const e of rest) {
+    if (matched.has(e)) continue;
+    const k = e.t + "|" + sigOf(e);
+    if (!e.id && seen.has(k)) skipped++;
+    else {
+      seen.add(k);
+      add.push(e);
+    }
+  }
+  return { add, skipped, deleted };
+}
 function importCsv(text) {
   try {
     const [h, ...rows] = parseCsv(text);
     if (!["time", "brand", "cans", "mg_per_can"].every((k) => h.includes(k))) throw 0;
-    const add = [],
-      seen = new Set(S.log.map((e) => e.t + "|" + fkey(e)));
+    const read = [];
     for (const r of rows) {
       if (r.length < 2) continue;
       const o = Object.fromEntries(h.map((k, i) => [k, (r[i] ?? "").replace(/^'(?=[=+\-@\t\r])/, "")])),
@@ -191,14 +257,14 @@ function importCsv(text) {
         cost: o.total_cost ? n("total_cost") : pw ? 0 : q * n("price"),
       };
       if (custom) Object.assign(e, { entryType: "custom_pour", per: n("total_mg"), mg: n("total_mg"), each: n("total_ml"), ml: n("total_ml") });
-      if (!seen.has(t + "|" + fkey(e))) {
-        seen.add(t + "|" + fkey(e));
-        add.push(e);
-      }
+      if (/^[\w-]{1,64}$/.test(o.id || "")) e.id = e.canInstanceId = o.id;
+      read.push(e);
     }
-    if (!add.length) return note("Nothing new in that CSV.");
+    const { add, skipped, deleted } = planMerge(read),
+      summary = `+${add.length} new, ${skipped} skipped` + (deleted ? ` (${deleted} deleted earlier)` : "");
+    if (!add.length) return sheet(`<p>${summary}</p><button onclick="shut()">Close</button>`);
     ask(
-      `Add ${plural(add.length, "entry", "entries")} from the CSV?`,
+      summary,
       () => {
         for (const e of add) {
           e.t = freeTime(e.t);
@@ -214,10 +280,18 @@ function importCsv(text) {
     note("That CSV could not be read. Nothing was changed.");
   }
 }
+const autoState = () => (window.ocWeb || !window.App?.autoBackup ? null : JSON.parse(App.autoBackup()));
+function backupBanner() {
+  const a = autoState();
+  if (!a?.warning) return "";
+  return `<div class="warn" role="alert"><b>${a.warning == "failed" ? "The last backup failed." : "A backup is overdue."}</b><br><small>${esc(a.detail || "No backup yet")}</small>${a.folder ? `<br><button onclick="App.backupNow()">Back up now</button>` : ""}</div>`;
+}
 function autoPanel() {
-  if (window.ocWeb || !window.App?.autoBackup) return "";
-  const a = JSON.parse(App.autoBackup());
-  return `<p><button class="${a.on ? "go" : ""}" ${a.on || a.folder ? "" : "disabled"} onclick="App.autoToggle(${!a.on});view()">Weekly auto-backup: ${a.on ? "On" : "Off"}</button><button onclick="App.chooseFolder()">Choose folder</button><button onclick="App.backupNow()">Back up now</button><br><small>${esc(a.status || (a.folder ? "No backup yet" : "No folder chosen"))}</small></p>`;
+  const a = autoState();
+  if (!a) return "";
+  if (!a.folder) return `<p><button onclick="App.chooseFolder()">Choose folder</button><br><small>Pick a folder to schedule backups.</small></p>`;
+  const options = (list, now) => list.map(([v, n]) => `<option value="${v}" ${v == now ? "selected" : ""}>${n}</option>`).join("");
+  return `<label>Backup schedule<select onchange="App.autoSchedule(this.value);view()">${options([["off", "Off"], ["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]], a.every)}</select></label><label>Keep last N backups<select onchange="App.autoKeep(+this.value);view()">${options([1, 3, 5, 10, 30].map((n) => [n, n]), a.keep)}</select></label><p><button onclick="App.chooseFolder()">Choose folder</button><button onclick="App.backupNow()">Back up now</button><br><small>${esc(a.status || "No backup yet")}</small><br><small>Old backups are removed only after a new one passes its check.</small></p>`;
 }
 function autoStatus() {
   if (tab == "Settings" && !form) view();
