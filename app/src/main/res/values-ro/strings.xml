@@ -1,0 +1,41 @@
+<resources>
+  <string name="widget_stats">Overcharge: azi și săptămâna</string>
+  <string name="widget_quick">Overcharge: adăugare rapidă</string>
+  <string name="widget_mini">Overcharge: mini</string>
+  <string name="tile_repeat">Repetă ultima</string>
+  <string name="tile_scan">Scanează doza</string>
+  <string name="tile_empty">Adaugă întâi o băutură</string>
+  <string name="logged">Adăugat: %1$s</string>
+  <string name="widget_add">Adaugă doză</string>
+  <string name="widget_week">Cofeină săptămâna aceasta</string>
+  <string name="share">Distribuie</string>
+  <string name="share_failed">Imaginea nu s-a putut distribui</string>
+  <string name="export_saved">Export salvat</string>
+  <string name="export_failed">Export eșuat</string>
+  <string name="restore_failed">Fișierul nu s-a putut restaura</string>
+  <string name="photo_failed">Fotografia nu s-a putut citi</string>
+  <string name="camera_needed">Scanarea necesită permisiunea pentru cameră</string>
+  <string name="scan_friend">Îndreaptă spre codul Overcharge al prietenului</string>
+  <string name="scan_can">Îndreaptă spre cod sau fotografiază eticheta</string>
+  <string name="snap_label">Fotografiază eticheta</string>
+  <string name="cancel">Renunță</string>
+  <string name="torch_on">Lanternă: pornită</string>
+  <string name="torch_off">Lanternă: oprită</string>
+  <string name="short_scan">Scanează</string>
+  <string name="short_add">Adaugă</string>
+  <string name="short_pre">Pre-workout</string>
+  <string name="haul_off">Mod serie: oprit</string>
+  <string name="haul_on">Mod serie: pornit</string>
+  <string name="undo_last">Anulează ultima</string>
+  <string name="done">Gata</string>
+  <string name="queued">%1$d în așteptare</string>
+  <string name="discard_haul">Renunți la dozele în așteptare?</string>
+  <string name="discard">Renunță</string>
+  <string name="haul_locked">Termină sau anulează întâi dozele în așteptare</string>
+  <string name="folder_failed">Folderul nu poate fi folosit pentru copii automate. Alege altul.</string>
+  <plurals name="widget_sub">
+    <item quantity="one">%1$s doză · %2$d ml</item>
+    <item quantity="few">%1$s doze · %2$d ml</item>
+    <item quantity="other">%1$s de doze · %2$d ml</item>
+  </plurals>
+</resources>
