@@ -12,7 +12,7 @@ const THEMES = {
   "Hell Watermelon": ["0f2417", "193622", "f0fff4", "a8cdb3", "ff6b7d", "1a0508", "3d6b4b"],
   "Hell Apple": ["f1fbe4", "ffffff", "17280a", "4f6638", "3d7a0f", "ffffff", "c4e39a"],
   "Kong Classic": ["0d0d0d", "1c1c1c", "ffffff", "c2b4b4", "ff2a2a", "14050a", "5a1a1a"],
-  "Kong Tropical": ["fff1c9", "fffaf0", "2a1400", "74501c", "b84a00", "ffffff", "f2c66d", "1f9d55"],
+  "Kong Tropical": ["06403a", "0b574f", "fff6dc", "b9ded3", "ffb627", "2a1400", "2a8a7a", "ff5d73"],
   "Kong Cassis": ["1c0b33", "2c1450", "f6efff", "c6b0e6", "b06cff", "14051f", "53308a"],
 };
 const ACCENTS = {
@@ -50,18 +50,66 @@ function readable(c, backs, min, toward) {
   }
   return toward;
 }
+/* What the phone or browser says: light or dark, and the Android 12+ wallpaper colour. */
+function system() {
+  try {
+    if (window.App?.system) return JSON.parse(App.system());
+  } catch (e) {}
+  return { dark: !!window.matchMedia?.("(prefers-color-scheme: dark)").matches };
+}
+const themeName = () => (S.theme == "Auto" ? (system().dark ? "Black" : "Frost White") : S.theme);
+const isHex = (h) => /^[0-9a-f]{6}$/.test(h || "");
+/* The four editable colours, always in this order in a theme code. */
+const PARTS = ["bg", "border", "card", "button"];
+const PART_NAMES = { bg: "Background", border: "Border", card: "Card", button: "Button" };
+const validTheme = (t) => !!t && PARTS.every((k) => isHex(t[k]));
+const themeCode = (t) => "OC1-" + PARTS.map((k) => t[k]).join("-");
+/* Accepts a theme code or the same four colours as JSON. Returns null if anything is off. */
+function parseTheme(text) {
+  const raw = String(text || "").trim().toLowerCase();
+  let t;
+  if (raw.startsWith("{")) {
+    try { t = JSON.parse(raw); } catch (e) { return null; }
+  } else {
+    const [tag, ...v] = raw.split("-");
+    if (tag != "oc1" || v.length != 4) return null;
+    t = Object.fromEntries(PARTS.map((k, i) => [k, v[i]]));
+  }
+  const out = Object.fromEntries(PARTS.map((k) => [k, String(t?.[k] || "").replace("#", "")]));
+  return validTheme(out) ? out : null;
+}
+/* Text colours are worked out so they read on both the background and the cards. */
+function customPalette({ bg, border, card, button }) {
+  const worst = (c) => Math.min(ratio(c, bg), ratio(c, card));
+  const fg = worst("14171c") > worst("f2f5f8") ? "14171c" : "f2f5f8";
+  return [bg, card, fg, mix(fg, card, 0.3), button, "ffffff", border];
+}
+const palette = (name) => (name == "Custom" && validTheme(S.custom) ? customPalette(S.custom) : THEMES[name] || THEMES["Frost White"]);
+const minutes = (t) => {
+  const [h, m] = String(t).split(":").map(Number);
+  return h * 60 + (m || 0);
+};
+/* Night hours may run past midnight. */
+function nightNow(now = new Date()) {
+  if (!S.night) return false;
+  const from = minutes(S.nightFrom || "22:00"), to = minutes(S.nightTo || "07:00"), t = now.getHours() * 60 + now.getMinutes();
+  return from <= to ? t >= from && t < to : t >= from || t < to;
+}
 function colors() {
-  let [bg, card, fg, mute, a, on, line, stripe] = THEMES[S.theme] || THEMES["Frost White"];
+  if (nightNow()) return { bg: "000000", card: "0c0707", fg: "d8b4b4", mute: "a67f7f", a: "e5484d", on: "000000", line: "2b1416", stripe: "e5484d" };
+  const name = themeName();
+  let [bg, card, fg, mute, a, on, line, stripe] = palette(name);
   if (S.amoled) {
     [bg, card, fg, mute, line] = ["000000", "0e0e10", "f5f7fa", "b6bec9", "2c2f36"];
     if (lum(a) < 0.18) a = readable(a, [card], 4.5, "ffffff");
   }
-  const picked = ACCENTS[S.accent];
-  if (picked) {
+  const picked = S.accent == "Custom" ? S.hex : S.accent == "Material You" ? system().accent : ACCENTS[S.accent];
+  if (isHex(picked)) {
     a = picked;
     stripe = picked;
   }
-  a = readable(a, [card, bg], 3, fg);
+  // A custom button colour is shown exactly as chosen.
+  if (name != "Custom" || isHex(picked)) a = readable(a, [card, bg], 3, fg);
   mute = readable(mute, [card, bg], 4.5, fg);
   if (ratio(on, a) < 4.5) on = ratio("0c0e11", a) > ratio("ffffff", a) ? "0c0e11" : "ffffff";
   return { bg, card, fg, mute, a, on, line, stripe: stripe || a };
@@ -77,18 +125,85 @@ function setTheme(n) {
   keep();
   view();
 }
-function themeList() {
-  return (
-    '<div class="themes">' +
-    Object.entries(THEMES)
-      .map(([n, c]) => {
-        const box = `background:#${c[1]}`;
-        return `<button onclick="setTheme('${n}')" style="background:#${c[0]};color:#${c[2]};border-color:#${c[S.theme == n ? 4 : 6]}">${n}${S.theme == n ? " ✓" : ""}<span style="${box};border-top:3px solid #${c[7] || c[4]}"><b style="border-bottom:3px solid #${c[4]}">Today</b><b class="mg" style="color:#${c[4]}">240 mg</b>Cans 2 · 750 ml</span><span style="background:#${c[4]};color:#${c[5]}">Add can</span></button>`;
-      })
-      .join("") +
-    "</div>"
-  );
+function previewCard(n, c) {
+  const style = window.ocWeb ? "Solid" : S.wstyle || "Solid";
+  const look = style == "Solid" ? `background:#${c[4]};color:#${c[5]};border-color:#${c[4]}` : `background:transparent;color:#${c[2]};border-color:#${c[4]}`;
+  const logs = widgetTop().map((d) => `<i style="${look}">+ ${esc(d.flavour)}</i>`).join("");
+  return `<button onclick="setTheme('${n}')" style="background:#${c[0]};color:#${c[2]};border-color:#${c[S.theme == n ? 4 : 6]}">${n}${S.theme == n ? " ✓" : ""}<span style="background:#${c[1]};border-top:3px solid #${c[7] || c[4]}"><b style="border-bottom:3px solid #${c[4]}">Today</b><b class="mg" style="color:#${c[4]}">240 mg</b>Cans 2 · 750 ml</span><span class="logs${style == "Clear" ? " clear" : ""}">${logs}</span></button>`;
 }
+function themeList() {
+  const auto = previewCard("Auto", palette(system().dark ? "Black" : "Frost White"));
+  const own = validTheme(S.custom) ? previewCard("Custom", customPalette(S.custom)) : "";
+  return '<div class="themes">' + auto + own + Object.entries(THEMES).map(([n, c]) => previewCard(n, c)).join("") + "</div>" + builder();
+}
+/* Custom theme builder. */
+const draft = () => (validTheme(S.custom) ? S.custom : (({ bg, line, card, a }) => ({ bg, border: line, card, button: a }))(colors()));
+function builder() {
+  const t = draft();
+  return `<h2>Your theme</h2>${PARTS.map((k) => `<button class="pin" onclick="editPart('${k}')"><span class="dot" style="background:#${t[k]}"></span>${PART_NAMES[k]} #${t[k]}</button>`).join("")}<button onclick="shareTheme()">Export theme code</button><button onclick="importTheme()">Import theme code</button>`;
+}
+function editPart(k) {
+  pickHex(PART_NAMES[k], draft()[k], (hex) => {
+    S.custom = { ...draft(), [k]: hex };
+    S.theme = "Custom";
+  });
+}
+function shareTheme() {
+  const code = themeCode(draft());
+  sheet(`<label>Theme code<input readonly value="${code}" onfocus="this.select()"></label><button class="go" onclick="navigator.clipboard?.writeText('${code}').then(()=>note('Copied.'),()=>note('Hold the code to copy it.'))">Copy</button><button onclick="shut()">Close</button>`);
+}
+function importTheme() {
+  sheet(`<label>Paste a theme code<input id="tc" autocapitalize="off"></label><button class="go" onclick="applyCode()">Use theme</button><button onclick="shut()">Cancel</button>`);
+}
+function applyCode() {
+  const t = parseTheme(val("tc"));
+  if (!t) return note("That theme code is not valid.");
+  S.custom = t;
+  S.theme = "Custom";
+  keep();
+  shut();
+  view();
+}
+/* Hex picker: type a code, or drag red, green and blue. Android WebView has no built-in one. */
+let pickDone;
+function pickHex(title, start, done) {
+  pickDone = done;
+  const slider = (n, i) => `<label>${n}<input type="range" max="255" id="c${i}" value="${channels(start)[i]}" oninput="slid()"></label>`;
+  sheet(`<p><b>${title}</b></p><div id="sw" class="swatch" style="background:#${start}"></div><label>Hex<input id="hx" maxlength="7" autocapitalize="off" value="#${start}" oninput="typed()"></label>${["Red", "Green", "Blue"].map(slider).join("")}<button class="go" onclick="saveHex()">Save</button><button onclick="shut()">Cancel</button>`);
+}
+function slid() {
+  const h = [0, 1, 2].map((i) => Number($("c" + i).value).toString(16).padStart(2, "0")).join("");
+  $("hx").value = "#" + h;
+  $("sw").style.background = "#" + h;
+}
+function typed() {
+  const h = val("hx").replace("#", "").toLowerCase();
+  if (!isHex(h)) return;
+  channels(h).forEach((v, i) => ($("c" + i).value = v));
+  $("sw").style.background = "#" + h;
+}
+function saveHex() {
+  const h = val("hx").replace("#", "").toLowerCase();
+  if (!isHex(h)) return note("Use 6 characters, like #ff8800.");
+  pickDone(h);
+  keep();
+  shut();
+  view();
+}
+/* Follows the system theme and the night schedule while the app is open. */
+function themeRefresh() {
+  applyTheme();
+  pushLook();
+  if (!form && tab == "Settings" && setTab == "Themes" && !$("sheet").innerHTML) view();
+}
+window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", themeRefresh);
+let wasNight = false;
+setInterval(() => {
+  if (nightNow() != wasNight) {
+    wasNight = !wasNight;
+    themeRefresh();
+  }
+}, 15000);
 function lookSettings(part) {
   const select = (label, key, options, current) =>
       `<label>${label}<select onchange="setLook('${key}',this.value)">${options.map(([v, n]) => `<option value="${v}" ${v == current ? "selected" : ""}>${n}</option>`).join("")}</select></label>`,
@@ -110,9 +225,13 @@ function lookSettings(part) {
     select(
       "Accent colour",
       "accent",
-      Object.keys(ACCENTS).map((n) => [n, n]),
+      [...Object.keys(ACCENTS), ...(system().accent ? ["Material You"] : []), "Custom"].map((n) => [n, n]),
       S.accent || "Theme colour",
     ) +
+    select("Night mode", "night", [["", "Off"], ["1", "On"]], S.night ? "1" : "") +
+    (S.night
+      ? [["From", "nightFrom", "22:00"], ["Until", "nightTo", "07:00"]].map(([l, k, d]) => `<label>${l}<input type="time" value="${S[k] || d}" onchange="if(this.value)setLook('${k}',this.value)"></label>`).join("")
+      : "") +
     (window.ocWeb ? "" : select("Widget style", "wstyle", ["Solid", "Outline", "Clear"].map((n) => [n, n]), S.wstyle || "Solid"))
     );
   const strength = S.haptic === false ? "" : S.strong ? "2" : "1",
@@ -129,7 +248,12 @@ function setLook(key, v) {
     view();
     return buzz("log"); // a sample of the new strength
   }
-  S[key] = ["amoled", "sound", "haptic"].includes(key) ? !!v : v;
+  if (key == "accent" && v == "Custom")
+    return pickHex("Accent colour", S.hex || colors().a, (hex) => {
+      S.hex = hex;
+      S.accent = "Custom";
+    });
+  S[key] = ["night", "amoled", "sound", "haptic"].includes(key) ? !!v : v;
   keep();
   view();
 }
@@ -137,7 +261,7 @@ function setLook(key, v) {
 let lastLook = "";
 function pushLook() {
   const look = JSON.stringify({
-    theme: String(S.theme || ""),
+    theme: String(themeName() || ""),
     style: S.wstyle || "Solid",
     sound: S.sound !== false,
     haptic: S.haptic !== false,

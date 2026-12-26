@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
     }
   }
   private val saveJson = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u -> write(u, false) }
+  private val savePackDoc = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> write(u, true) }
   private val saveCsv = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { u -> write(u, true) }
   private val open = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
     if (u != null) thread {
@@ -85,6 +86,10 @@ class MainActivity : ComponentActivity() {
   fun saveAs(data: String, csv: Boolean) {
     vm.export = data
     if (csv) saveCsv.launch("overcharge-history.csv") else saveJson.launch("overcharge-backup.zip")
+  }
+  fun savePack(data: String) {
+    vm.export = data
+    savePackDoc.launch("overcharge-pack.json")
   }
   private fun write(u: Uri?, csv: Boolean) {
     if (u == null) return
@@ -133,7 +138,7 @@ class MainActivity : ComponentActivity() {
       override fun onShowFileChooser(v: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
         chooser?.onReceiveValue(null)
         chooser = callback
-        cover.launch("image/*")
+        cover.launch(if (params.acceptTypes.any { "json" in it }) "*/*" else "image/*")
         return true
       }
     }
@@ -171,8 +176,14 @@ class MainActivity : ComponentActivity() {
     if (intent.getBooleanExtra("add", false)) js("addMenu")
   }
 
+  override fun onConfigurationChanged(c: android.content.res.Configuration) {
+    super.onConfigurationChanged(c)
+    js("themeRefresh")
+  }
+
   override fun onResume() {
     super.onResume()
+    js("themeRefresh")
     Repo.onExternalChange = { runOnUiThread { js("reload") } }
     if (ready && vm.seen != Repo.revision) js("reload")
   }

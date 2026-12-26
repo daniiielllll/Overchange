@@ -659,3 +659,9 @@ label .picked{display:block;width:100%;margin:4px 0;text-align:left}.back .picke
 .log{padding:10px 0;border-bottom:1px solid var(--line);text-align:left}.log>div:first-child{display:flex;gap:8px;align-items:center}.log span{flex:1;min-width:0}.log .chips{flex-wrap:wrap;align-items:center}.log .chips input{flex:1;min-width:150px;margin:0}
 body{padding-bottom:calc(136px + env(safe-area-inset-bottom,0px))}#a{background:var(--bg);padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 .dow{margin:10px 0 4px;text-align:center}.dow em{font:normal 12px sans-serif;opacity:.7}.heat i.today{box-shadow:inset 0 0 0 2px var(--fg)}.heat i.logged{box-shadow:inset 0 0 0 1px var(--a)}.heat i.blank{opacity:.6}.heat i.future{opacity:.25}.fc[hidden]{display:none}
+
+.themes .logs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:none;border:0;padding:4px 0 0}
+.themes .logs i{display:block;border:1.5px solid;border-radius:9px;padding:7px 2px;font-style:normal;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.themes .logs.clear{padding:5px;border-radius:12px;background:repeating-conic-gradient(#8884 0 25%,#8881 0 50%) 0 0/14px 14px}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;border:1px solid var(--mute)}
+.swatch{height:48px;border-radius:14px;border:1px solid var(--mute)}

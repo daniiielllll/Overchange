@@ -32,7 +32,7 @@ function recap(l) {
     g.fillStyle = hex(col);
     g.font = `${weight} ${size}px system-ui, sans-serif`;
     g.textAlign = al;
-    g.fillText(s, x, y, max);
+    g.fillText(tr(String(s)), x, y, max);
   };
   const card = (x, y, w, h) => box(x, y, w, h, 36, hex(t.card), hex(t.line));
 
@@ -47,7 +47,7 @@ function recap(l) {
 
   text("Overcharge", 64, 92, 34, t.mute);
   text("WRAPPED", W - 64, 92, 34, t.a, 300, "right", 800);
-  text(whole ? String(P.getFullYear()) : P.toLocaleString("en", { month: "long", year: "numeric" }), 64, 180, 72, t.fg, 950, "left", 800);
+  text(whole ? String(P.getFullYear()) : P.toLocaleString(locale(), { month: "long", year: "numeric" }), 64, 180, 72, t.fg, 950, "left", 800);
 
   // total cans, with caffeine per day (or per month) beside it
   card(48, 220, 984, 370);
@@ -87,7 +87,7 @@ function recap(l) {
   card(48, 1056, 984, 214);
   box(80, 1088, 12, 150, 6, hex(t.stripe));
   text("PEAK DAY", 124, 1112, 28, t.a);
-  const when = peak && new Date(peak[0] + "T12:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const when = peak && new Date(peak[0] + "T12:00").toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
   text(peak ? when : "None yet", 124, 1186, 60, t.fg, 860, "left", 800);
   if (peak) text(`${fmt(sum(peak[1], "cans"))} ${sum(peak[1], "cans") == 1 ? "can" : "cans"} · ${Math.round(sum(peak[1], "mg"))} mg caffeine`, 124, 1236, 34, t.mute, 860);
 

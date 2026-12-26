@@ -35,7 +35,7 @@ function wrapped() {
         row("Spending vs last month", money(Math.abs(ds)) + (ds < 0 ? " less" : " more")) +
         "</div>";
   const tile = (n, v) => `<div class="card"><b>${v}</b>${n}</div>`,
-    name = whole ? y : P.toLocaleString("en", { month: "long" }) + " " + y;
+    name = whole ? y : P.toLocaleString(locale(), { month: "long" }) + " " + y;
   return (
     picker(whole) +
     ` <button class="${whole ? "go" : ""}" onclick="wholeYear()">Whole year</button></p>` +
@@ -60,7 +60,7 @@ const picker = (noMonth) => {
     first = Math.min(now - 1, ...S.log.map((e) => new Date(e.t).getFullYear()));
   let y = "";
   for (let i = now; i >= first; i--) y += `<option ${i == P.getFullYear() ? "selected" : ""}>${i}</option>`;
-  return `<p><select onchange="setM(this.value)">${noMonth ? `<option value="" selected disabled>Month</option>` : ""}${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${!noMonth && i == P.getMonth() ? "selected" : ""}>${new Date(2000, i, 1).toLocaleString("en", { month: "long" })}</option>`).join("")}</select> <select onchange="setY(this.value)">${y}</select>`;
+  return `<p><select onchange="setM(this.value)">${noMonth ? `<option value="" selected disabled>Month</option>` : ""}${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${!noMonth && i == P.getMonth() ? "selected" : ""}>${new Date(2000, i, 1).toLocaleString(locale(), { month: "long" })}</option>`).join("")}</select> <select onchange="setY(this.value)">${y}</select>`;
 };
 function setM(m) {
   if (tab == "Wrapped") whole = false;
@@ -91,7 +91,7 @@ function recent() {
     v
       .map(
         (x, i) =>
-          `<div class="${x ? "has" : ""} ${i == mon ? "now" : ""}" onclick="this.parentNode.nextSibling.textContent='${"Mon Tue Wed Thu Fri Sat Sun".split(" ")[i]}: ${Math.round(x)} mg'"><i style="height:${(x / max) * 68}px"></i>${"MTWTFSS"[i]}</div>`,
+          `<div class="${x ? "has" : ""} ${i == mon ? "now" : ""}" onclick="this.parentNode.nextSibling.textContent='${(lang() == "ro" ? "Lun Mar Mie Joi Vin Sâm Dum" : "Mon Tue Wed Thu Fri Sat Sun").split(" ")[i]}: ${Math.round(x)} mg'"><i style="height:${(x / max) * 68}px"></i>${"MTWTFSS"[i]}</div>`,
       )
       .join("") +
     `</div><small>mg per day, peak ${Math.round(Math.max(...v))} mg. Tap a bar.</small></div>`
@@ -179,7 +179,7 @@ function settingsView() {
   const tabs = `<div class="chips tabs">${["General", "Themes", "Updates"].map((t) => `<button class="${t == setTab ? "go" : ""}" onclick="setTab='${t}';view()">${t}</button>`).join("")}</div>`;
   const general = () =>
     widgetSettings() +
-    `<label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}<label>Online barcode lookup<select onchange="S.offline=this.value=='Off';keep()"><option>On</option><option ${S.offline ? "selected" : ""}>Off</option></select></label><p><small>Your saved cans and a built-in list are checked first, without internet. With this on, other barcodes are looked up on Open Food Facts (ODbL). Only the barcode is sent, and the answer is kept on this phone for up to a week.</small></p><h2>Backup</h2>${autoPanel()}<button onclick="App.export(JSON.stringify(S))">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button><button onclick="App.exportCsv(toCsv())">Export CSV</button><button onclick="App.restore()">Import</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only.</small></p>`;
+    `<label>Language<select onchange="setLanguage(this.value)">${[["","System"],["en","English"],["ro","Română"]].map(([v,n]) => `<option value="${v}" ${(S.lang||"")==v?"selected":""}>${n}</option>`).join("")}</select></label><label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}<label>Online barcode lookup<select onchange="S.offline=this.value=='Off';keep()"><option>On</option><option ${S.offline ? "selected" : ""}>Off</option></select></label><p><small>Your saved cans and a built-in list are checked first, without internet. With this on, other barcodes are looked up on Open Food Facts (ODbL). Only the barcode is sent, and the answer is kept on this phone for up to a week.</small></p><h2>Barcode packs</h2><button onclick="exportPack()">Export pack</button><button onclick="importPack()">Import pack</button><h2>Backup</h2>${autoPanel()}<button onclick="App.export(JSON.stringify(S))">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button><button onclick="App.exportCsv(toCsv())">Export CSV</button><button onclick="App.restore()">Import</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only.</small></p>`;
   const themes = () =>
     `${lookSettings("look")}<label>Animations<select onchange="S.still=this.value=='Off';keep();view()"><option>On</option><option ${S.still ? "selected" : ""}>Off</option></select></label>` + themeList();
   const updates = () => {
@@ -209,6 +209,8 @@ function settingsView() {
       "<h2>Features</h2>" +
       features.map((x) => row(x, "")).join("") +
       "<h2>What’s new</h2>" +
+      ver("5.5", "Label reading, barcode packs and Romanian.") +
+      ver("5.4", "Auto light and dark, night mode, your own colours and theme codes. Clearer theme previews.") +
       ver("5.3", "Finish a shared can, log custom drinks in ml and mg, and fix or delete recent logs.") +
       ver("5.2", "Safer import that checks the file and asks first. Android ZIP backups open on web and iPhone, with photos. Online barcode lookup on web and iPhone, and more built-in barcodes.") +
       ver("5.1", "Different vibration patterns for different kinds of buttons.") +
@@ -246,7 +248,7 @@ function view() {
     h =
       `<input style="width:100%" placeholder="Search brand or flavour" value="${esc(query)}" oninput="find(this.value)"><div id="found">${found()}</div>` +
       picker() +
-      `<div class="year"><button aria-label="Previous month" onclick="stepM(-1)">&lt;</button><span>${P.toLocaleString("en", { month: "long", year: "numeric" })}</span><button aria-label="Next month" onclick="stepM(1)">&gt;</button></div>` +
+      `<div class="year"><button aria-label="Previous month" onclick="stepM(-1)">&lt;</button><span>${P.toLocaleString(locale(), { month: "long", year: "numeric" })}</span><button aria-label="Next month" onclick="stepM(1)">&gt;</button></div>` +
       (() => {
         const l = S.log.filter((e) => dayOf(e).startsWith(m));
         return `<div class="tiles">${[
@@ -338,7 +340,7 @@ function countUp(to, moved) {
 }
 /* Web keeps photos in IndexedDB; Android paths pass through unchanged. */
 const shot = (s) => (window.ocPhoto ? ocPhoto(s) : s) || "";
-const APP_VERSION = "5.3";
+const APP_VERSION = "5.5";
 /* Android reports file sizes; the web adds its saved history and photo blobs. */
 function storageUsed() {
   const bytes = window.App?.storage
@@ -369,7 +371,7 @@ function addMenu() {
   sheet(
     openCans().slice(-3).reverse().map((e) => `<button onclick="finishCan(${e.t})">Finish can: ${esc(e.brand)} ${esc(e.flavour)} (${Math.round(leftOf(e) * 100)}%)</button>`).join("") +
       quickRows() +
-      `<button class="go" onclick="shut();App.scan('can')">Scan barcode or label</button><button onclick="shut();App.gallery()">Pick from gallery</button><button onclick="shut();open_({})">Type it in</button><button onclick="shut();open_({custom:1})">Custom ml / mg</button><button onclick="shut()">Cancel</button>`,
+      `<button class="go" onclick="shut();App.scan('can')">Scan barcode or label</button>${window.ocWeb ? `<button onclick="snapLabel()">Read label from photo</button>` : ""}<button onclick="shut();App.gallery()">Pick from gallery</button><button onclick="shut();open_({})">Type it in</button><button onclick="shut();open_({custom:1})">Custom ml / mg</button><button onclick="shut()">Cancel</button>`,
   );
 }
 let byRate = false,

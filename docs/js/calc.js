@@ -196,5 +196,5 @@ const nice = (k) => {
   if (!m) return k;
   const o = d ? { day: "numeric", month: "short" } : { month: "short", year: "numeric" };
   if (d && y != new Date().getFullYear()) o.year = "numeric";
-  return new Date(y, m - 1, d || 1).toLocaleDateString("en-GB", o);
+  return new Date(y, m - 1, d || 1).toLocaleDateString(typeof locale == "function" ? locale() : "en-GB", o);
 };

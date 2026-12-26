@@ -32,6 +32,21 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
     val bg = o.optJSONObject("colors")?.optString("bg") ?: return
     a.runOnUiThread { a.paintBars(bg) }
   }
+  /** System light or dark, plus the Material You accent on Android 12 and newer. */
+  @JavascriptInterface fun system(): String {
+    val night = a.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+    val o = JSONObject().put("dark", night == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+    if (android.os.Build.VERSION.SDK_INT >= 31)
+      o.put("accent", String.format("%06x", a.getColor(android.R.color.system_accent1_500) and 0xFFFFFF))
+    return o.toString()
+  }
+  /** Android 13 and newer: widgets, tiles and the scanner follow the chosen language too. */
+  @JavascriptInterface fun lang(code: String) {
+    if (android.os.Build.VERSION.SDK_INT >= 33) a.runOnUiThread {
+      a.getSystemService(android.app.LocaleManager::class.java).applicationLocales = android.os.LocaleList.forLanguageTags(code)
+    }
+  }
+  @JavascriptInterface fun savePack(text: String) { a.runOnUiThread { a.savePack(text) } }
   @JavascriptInterface fun screen(json: String) { a.runOnUiThread { vm.screen = json } }
   @JavascriptInterface fun savedScreen(): String = vm.screen
   @JavascriptInterface fun feedback(sound: Boolean, haptic: Boolean) { a.runOnUiThread { Feedback.play(a, sound, haptic) } }

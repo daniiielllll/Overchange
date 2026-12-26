@@ -145,7 +145,7 @@ function catalog() {
 }
 /* UPC-A and its EAN-13 form (leading zero) are the same product. */
 const variants = (c) => (c.length == 12 ? [c, "0" + c] : c.length == 13 && c[0] == "0" ? [c, c.slice(1)] : [c]);
-const ownCan = (code) => variants(code).map((c) => S.codes?.[c]).find(Boolean);
+const ownCan = (code) => variants(code).map((c) => S.codes?.[c] || S.customBarcodes?.[c]).find(Boolean);
 function listedCan(code) {
   const x = variants(code).map((c) => (Object.hasOwn(catalog(), c) ? catalog()[c] : null)).find(Boolean);
   if (!x || typeof x.brand != "string" || !(x.each >= 50 && x.each <= 1000) || !(x.per > 0 && x.per <= 500)) return null;
