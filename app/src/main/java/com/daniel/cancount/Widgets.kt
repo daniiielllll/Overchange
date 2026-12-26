@@ -28,6 +28,7 @@ import android.widget.Toast
 import androidx.core.graphics.ColorUtils
 import com.daniel.cancount.calc.amount
 import com.daniel.cancount.calc.dayKey
+import com.daniel.cancount.calc.flavourColor
 import com.daniel.cancount.calc.nextMidnight
 import com.daniel.cancount.calc.weekDays
 import com.daniel.cancount.data.Repo
@@ -54,7 +55,7 @@ private fun chart(bars: List<Double>, today: Int, accent: Int, idle: Int, mute: 
   for (i in 0..6) {
     val x = i * 34f + 8
     p.color = if (i == today) accent else idle
-    g.drawRect(x, 106 - maxOf(6f, (bars[i] / top).toFloat() * 102), x + 20, 106f, p)
+    g.drawRoundRect(x + 2, 106 - maxOf(12f, (bars[i] / top).toFloat() * 102), x + 18, 106f, 8f, 8f, p)
     p.color = if (i == today) fg else mute
     g.drawText("MTWTFSS"[i].toString(), x + 10, 127f, p)
   }
@@ -96,12 +97,15 @@ private fun drawWidgets(c: Context) {
   val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), flags)
   val add = PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java).setAction("add").putExtra("add", true), flags)
 
+  val drinks = Repo.slots(look)
   for ((layout, ids) in placed) for (id in ids) {
     val v = RemoteViews(c.packageName, layout)
     fun tint(view: Int, color: Int) = v.setInt(view, "setColorFilter", color)
     tint(R.id.bg, bg)
     v.setInt(R.id.bg, "setImageAlpha", if (style == "Clear") 150 else 255)
     tint(R.id.border, accent)
+    // The border sits behind the card, so it would show through a translucent one.
+    v.setViewVisibility(R.id.border, if (style == "Clear") View.GONE else View.VISIBLE)
     v.setInt(R.id.border, "setImageAlpha", if (style == "Outline") 255 else 90)
     tint(R.id.logo, accent); tint(R.id.logoBg, accent)
     val mg = c.getString(R.string.widget_mg, Math.round(now?.mg ?: 0.0).toInt())
@@ -109,18 +113,23 @@ private fun drawWidgets(c: Context) {
     v.setTextColor(R.id.mg, fg)
     v.setTextViewText(R.id.sub, c.getString(R.string.widget_sub, amount(now?.cans ?: 0.0), Math.round(now?.ml ?: 0.0).toInt()))
     v.setTextColor(R.id.sub, mute)
+    if (layout == R.layout.widget) {
+      // A short widget has no room for the second line.
+      val height = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+      v.setViewVisibility(R.id.sub, if (height in 1..129) View.GONE else View.VISIBLE)
+    }
     tint(R.id.addBg, accent); tint(R.id.addIcon, on)
     v.setImageViewBitmap(R.id.chart, graph)
     v.setOnClickPendingIntent(R.id.bg, open)
     v.setOnClickPendingIntent(R.id.add, add)
     for (i in 0..2) {
-      val drink = look.optJSONArray("top")?.optJSONObject(i)
+      val drink = drinks.getOrNull(i)
       v.setViewVisibility(CELLS[i], if (drink == null) View.INVISIBLE else View.VISIBLE)
       if (drink == null) continue
       v.setTextViewText(NAMES[i], label(drink.optString("brand"), drink.optString("flavour")))
       v.setTextColor(NAMES[i], fg)
       tint(BUTTONS[i], chip)
-      tint(STRIPES[i], accent)
+      tint(STRIPES[i], flavourColor(drink.optString("flavour")) ?: accent)
       val tap = Intent(c, LogReceiver::class.java).setData(Uri.parse("voltlog://slot/$i")).putExtra("slot", i)
       v.setOnClickPendingIntent(CELLS[i], PendingIntent.getBroadcast(c, 10 + i, tap, flags))
     }

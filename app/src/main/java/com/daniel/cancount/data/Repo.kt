@@ -3,6 +3,7 @@ package com.daniel.cancount.data
 import android.content.Context
 import androidx.room.Room
 import com.daniel.cancount.calc.dayKey
+import com.daniel.cancount.calc.starterFill
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -116,9 +117,17 @@ object Repo {
   fun setLook(c: Context, json: String) = open(c).dao().set(MetaRow("_look", json))
   fun totals(c: Context, days: List<String>) = open(c).dao().totals(days).associateBy { it.day }
 
+  /** The three one-tap drinks: most used first, then starters. */
+  fun slots(look: JSONObject): List<JSONObject> {
+    val top = look.optJSONArray("top")
+    val own = (0 until (top?.length() ?: 0)).mapNotNull { top?.optJSONObject(it) }.take(3)
+    return own + starterFill(own.map { it.optString("brand") to it.optString("flavour") })
+      .map { JSONObject().put("brand", it.brand).put("flavour", it.flavour).put("each", it.each).put("per", it.per).put("price", 0) }
+  }
+
   /** Returns the logged drink's name. */
   fun logSlot(c: Context, slot: Int): String? {
-    val drink = look(c).optJSONArray("top")?.optJSONObject(slot) ?: return null
+    val drink = slots(look(c)).getOrNull(slot) ?: return null
     val dao = open(c).dao()
     val now = System.currentTimeMillis()
     val t = insert(dao, drink, now)

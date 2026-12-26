@@ -79,6 +79,7 @@ function edit() {
       : f.code && !f.t
         ? "<p>New barcode. It will be remembered when you save.</p>"
         : "") +
+    (f.cat ? "<p>Found in the built-in list. Check it against your can.</p>" : "") +
     (f.read
       ? "<p>The label matches a drink you saved. Check it.</p>"
       : f.guess

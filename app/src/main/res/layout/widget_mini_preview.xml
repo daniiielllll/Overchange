@@ -1,6 +1,6 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
-<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/bg" android:src="@drawable/w_card" android:scaleType="fitXY" android:importantForAccessibility="no" />
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/border" android:src="@drawable/w_border" android:scaleType="fitXY" android:importantForAccessibility="no" android:alpha="0.45" />
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/bg" android:src="@drawable/w_card" android:scaleType="fitXY" android:layout_margin="1.5dp" android:importantForAccessibility="no" />
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/logo" android:src="@drawable/w_logo" android:scaleType="fitEnd" android:alpha="0.16" android:paddingTop="10dp" android:paddingBottom="10dp" android:paddingEnd="10dp" android:importantForAccessibility="no"/>
 <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp">
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/sub" android:text="2 cans · 500 ml" android:textSize="11sp" android:textColor="#C2B4B4" android:maxLines="1" />

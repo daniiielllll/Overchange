@@ -16,6 +16,12 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.daniel.cancount.calc.validBarcode
+import com.daniel.cancount.calc.barcodeVariants
+import com.daniel.cancount.calc.packCache
+import com.daniel.cancount.calc.readCache
+import com.daniel.cancount.calc.ERROR_TTL
+import com.daniel.cancount.calc.HIT_TTL
+import com.daniel.cancount.calc.MISS_TTL
 import com.daniel.cancount.data.Repo
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,18 +45,28 @@ object LabelReader {
     return JSONArray(e.embed(BitmapImageBuilder(bmp).build()).embeddingResult().embeddings()[0].quantizedEmbedding().map { it.toInt() }).toString()
   }
 
+  /** The bundled barcode list, or "" if it cannot be read. */
+  fun catalog(c: Context): String = try { c.assets.open("catalog.json").bufferedReader().use { it.readText() } } catch (e: Exception) { "" }
+
+  private fun inCatalog(c: Context, code: String): Boolean = try {
+    val codes = JSONObject(catalog(c)).getJSONObject("codes")
+    barcodeVariants(code).any(codes::has)
+  } catch (e: Exception) { false }
+
   /** Reads the label, then shrinks the file in place to a 640 px thumbnail. Call on worker. */
   fun read(c: Context, f: File, liveCode: String, gallery: Boolean, aspect: Float = 0f): Result {
     val extra = JSONObject()
     var text = ""; var vector = ""; var barcode = liveCode
     // saved can: only shrink the photo
     val known = liveCode.isNotEmpty() && try { liveCode in Repo.knownCodes(c) } catch (e: Exception) { false }
+    // A listed barcode needs no text reading, but the can's picture is still learned.
+    val listed = liveCode.isNotEmpty() && inCatalog(c, liveCode)
     try {
       val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)) { d, info, _ ->
         d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 1600))
       }.copy(Bitmap.Config.ARGB_8888, false)
-      for (turn in if (known) emptyList() else listOf(0, 90, 270)) try {
+      for (turn in if (known || listed) emptyList() else listOf(0, 90, 270)) try {
         text += Tasks.await(ocr.process(InputImage.fromBitmap(bmp, turn))).text + "\n"
         if (text.length > 120 && Regex("(?i)mg\\s*(/|per)\\s*100|0[.,]0\\d+\\s*%").containsMatchIn(text) && Regex("(?i)(?<![\\d.,])((250|330|355|400|473|500)\\s*ml|0[.,](250?|330?|355|473|50{0,2})\\s*l)\\b").containsMatchIn(text)) break
       } catch (e: Exception) {}
@@ -133,12 +149,28 @@ object LabelReader {
   /** Open Food Facts product JSON, or "" when unavailable. Only the barcode is sent. */
   fun lookup(c0: Context, code: String): String {
     if (!validBarcode(code)) return ""
+    val cache = c0.getSharedPreferences("off", 0)
+    readCache(cache.getString(code, null), System.currentTimeMillis())?.let { return it }
+    var ttl = ERROR_TTL
+    var body = ""
     val version = try { c0.packageManager.getPackageInfo(c0.packageName, 0).versionName } catch (e: Exception) { "?" }
-    return try {
-      val c = URL("https://world.openfoodfacts.org/api/v2/product/$code.json?fields=ingredients_text,ingredients_text_en,ingredients_text_ro,product_name,brands,quantity,product_quantity,nutriments").openConnection() as HttpURLConnection
+    try {
+      val fields = "product_name,product_name_en,product_name_ro,product_name_hu,product_name_de,generic_name,brands,quantity," +
+        "product_quantity,serving_size,serving_quantity,nutriments,ingredients_text,ingredients_text_en,ingredients_text_ro," +
+        "ingredients_text_hu,ingredients_text_de"
+      val c = URL("https://world.openfoodfacts.org/api/v2/product/$code.json?fields=$fields").openConnection() as HttpURLConnection
       c.connectTimeout = 2500; c.readTimeout = 3500
       c.setRequestProperty("User-Agent", "Overcharge/$version (Android; com.daniel.cancount)")
-      try { if (c.responseCode == 200) c.inputStream.use { it.reader().readText() } else "" } finally { c.disconnect() }
-    } catch (e: Exception) { "" }
+      try {
+        when (c.responseCode) {
+          200 -> { body = c.inputStream.use { it.reader().readText() }; ttl = HIT_TTL }
+          404 -> ttl = MISS_TTL
+        }
+      } finally { c.disconnect() }
+    } catch (e: Exception) { body = ""; ttl = ERROR_TTL }
+    val edit = cache.edit()
+    if (cache.all.size >= 200) edit.clear()
+    edit.putString(code, packCache(body, System.currentTimeMillis() + ttl)).apply()
+    return body
   }
 }

@@ -6,6 +6,7 @@ function useSug(i) {
     tag: form.tag,
     hit: 0,
     db: 0,
+    cat: 0,
     read: false,
     t: 0,
     photo: form.photo,
@@ -131,6 +132,25 @@ function findBrand(s) {
     }) || ""
   );
 }
+/* Built-in barcodes, read once from the app's assets. Never copied into S.codes. */
+let listed;
+function catalog() {
+  if (!listed)
+    try {
+      listed = JSON.parse(window.App?.catalog?.() || "{}").codes || {};
+    } catch (e) {
+      listed = {};
+    }
+  return listed;
+}
+/* UPC-A and its EAN-13 form (leading zero) are the same product. */
+const variants = (c) => (c.length == 12 ? [c, "0" + c] : c.length == 13 && c[0] == "0" ? [c, c.slice(1)] : [c]);
+const ownCan = (code) => variants(code).map((c) => S.codes?.[c]).find(Boolean);
+function listedCan(code) {
+  const x = variants(code).map((c) => (Object.hasOwn(catalog(), c) ? catalog()[c] : null)).find(Boolean);
+  if (!x || typeof x.brand != "string" || !(x.each >= 50 && x.each <= 1000) || !(x.per > 0 && x.per <= 500)) return null;
+  return { brand: x.brand, flavour: String(x.flavour || ""), each: +x.each, per: +x.per, zero: typeof x.zero == "boolean" ? x.zero : null };
+}
 function scanned(text, photo, v, code, live, extra) {
   liveShot = !!live;
   shotExtra = extra ? JSON.parse(extra) : {};
@@ -138,8 +158,13 @@ function scanned(text, photo, v, code, live, extra) {
   S.codes ??= {};
   waiting = null;
   if (pending && pending.code != code) pending = null;
-  if (code && S.codes[code])
-    return open_({ ...S.codes[code], t: 0, photo, count: 1, part: 1, code, hit: 1, vec: v ? JSON.parse(v) : null });
+  const own = code && ownCan(code);
+  if (own) return open_({ ...own, t: 0, photo, count: 1, part: 1, code, hit: 1, vec: v ? JSON.parse(v) : null });
+  const built = code && listedCan(code);
+  if (built) {
+    open_({ ...built, t: 0, photo, count: 1, part: 1, code, cat: 1, vec: v ? JSON.parse(v) : null });
+    return fill(); // price from earlier logs of the same drink
+  }
   if (code && !S.offline && window.App?.lookup) {
     waiting = { text, photo, v, code };
     clearTimeout(timer);
@@ -228,6 +253,19 @@ function finishScan(text, photo, v, code, db) {
     sug: list.slice(0, 3).map((a) => a.e),
   });
 }
+/* Open Food Facts stores grams, but some entries were typed in mg; the two ranges cannot overlap. */
+const asMg = (v) => {
+  const x = parseFloat(String(v ?? "").replace(",", "."));
+  return !(x > 0) ? 0 : x >= 5 ? x : x * 1000;
+};
+/* mg per 100 ml from whichever nutriment is filled in; 0 when none is believable. */
+function caffeine100(p) {
+  const n = p.nutriments || {},
+    size = parseFloat(p.serving_quantity) || parseFloat(String(p.serving_size || "").match(/([\d.]+)\s*ml/i)?.[1]) || 0,
+    serving = size >= 50 && size <= 1000 ? (asMg(n.caffeine_serving) * 100) / size : 0;
+  const found = [asMg(n.caffeine_100ml), asMg(n.caffeine_100g), serving].find((c) => c >= 5 && c <= 60);
+  return found ? Math.round(found * 10) / 10 : 0;
+}
 function parseProduct(body) {
   try {
     const j = JSON.parse(body),
@@ -236,7 +274,9 @@ function parseProduct(body) {
     const rawBrand = String(p.brands || "")
         .split(",")[0]
         .trim(),
-      name = String(p.product_name || "").trim();
+      name = String(
+        ["", "_en", "_ro", "_hu", "_de"].map((l) => p["product_name" + l]).concat(p.generic_name).find((x) => String(x || "").trim()) || "",
+      ).trim();
     const brand = findBrand(fold(rawBrand + " " + name)) || rawBrand;
     let flavour = name;
     for (const w of [rawBrand, brand, "energy drink", "energy"])
@@ -250,18 +290,19 @@ function parseProduct(body) {
       .replace(",", ".")
       .match(/([\d.]+)\s*(ml|cl|l)\b/);
     let each = m ? Math.round(+m[1] * { ml: 1, cl: 10, l: 1000 }[m[2]]) : Math.round(+p.product_quantity || 0);
-    if (each < 50 || each > 1000) each = "";
-    const n = p.nutriments || {},
-      c = +n.caffeine_100g * 1000,
-      r = c >= 5 && c <= 60 ? c : caffeineOf([p.ingredients_text_en, p.ingredients_text_ro, p.ingredients_text].filter(Boolean).join(" ")),
-      s = n.sugars_100g;
+    if (!(each >= 50 && each <= 1000)) each = "";
+    const r =
+        caffeine100(p) ||
+        ["_en", "_ro", "_hu", "_de", ""].map((l) => caffeineOf(p["ingredients_text" + l] || "")).find((c) => c >= 5 && c <= 60) ||
+        0,
+      s = p.nutriments?.sugars_100ml ?? p.nutriments?.sugars_100g;
     return {
       brand,
       flavour,
       each,
       r,
       per: r && each ? Math.round((r * each) / 100) : "",
-      zero: s != null && s !== "" ? +s <= 0.5 : diet(name) ? true : null,
+      zero: s != null && s !== "" && Number.isFinite(+s) ? +s <= 0.5 : diet(name) ? true : null,
     };
   } catch (e) {
     return null;
@@ -280,20 +321,22 @@ function looked(code, body) {
   $("msg").textContent = "";
   finishScan(w.text, w.photo, w.v, code, parseProduct(body));
 }
+const STACK_MG = 200;
 /* Haul mode: every known can is logged in one save; unknown barcodes are listed. */
 let unknown = [],
   pending = null; // { code, count }: applies only to the form for that barcode
 function batchLogged(json) {
   S.codes ??= {};
   const items = JSON.parse(json),
-    known = items.filter((i) => S.codes[i.code]);
-  unknown = items.filter((i) => !S.codes[i.code]);
+    canFor = (code) => ownCan(code) || listedCan(code),
+    known = items.filter((i) => canFor(i.code));
+  unknown = items.filter((i) => !canFor(i.code));
   if (known.length) {
     const prev = JSON.stringify(S);
     const batch = [];
     let e;
     for (const { code, count } of known) {
-      const d = S.codes[code];
+      const d = canFor(code);
       e = { ...entry({ ...d, code }, freeTime(Date.now())), count, cans: count, ml: d.each * count, mg: d.per * count, cost: (d.price || 0) * count };
       S.log.push(e);
       batch.push(e);
@@ -304,6 +347,10 @@ function batchLogged(json) {
     const total = sum(known, "count");
     offerUndo("Logged " + total + (total == 1 ? " can" : " cans"), prev);
     logged();
+    /* One notice for the whole haul, counting every can in it and anything from the 2 hours before. */
+    const now = Date.now(),
+      recent = Math.round(sum(S.log.filter((x) => x.t > now - 72e5 && x.t < now + 3e5), "mg"));
+    if (recent > STACK_MG) cheer(recent + " mg caffeine in the last 2 hours");
   }
   showUnknown();
 }

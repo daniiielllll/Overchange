@@ -10,7 +10,7 @@ import com.daniel.cancount.data.Repo
 abstract class LogTile(private val slot: Int) : TileService() {
   override fun onStartListening() {
     Repo.io.execute {
-      val d = try { Repo.look(this).optJSONArray("top")?.optJSONObject(slot) } catch (e: Exception) { null }
+      val d = try { Repo.slots(Repo.look(this)).getOrNull(slot) } catch (e: Exception) { null }
       Handler(Looper.getMainLooper()).post {
         val tile = qsTile ?: return@post
         tile.label = d?.optString("flavour")?.ifBlank { d.optString("brand") } ?: getString(R.string.tile_name, slot + 1)

@@ -26,3 +26,10 @@ fun validBarcode(code: String): Boolean {
     else -> false
   }
 }
+
+/** UPC-A and its EAN-13 form (leading zero) are the same product. */
+fun barcodeVariants(code: String): List<String> = when {
+  code.length == 12 -> listOf(code, "0$code")
+  code.length == 13 && code.startsWith("0") -> listOf(code, code.drop(1))
+  else -> listOf(code)
+}

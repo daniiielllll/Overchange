@@ -18,7 +18,8 @@ function normalize() {
   for (const k in S.seen) S.seen[k] = S.seen[k].map((o) => (typeof o == "string" ? o : pack(o)));
   for (const e of S.log) {
     delete e.raw;
-    e.d ??= day(e.t);
+    // Drawn as HTML, so an imported file may only supply a real date.
+    if (!/^\d{4}-\d\d-\d\d$/.test(e.d)) e.d = day(e.t);
   }
   S.log.sort((a, b) => a.t - b.t);
   /* Imported files can hold text where a number belongs; some of these are drawn as HTML. */

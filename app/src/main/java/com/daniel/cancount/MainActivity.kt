@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
   }
 
   fun js(fn: String, vararg args: String) {
+    if (isDestroyed) return  // a late background reply; the WebView is gone
     val code = "$fn(${args.joinToString(",") { JSONObject.quote(it) }})"
     if (ready) web.evaluateJavascript(code, null) else waiting.add(code)
   }

@@ -24,10 +24,11 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
   @JavascriptInterface fun load(): String = try { vm.load() } catch (e: Exception) { "" }
   @JavascriptInterface fun save(seq: Int, ops: String) { vm.save(ops) { ok -> a.runOnUiThread { a.js("saved", seq.toString(), if (ok) "1" else "") } } }
   @JavascriptInterface fun look(json: String) {
+    val o = try { JSONObject(json) } catch (e: Exception) { return }
     vm.look(json)
-    val o = JSONObject(json)
     a.getSharedPreferences("w", 0).edit().putString("icon", iconFor(o.optString("theme"))).putBoolean("haptic", o.optBoolean("haptic", true)).apply()
-    a.runOnUiThread { a.paintBars(o.getJSONObject("colors").getString("bg")) }
+    val bg = o.optJSONObject("colors")?.optString("bg") ?: return
+    a.runOnUiThread { a.paintBars(bg) }
   }
   @JavascriptInterface fun screen(json: String) { a.runOnUiThread { vm.screen = json } }
   @JavascriptInterface fun savedScreen(): String = vm.screen
@@ -35,6 +36,7 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
 
   @JavascriptInterface fun scan(mode: String) { a.runOnUiThread { a.scan(mode) } }
   @JavascriptInterface fun gallery() { a.runOnUiThread { a.pickPhoto() } }
+  @JavascriptInterface fun catalog(): String = LabelReader.catalog(a)
   @JavascriptInterface fun lookup(code: String) { thread { val body = LabelReader.lookup(a, code); a.runOnUiThread { a.js("looked", code, body) } } }
 
   @JavascriptInterface fun export(state: String) { a.runOnUiThread { a.saveAs(state, csv = false) } }
@@ -68,9 +70,12 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
   @JavascriptInterface fun compress(text: String): String = compressText(text)
   @JavascriptInterface fun decompress(payload: String): String = decompressText(payload)
 
-  @JavascriptInterface fun lastExternal(): String = Repo.lastExternal(a)
-  @JavascriptInterface fun clearLastExternal(t: String) { Repo.clearLastExternal(a.applicationContext, t.toLong()) }
-  @JavascriptInterface fun undoExternal(t: String) { Repo.undoExternal(a, t.toLong()); refreshOutside(a.applicationContext) }
+  @JavascriptInterface fun lastExternal(): String = try { Repo.lastExternal(a) } catch (e: Exception) { "" }
+  @JavascriptInterface fun clearLastExternal(t: String) { Repo.clearLastExternal(a.applicationContext, t.toLongOrNull() ?: return) }
+  @JavascriptInterface fun undoExternal(t: String) {
+    try { Repo.undoExternal(a, t.toLongOrNull() ?: return) } catch (e: Exception) { a.runOnUiThread { a.js("note", "Could not undo that drink.") } }
+    refreshOutside(a.applicationContext)
+  }
 
   @JavascriptInterface fun autoBackup(): String = AutoBackup.state(a)
   @JavascriptInterface fun autoToggle(on: Boolean) { AutoBackup.enable(a.applicationContext, on) }
