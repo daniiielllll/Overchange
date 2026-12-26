@@ -37,22 +37,32 @@ function wrapped() {
         row("Cans vs last month", dc ? fmt(Math.abs(dc)) + (dc < 0 ? " fewer" : " more") : "same") +
         row("Spending vs last month", money(Math.abs(ds)) + (ds < 0 ? " less" : " more")) +
         "</div>";
-  const chips = (list, now, call) => `<div class="chips wrap">${list.map(([v, n]) => `<button class="${v == now ? "go" : ""}" onclick="${call(v)}">${n}</button>`).join("")}</div>`;
-  const dates = `<label>From<input type="date" value="${esc(rangeFrom)}" onchange="rangeFrom=this.value;view()"></label><label>To<input type="date" value="${esc(rangeTo)}" onchange="rangeTo=this.value;view()"></label>`;
+  const field = (name, id, value) => `<label>${name}<button type="button" class="datef" onclick="openCal('${id}')"><span>${value ? value.split("-").reverse().join("/") : "dd/mm/yyyy"}</span>${CAL_ICON}</button></label>`;
+  const mode = (on, v, n) => `<button class="${on ? "go" : ""}" onclick="setSpan('${v}')">${n}</button>`;
   return (
-    (span == "custom" ? dates : span == "century" ? "" : "") +
-    (() => {
-      const b = `<button class="${span == "custom" ? "go" : ""}" onclick="setSpan(span == 'custom' ? 'month' : 'custom')">${L("From–to", "De la–până la")}</button>`;
-      return span == "custom" || span == "century" ? b : picker(span == "year") + " " + b + "</p>";
-    })() +
+    `<div class="two slim">${mode(span != "custom" && span != "century", "month", L("By month", "Pe luni"))}${mode(span == "custom", "custom", L("From–to", "De la–până la"))}</div>` +
+    (span == "custom" ? `<div class="two">${field("From", "from", rangeFrom)}${field("To", "to", rangeTo)}</div>` : span == "century" ? "" : picker(span == "year")) +
     versus +
     (l.length
-      ? chips([["story", "9:16 Story"], ["square", "1:1 Square"]], cardShape, (v) => `cardShape='${v}';view()`) +
+      ? `<div class="shapes">${[["story", "9:16 Story"], ["portrait", "4:5 Portrait"], ["square", "1:1 Square"]].map(([v, n]) => `<button class="${v == cardShape ? "go" : ""}" onclick="cardShape='${v}';view()">${n}</button>`).join("")}</div>` +
         `<img class="recap" alt="Recap card" src="${recap(range)}">`
       : "") +
-    `<div class="two">${l.length ? `<button class="go" onclick="shareWrapped()">Share card</button>` : ""}<button onclick="friendsSheet()">${L("Offline QR compare", "Compară offline prin QR")}</button></div>` +
+    `<div class="two slim">${l.length ? `<button class="go" onclick="shareWrapped()">Share card</button>` : ""}<button onclick="friendsSheet()">${L("Offline Compare", "Compară offline")}</button></div>` +
     (l.length ? "" : `<p>${range.hint || "Nothing logged here. Pick another month."}</p>`)
   );
+}
+/* Filter chips show the brand only, even when an edition or flavour was saved in the brand field. */
+const FILTER_BRANDS = ["Red Bull", "Monster", "Hell", "Burn", "Rockstar", "Kong", "Prime", "Celsius", "Relentless", "Reign", "NOS"];
+function brandName(e) {
+  const raw = String(e.brand || "").trim().replace(/\s+/g, " "),
+    flat = (t) => fold(t).toLowerCase().replace(/[^a-z0-9]+/g, ""),
+    words = raw.split(" "),
+    known = FILTER_BRANDS.find((b) => words.some((_, i) => flat(words.slice(0, i + 1).join("")) == flat(b)));
+  if (known) return known;
+  let name = raw.replace(/\s+(\d+(st|nd|rd|th)\b|anniversary|limited|edition|energy|drink|classic|original|zero|sugar ?free)(\s.*|$)/i, "");
+  const f = String(e.flavour || "").trim();
+  if (f && name.toLowerCase().endsWith(" " + f.toLowerCase())) name = name.slice(0, -f.length).trim();
+  return name.replace(/(^| )\p{Ll}/gu, (c) => c.toUpperCase());
 }
 const unique = () => Object.values(Object.fromEntries(S.log.map((e) => [key(e), e])));
 const picker = (noMonth) => {
@@ -60,7 +70,7 @@ const picker = (noMonth) => {
     first = Math.min(now - 1, ...S.log.map((e) => new Date(e.t).getFullYear()));
   let y = "";
   for (let i = now; i >= first; i--) y += `<option ${i == P.getFullYear() ? "selected" : ""}>${i}</option>`;
-  return `<p><select onchange="setM(this.value)">${tab == "Wrapped" ? `<option value="all" ${noMonth ? "selected" : ""}>${L("Whole year", "Tot anul")}</option>` : noMonth ? `<option value="" selected disabled>Month</option>` : ""}${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${!noMonth && i == P.getMonth() ? "selected" : ""}>${new Date(2000, i, 1).toLocaleString(locale(), { month: "long" })}</option>`).join("")}</select> <select onchange="setY(this.value)">${y}</select>`;
+  return `<div class="two"><select onchange="setM(this.value)">${tab == "Wrapped" ? `<option value="all" ${noMonth ? "selected" : ""}>${L("Whole year", "Tot anul")}</option>` : noMonth ? `<option value="" selected disabled>Month</option>` : ""}${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${!noMonth && i == P.getMonth() ? "selected" : ""}>${new Date(2000, i, 1).toLocaleString(locale(), { month: "long" })}</option>`).join("")}</select> <select onchange="setY(this.value)">${y}</select></div>`;
 };
 function setM(m) {
   if (m == "all") return setSpan("year");
@@ -290,13 +300,14 @@ function view() {
   else {
     const byFlavour = group(drinks(), fkey),
       all = Object.values(byFlavour).map((l) => l.at(-1)),
-      brands = [...new Set(all.map((e) => e.brand.trim().toUpperCase()))].sort();
+      names = new Map(all.map((e) => [brandName(e).toUpperCase(), brandName(e)])),
+      brands = [...names.keys()].sort();
     if (!brands.includes(brandF)) brandF = "All";
     const rate = (e) => +S.rate[e.brand + " " + e.flavour] || 0,
-      c = all.filter((e) => brandF == "All" || e.brand.trim().toUpperCase() == brandF);
+      c = all.filter((e) => brandF == "All" || brandName(e).toUpperCase() == brandF);
     if (byRate) c.sort((a, b) => rate(b) - rate(a));
     h =
-      colTab == "try" ? colTabs(c.length) + wishList() : `<h2>${plural(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}<div class="brandrow"><button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><div class="chips">${["All", ...brands].map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(all.find((e) => e.brand.trim().toUpperCase() == b)?.brand.trim() || b)}</button>`).join("")}</div></div><div class="grid">` +
+      colTab == "try" ? colTabs(c.length) + wishList() : `<h2>${plural(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}<div class="brandrow"><button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><div class="chips">${["All", ...brands].map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(names.get(b) || b)}</button>`).join("")}</div></div><div class="grid">` +
       c.map((e) => card(byFlavour[fkey(e)])).join("") +
       "</div>";
   }
