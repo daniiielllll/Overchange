@@ -2,6 +2,9 @@ package com.daniel.cancount
 
 import android.Manifest
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.app.AlertDialog
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
@@ -76,32 +79,54 @@ class ScanActivity : ComponentActivity() {
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
     view = PreviewView(this)
-    val dp = resources.displayMetrics.density
     val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK); if (qr) addView(view) }
-    val bar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt()); setBackgroundColor(getColor(R.color.volt_scrim)) }
-    bar.addView(TextView(this).apply { text = getString(if (qr) R.string.scan_friend else R.string.scan_can); setTextColor(getColor(R.color.volt_neon)); textSize = 17f; gravity = Gravity.CENTER })
-    if (!qr) bar.addView(Button(this).apply { text = getString(R.string.snap_label); setOnClickListener { if (!haul && !done && ::camera.isInitialized) { done = true; snap("") } } })
-    if (!qr) bar.addView(Button(this).apply { text = getString(R.string.torch_off); setOnClickListener { if (::camera.isInitialized) { torch = !torch; camera.enableTorch(torch); text = getString(if (torch) R.string.torch_on else R.string.torch_off) } } })
-    bar.addView(Button(this).apply { text = getString(R.string.cancel); setOnClickListener { leave() } })
+    val bar = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(px(20), px(16), px(20), px(14))
+      background = GradientDrawable().apply {
+        setColor(getColor(R.color.volt_scrim))
+        val r = px(28).toFloat()
+        cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+      }
+    }
+    bar.addView(TextView(this).apply {
+      text = getString(if (qr) R.string.scan_friend else R.string.scan_can)
+      setTextColor(Color.WHITE); textSize = 16f; gravity = Gravity.CENTER; setPadding(0, 0, 0, px(14))
+    })
+    fun full(height: Int) = LinearLayout.LayoutParams(-1, px(height)).apply { topMargin = px(8) }
     if (!qr) {
-      val row = LinearLayout(this).apply { gravity = Gravity.CENTER; visibility = View.GONE }
-      haulText = TextView(this).apply { setTextColor(getColor(R.color.volt_neon)) }
-      row.addView(haulText)
-      row.addView(Button(this).apply { text = getString(R.string.undo_last); setOnClickListener { order.removeLastOrNull(); showQueue() } })
-      row.addView(Button(this).apply { text = getString(R.string.done); setOnClickListener { sendBatch() } })
+      val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE; setPadding(0, 0, 0, px(4)) }
+      haulText = TextView(this).apply { setTextColor(getColor(R.color.volt_neon)); textSize = 16f }
+      row.addView(haulText, LinearLayout.LayoutParams(0, -2, 1f))
+      row.addView(pill(getString(R.string.undo_last)) { order.removeLastOrNull(); showQueue() }, LinearLayout.LayoutParams(-2, px(44)))
+      row.addView(pill(getString(R.string.done), Look.MAIN) { sendBatch() }, LinearLayout.LayoutParams(-2, px(44)).apply { marginStart = px(8) })
       haulBar = row
-      bar.addView(row, 1)
-      bar.addView(Button(this).apply {
-        text = getString(R.string.haul_off)
-        setOnClickListener {
-          if (order.isNotEmpty()) { Toast.makeText(this@ScanActivity, R.string.haul_locked, Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+      bar.addView(row)
+
+      bar.addView(pill(getString(R.string.snap_label), Look.MAIN) { if (!haul && !done && ::camera.isInitialized) { done = true; snap("") } }, full(56))
+
+      val toggles = LinearLayout(this)
+      toggles.addView(pill(getString(R.string.torch_off)) {
+        if (::camera.isInitialized) {
+          torch = !torch
+          camera.enableTorch(torch)
+          text = getString(if (torch) R.string.torch_on else R.string.torch_off)
+          dress(this, if (torch) Look.ON else Look.PLAIN)
+        }
+      }, LinearLayout.LayoutParams(0, -1, 1f))
+      toggles.addView(pill(getString(R.string.haul_off)) {
+        if (order.isNotEmpty()) Toast.makeText(this@ScanActivity, R.string.haul_locked, Toast.LENGTH_SHORT).show()
+        else {
           haul = !haul
           text = getString(if (haul) R.string.haul_on else R.string.haul_off)
+          dress(this, if (haul) Look.ON else Look.PLAIN)
           row.visibility = if (haul) View.VISIBLE else View.GONE
           showQueue()
         }
-      }, 2)
+      }, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = px(8) })
+      bar.addView(toggles, full(52))
     }
+    bar.addView(pill(getString(R.string.cancel), Look.QUIET) { leave() }, full(48))
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() = leave()
     })
@@ -121,6 +146,33 @@ class ScanActivity : ComponentActivity() {
     }
     setContentView(root)
     if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) start() else permission.launch(Manifest.permission.CAMERA)
+  }
+
+  private enum class Look { MAIN, PLAIN, ON, QUIET }
+  private fun px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
+
+  private fun pill(label: String, look: Look = Look.PLAIN, click: Button.() -> Unit): Button {
+    val b = Button(this)
+    b.text = label
+    b.isAllCaps = false
+    b.textSize = 15f
+    b.stateListAnimator = null
+    b.setPadding(px(16), 0, px(16), 0)
+    dress(b, look)
+    b.setOnClickListener { b.click() }
+    return b
+  }
+
+  private fun dress(b: Button, look: Look) {
+    val neon = getColor(R.color.volt_neon)
+    val shape = GradientDrawable().apply {
+      cornerRadius = px(100).toFloat()
+      setColor(when (look) { Look.MAIN -> neon; Look.PLAIN -> 0x1FFFFFFF; Look.ON -> (neon and 0x00FFFFFF) or 0x33000000; Look.QUIET -> Color.TRANSPARENT })
+      if (look == Look.ON) setStroke(px(1), neon)
+    }
+    val mask = GradientDrawable().apply { cornerRadius = px(100).toFloat(); setColor(Color.WHITE) }
+    b.background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), shape, mask)
+    b.setTextColor(when (look) { Look.MAIN -> getColor(R.color.volt_bg); Look.ON -> neon; Look.QUIET -> 0xFFA5AEBB.toInt(); Look.PLAIN -> Color.WHITE })
   }
 
   private fun start() {
@@ -241,22 +293,33 @@ class ScanActivity : ComponentActivity() {
 
 /* Dims everything outside a can-shaped window. Touches pass through for tap-to-focus. */
 private class Guide(c: Context) : View(c) {
-  private val thin = 2 * c.resources.displayMetrics.density
+  private val thin = 5 * c.resources.displayMetrics.density
   fun flash() {
-    line.strokeWidth = thin * 3; invalidate()
+    line.strokeWidth = thin * 2; invalidate()
     postDelayed({ line.strokeWidth = thin; invalidate() }, 180)
   }
   private val dim = Paint().apply { color = 0x88000000.toInt() }
-  private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.getColor(R.color.volt_neon); style = Paint.Style.STROKE; strokeWidth = 2 * c.resources.displayMetrics.density }
+  private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.getColor(R.color.volt_neon); style = Paint.Style.STROKE; strokeWidth = thin }
   override fun onDraw(canvas: Canvas) {
     val box = RectF(width * 0.2f, height * 0.125f, width * 0.8f, height * 0.875f)
-    val round = width * 0.1f
+    val round = width * 0.09f
     val outside = Path().apply {
       fillType = Path.FillType.EVEN_ODD
       addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
       addRoundRect(box, round, round, Path.Direction.CW)
     }
     canvas.drawPath(outside, dim)
-    canvas.drawRoundRect(box, round, round, line)
+    // thick rounded corners instead of a full outline
+    val arm = round * 0.9f
+    line.strokeCap = Paint.Cap.ROUND
+    for ((x, dx) in listOf(box.left to 1f, box.right to -1f)) for ((y, dy) in listOf(box.top to 1f, box.bottom to -1f)) {
+      val corner = Path().apply {
+        moveTo(x, y + dy * (round + arm))
+        lineTo(x, y + dy * round)
+        quadTo(x, y, x + dx * round, y)
+        lineTo(x + dx * (round + arm), y)
+      }
+      canvas.drawPath(corner, line)
+    }
   }
 }

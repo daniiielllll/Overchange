@@ -634,3 +634,6 @@ nav button { background: none; border: 0; border-radius: 99px; }
 
 header span { white-space: nowrap; }
 .week i { border-radius: 10px; }
+
+.backbtn { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border-radius: 50%; }
+.backbtn svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }

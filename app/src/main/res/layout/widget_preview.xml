@@ -1,30 +1,37 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/bg" android:src="@drawable/w_card" android:scaleType="fitXY" android:importantForAccessibility="no" />
-<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/border" android:src="@drawable/w_border" android:scaleType="fitXY" android:visibility="gone" android:importantForAccessibility="no" />
-<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp">
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/mg" android:text="160 mg" android:textSize="32sp" android:textColor="#7DFF4F" android:maxLines="1" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:includeFontPadding="false"/>
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/sub" android:text="2 cans · 500 ml" android:textSize="12sp" android:textColor="#A5AEBB" android:maxLines="1" />
-</LinearLayout>
-<FrameLayout android:layout_width="48dp" android:layout_height="48dp" android:id="@+id/add" android:contentDescription="@string/widget_add">
-<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/addBg" android:src="@drawable/w_button" android:scaleType="fitXY" android:importantForAccessibility="no" />
-<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/addIcon" android:src="@drawable/w_plus" android:scaleType="fitXY" android:importantForAccessibility="no" android:padding="12dp"/>
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/border" android:src="@drawable/w_border" android:scaleType="fitXY" android:importantForAccessibility="no" android:alpha="0.45" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginBottom="8dp" android:gravity="center_vertical">
+<FrameLayout android:layout_width="52dp" android:layout_height="match_parent">
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/logoBg" android:src="@drawable/w_tile" android:scaleType="fitXY" android:importantForAccessibility="no" android:alpha="0.18" />
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/logo" android:src="@drawable/w_logo" android:scaleType="fitCenter" android:padding="8dp" android:importantForAccessibility="no"/>
 </FrameLayout>
+<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginStart="10dp">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/mg" android:text="160 mg" android:textSize="30sp" android:textColor="#FFFFFF" android:maxLines="1" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:includeFontPadding="false"/>
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/sub" android:text="2 cans · 500 ml" android:textSize="11sp" android:textColor="#C2B4B4" android:maxLines="1" />
 </LinearLayout>
-<ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:id="@+id/chart" android:src="@drawable/w_preview_chart" android:scaleType="fitCenter" android:paddingTop="4dp" android:paddingBottom="6dp" android:contentDescription="@string/widget_week"/>
-<LinearLayout android:layout_width="match_parent" android:layout_height="48dp">
+<ImageView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="8dp" android:id="@+id/chart" android:src="@drawable/w_preview_chart" android:scaleType="fitEnd" android:contentDescription="@string/widget_week"/>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="46dp">
 <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/c1" android:layout_weight="1" android:layout_marginEnd="6dp">
-<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/b1" android:src="@drawable/w_chip" android:scaleType="fitXY" android:importantForAccessibility="no" />
-<TextView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/q1" android:text="Original" android:textSize="12sp" android:textColor="#F2F5F8" android:maxLines="2" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp" android:ellipsize="end"/>
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s1" android:src="@drawable/w_stripe" android:scaleType="fitXY" android:importantForAccessibility="no" />
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/b1" android:src="@drawable/w_chip" android:scaleType="fitXY" android:importantForAccessibility="no" android:layout_marginBottom="3dp" />
+<TextView android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginBottom="3dp" android:id="@+id/q1" android:text="Original" android:textSize="12sp" android:textColor="#FFFFFF" android:maxLines="2" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp" android:ellipsize="end"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/c2" android:layout_weight="1" android:layout_marginEnd="6dp">
-<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/b2" android:src="@drawable/w_chip" android:scaleType="fitXY" android:importantForAccessibility="no" />
-<TextView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/q2" android:text="Watermelon" android:textSize="12sp" android:textColor="#F2F5F8" android:maxLines="2" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp" android:ellipsize="end"/>
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s2" android:src="@drawable/w_stripe" android:scaleType="fitXY" android:importantForAccessibility="no" />
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/b2" android:src="@drawable/w_chip" android:scaleType="fitXY" android:importantForAccessibility="no" android:layout_marginBottom="3dp" />
+<TextView android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginBottom="3dp" android:id="@+id/q2" android:text="Tropical" android:textSize="12sp" android:textColor="#FFFFFF" android:maxLines="2" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp" android:ellipsize="end"/>
 </FrameLayout>
-<FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/c3" android:layout_weight="1">
-<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/b3" android:src="@drawable/w_chip" android:scaleType="fitXY" android:importantForAccessibility="no" />
-<TextView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/q3" android:text="Tropical" android:textSize="12sp" android:textColor="#F2F5F8" android:maxLines="2" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp" android:ellipsize="end"/>
+<FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/c3" android:layout_weight="1" android:layout_marginEnd="6dp">
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s3" android:src="@drawable/w_stripe" android:scaleType="fitXY" android:importantForAccessibility="no" />
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/b3" android:src="@drawable/w_chip" android:scaleType="fitXY" android:importantForAccessibility="no" android:layout_marginBottom="3dp" />
+<TextView android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginBottom="3dp" android:id="@+id/q3" android:text="Apple" android:textSize="12sp" android:textColor="#FFFFFF" android:maxLines="2" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp" android:ellipsize="end"/>
+</FrameLayout>
+<FrameLayout android:layout_width="46dp" android:layout_height="46dp" android:id="@+id/add" android:contentDescription="@string/widget_add" >
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/addBg" android:src="@drawable/w_button_sq" android:scaleType="fitXY" android:importantForAccessibility="no" />
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/addIcon" android:src="@drawable/w_plus" android:scaleType="fitXY" android:importantForAccessibility="no" android:padding="11dp" />
 </FrameLayout>
 </LinearLayout>
 </LinearLayout>

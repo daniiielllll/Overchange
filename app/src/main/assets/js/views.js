@@ -94,7 +94,7 @@ function recent() {
     "</div></div>"
   );
 }
-const backBtn = (t) => `<button class="backbtn" aria-label="Back" onclick="go('${t}')">←</button>`;
+const backBtn = (t) => `<button class="backbtn" aria-label="Back" onclick="go('${t}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>`;
 function offerUndo(m, prev) {
   clearTimeout(timer);
   $("msg").innerHTML = esc(m) + '<button id="undo">Undo</button>';
