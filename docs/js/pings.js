@@ -7,7 +7,7 @@ const PING = {
 };
 const REPLY = { yes: ["Yes", "Da"], later: ["Later", "Mai târziu"], no: ["No", "Nu"], nice: ["Nice", "Fain"], want_to_try: ["Want to try", "Vreau să încerc"] };
 let pings = [], me = "", pingTimer;
-const word = (r) => L(...REPLY[r]);
+const replyWord = (r) => L(...REPLY[r]);
 const what = (p) => L(PING[p.kind][0], PING[p.kind][1]) + (p.flavour_name ? ` (${p.brand_name} ${p.flavour_name})` : "");
 const incoming = () => pings.filter((p) => p.recipient_id == me && p.status == "open");
 const requests = () => (cloudState().list || []).filter((f) => f.status != "accepted" && !f.mine);
@@ -47,8 +47,8 @@ function drawFriends() {
   const list = cloudState().list || [],
     name = (id) => esc(list.find((f) => f.id == id)?.name || "Friend"),
     btn = (t, fn) => `<button onclick="${fn}">${t}</button>`;
-  const inbox = incoming().map((p) => `<div class="card">${p.flavour_name ? pingArt(p) : ""}<b>${name(p.sender_id)}</b>: ${esc(what(p))}${p.rating ? ` · ★ ${esc(p.rating)}` : ""}${p.price ? ` · ${esc(p.price)} ${esc(p.currency)}` : ""}${p.note ? `<br><small>${esc(p.note)}</small>` : ""}<br>${PING[p.kind][2].map((r) => btn(word(r), `answerPing('${p.id}','${r}')`)).join("")}${p.flavour_name ? btn(L("Add to To try", "Adaugă la De încercat"), `tryPing('${p.id}')`) : ""}${btn(L("Dismiss", "Ascunde"), `answerPing('${p.id}')`)}</div>`).join("");
-  const sent = pings.filter((p) => p.sender_id == me && p.reply).map((p) => `<p><small>${name(p.recipient_id)}: ${word(p.reply)} · ${esc(what(p))}</small></p>`).join("");
+  const inbox = incoming().map((p) => `<div class="card">${p.flavour_name ? pingArt(p) : ""}<b>${name(p.sender_id)}</b>: ${esc(what(p))}${p.rating ? ` · ★ ${esc(p.rating)}` : ""}${p.price ? ` · ${esc(p.price)} ${esc(p.currency)}` : ""}${p.note ? `<br><small>${esc(p.note)}</small>` : ""}<br>${PING[p.kind][2].map((r) => btn(replyWord(r), `answerPing('${p.id}','${r}')`)).join("")}${p.flavour_name ? btn(L("Add to To try", "Adaugă la De încercat"), `tryPing('${p.id}')`) : ""}${btn(L("Dismiss", "Ascunde"), `answerPing('${p.id}')`)}</div>`).join("");
+  const sent = pings.filter((p) => p.sender_id == me && p.reply).map((p) => `<p><small>${name(p.recipient_id)}: ${replyWord(p.reply)} · ${esc(what(p))}</small></p>`).join("");
   const rows = list.map((f) => {
     const id = esc(f.id), pair = esc(f.pair);
     if (f.status == "accepted") return `<p><b onclick="showFriend('${CLOUD_PRE + id}')">${name(f.id)}</b> ${btn("Ping", `pingPick('${id}')`)}${btn(L("Remove", "Șterge"), `friendAct('${pair}',false)`)}</p>`;
