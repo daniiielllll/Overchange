@@ -17,8 +17,9 @@
 <div id="a"></div>
 <div id="sheet" onclick="if(event.target==this)shut()"></div>
 <script>window.onerror=m=>{document.getElementById('msg').textContent='Something went wrong: '+m}</script>
-<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
+<script src="vendor/zxing.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/pako.js"></script>
 <script src="js/web-shim.js"></script>
 <script src="js/calc.js"></script>
 <script src="js/theme.js"></script>

@@ -125,6 +125,26 @@ object Repo {
       .map { JSONObject().put("brand", it.brand).put("flavour", it.flavour).put("each", it.each).put("per", it.per).put("price", 0) }
   }
 
+  /** The newest drink that is not a pre-workout. Must run on io. */
+  fun lastDrink(c: Context): JSONObject? = open(c).dao().drinks()
+    .sortedByDescending { it.t }
+    .firstNotNullOfOrNull { r -> try { JSONObject(r.body).takeIf { it.optInt("pw") == 0 } } catch (e: JSONException) { null } }
+
+  /** Copies the last drink, partial amount included, and returns its name. */
+  fun logLast(c: Context): String? {
+    val e = lastDrink(c) ?: return null
+    val dao = open(c).dao()
+    var t = System.currentTimeMillis()
+    e.remove("photo")
+    e.put("d", dayKey(t))
+    while (dao.add(row(e.put("t", t))) == -1L) t++
+    val name = "${e.optString("brand")} ${e.optString("flavour")}"
+    dao.set(MetaRow("_lastExternal", JSONObject().put("t", t).put("name", name).toString()))
+    revision++
+    onExternalChange?.invoke()
+    return name
+  }
+
   /** Returns the logged drink's name. */
   fun logSlot(c: Context, slot: Int): String? {
     val drink = slots(look(c)).getOrNull(slot) ?: return null

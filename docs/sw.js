@@ -1,4 +1,4 @@
-const CACHE = "overchange-pwa-v4";
+const CACHE = "overchange-pwa-v5";
 const ASSETS = [
   "./",
   "./index.html",
@@ -6,6 +6,9 @@ const ASSETS = [
   "./catalog.json",
   "./manifest.json",
   "./icon-512.png",
+  "./vendor/zxing.js",
+  "./vendor/qrcode.js",
+  "./vendor/pako.js",
   "./js/web-shim.js",
   "./js/calc.js",
   "./js/theme.js",
@@ -39,7 +42,14 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
+  // Network first, so updates reach the phone; the saved copy is for offline use
   e.respondWith(
-    caches.match(e.request).then((hit) => hit || fetch(e.request).catch(() => caches.match("./index.html")))
+    fetch(e.request).then((res) => {
+      if (res.ok && new URL(e.request.url).origin === location.origin) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy));
+      }
+      return res;
+    }).catch(() => caches.match(e.request).then((hit) => hit || caches.match("./index.html")))
   );
 });

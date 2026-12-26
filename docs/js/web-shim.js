@@ -31,12 +31,15 @@
     else console.log("[Overchange]", text);
   }
 
-  function fallbackDecompress(payload) {
-    try {
-      return decodeURIComponent(escape(atob(payload)));
-    } catch {
-      return payload;
-    }
+  function compress(text) {
+    if (!window.pako) return "";
+    const bytes = window.pako.deflate(text, { level: 9 });
+    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function decompress(payload) {
+    const bin = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    return window.pako.inflate(Uint8Array.from(bin, (c) => c.charCodeAt(0)), { to: "string" });
   }
 
   let catalogCache = null;
@@ -90,29 +93,37 @@
     }
   }
 
-  function decodeFromImageElement(img, mode) {
-    return new Promise((resolve) => {
-      const done = (val) => resolve(val ? String(val).trim() : "");
-      (async () => {
-        try {
-          if (typeof window.BarcodeDetector === "function") {
-            const det = new window.BarcodeDetector({
-              formats: ["qr_code", "ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39"]
-            });
-            const res = await det.detect(img);
-            if (res && res.length && res[0].rawValue) return done(res[0].rawValue);
-          }
-        } catch {}
-        try {
-          if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
-            const reader = new window.ZXing.BrowserMultiFormatReader();
-            const res = await reader.decodeFromImageElement(img);
-            if (res && res.getText) return done(res.getText());
-          }
-        } catch {}
-        done("");
-      })();
-    });
+  function decodeCanvas(canvas) {
+    const Z = window.ZXing;
+    if (!Z) return "";
+    const hints = new Map([[Z.DecodeHintType.TRY_HARDER, true]]);
+    try {
+      const bitmap = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)));
+      return new Z.MultiFormatReader().decode(bitmap, hints).getText();
+    } catch { return ""; }
+  }
+
+  function draw(source, w, h, canvas, max) {
+    const k = Math.min(1, max / Math.max(w, h));
+    canvas.width = Math.round(w * k);
+    canvas.height = Math.round(h * k);
+    canvas.getContext("2d", { willReadFrequently: true }).drawImage(source, 0, 0, canvas.width, canvas.height);
+  }
+
+  async function decodePhoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      for (const max of [1600, 1000, 600]) {
+        draw(img, img.naturalWidth, img.naturalHeight, canvas, max);
+        const code = decodeCanvas(canvas);
+        if (code) return code;
+      }
+      return "";
+    } catch { return ""; } finally { URL.revokeObjectURL(url); }
   }
 
   async function startWebScanner(mode) {
@@ -136,7 +147,6 @@
     video.style.cssText = "width:100%;max-height:52vh;object-fit:cover;border-radius:16px;background:#000;";
 
     const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
 
     const status = document.createElement("div");
     status.style.cssText = "font-size:14px;color:#a5aebb;";
@@ -159,7 +169,6 @@
 
     let stream = null;
     let timerId = 0;
-    let busyFrame = false;
     let active = true;
 
     const cleanup = () => {
@@ -173,27 +182,16 @@
       openManualCodeFallback(mode);
     };
     photoBtn.onclick = () => photoInput.click();
-    photoInput.onchange = () => {
+    photoInput.onchange = async () => {
       const file = photoInput.files && photoInput.files[0];
       if (!file) return;
       status.textContent = "Reading photo...";
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = async () => {
-        const code = await decodeFromImageElement(img, mode);
-        URL.revokeObjectURL(url);
-        if (code) {
-          cleanup();
-          handleDecodedCode(mode, code);
-        } else {
-          status.textContent = "No barcode/QR found in photo. Try closer lighting or type it.";
-        }
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        status.textContent = "Could not load photo.";
-      };
-      img.src = url;
+      const code = await decodePhoto(file);
+      photoInput.value = "";
+      if (!active) return;
+      if (!code) { status.textContent = "No barcode or QR found. Move closer, avoid glare, or type it."; return; }
+      cleanup();
+      handleDecodedCode(mode, code);
     };
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -209,56 +207,14 @@
       video.srcObject = stream;
       await video.play();
 
-      let detector = null;
-      if (typeof window.BarcodeDetector === "function") {
-        try {
-          detector = new window.BarcodeDetector({
-            formats: ["qr_code", "ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39"]
-          });
-        } catch {
-          detector = null;
-        }
-      }
-
-      const zxingReader =
-        !detector && window.ZXing && window.ZXing.BrowserMultiFormatReader
-          ? new window.ZXing.BrowserMultiFormatReader()
-          : null;
-
-      if (!detector && !zxingReader) {
-        status.textContent = "Live decoder loading/unavailable. Use photo scan or type it.";
-        return;
-      }
-
+      if (!active) { stream.getTracks().forEach((t) => t.stop()); return; } // closed while asking permission
       status.textContent = "Point camera at a barcode or QR code...";
-
-      timerId = setInterval(async () => {
-        if (!active || busyFrame || video.readyState < 2) return;
-        busyFrame = true;
-        try {
-          let value = "";
-          if (detector) {
-            const codes = await detector.detect(video);
-            if (codes && codes.length && codes[0].rawValue) value = codes[0].rawValue;
-          } else if (zxingReader && ctx) {
-            const vw = video.videoWidth || 640;
-            const vh = video.videoHeight || 480;
-            canvas.width = vw;
-            canvas.height = vh;
-            ctx.drawImage(video, 0, 0, vw, vh);
-            const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-            try {
-              const res = await zxingReader.decodeFromImageUrl(dataUrl);
-              if (res && res.getText) value = res.getText();
-            } catch {}
-          }
-          if (value) {
-            cleanup();
-            handleDecodedCode(mode, value);
-          }
-        } catch {}
-        busyFrame = false;
-      }, 350);
+      timerId = setInterval(() => {
+        if (!active || video.readyState < 2) return;
+        draw(video, video.videoWidth, video.videoHeight, canvas, 1280);
+        const value = decodeCanvas(canvas);
+        if (value) { cleanup(); handleDecodedCode(mode, value); }
+      }, 300);
     } catch {
       status.textContent = "Camera blocked/unavailable. Use photo scan or type it.";
     }
@@ -270,6 +226,7 @@
       if (!s) return "";
       let canvas = null;
       if (typeof window.qrcode === "function") {
+        window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs["UTF-8"];
         const qr = window.qrcode(0, "M");
         qr.addData(s);
         qr.make();
@@ -450,9 +407,8 @@
     qr(text) {
       return makeQrBase64(text);
     },
-    decompress(payload) {
-      return fallbackDecompress(payload);
-    },
+    compress,
+    decompress,
     catalog() {
       return catalogCache ? JSON.stringify(catalogCache) : "{}";
     },
@@ -469,7 +425,14 @@
       const input = document.createElement("input");
       input.type = "file";
       input.accept = "image/*";
-      input.onchange = () => showToast("Photo attached in web mode.");
+      input.onchange = async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        showToast("Reading photo...");
+        const code = await decodePhoto(file);
+        if (code) handleDecodedCode("can", code);
+        else showToast("No barcode found in that photo.");
+      };
       input.click();
     }
   };

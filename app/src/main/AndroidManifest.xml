@@ -56,13 +56,10 @@
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mini_info"/>
     </receiver>
     <receiver android:name=".LogReceiver" android:exported="false"/>
-    <service android:name=".Tile1" android:exported="true" android:label="Overcharge #1" android:icon="@drawable/ic_bolt" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+    <service android:name=".RepeatTile" android:exported="true" android:label="@string/tile_repeat" android:icon="@drawable/ic_tile_repeat_last" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
       <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
     </service>
-    <service android:name=".Tile2" android:exported="true" android:label="Overcharge #2" android:icon="@drawable/ic_bolt" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-      <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
-    </service>
-    <service android:name=".Tile3" android:exported="true" android:label="Overcharge #3" android:icon="@drawable/ic_bolt" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+    <service android:name=".ScanTile" android:exported="true" android:label="@string/tile_scan" android:icon="@drawable/ic_tile_scan_can" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
       <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
     </service>
     <provider android:name="androidx.core.content.FileProvider" android:authorities="com.daniel.cancount.files" android:exported="false" android:grantUriPermissions="true">

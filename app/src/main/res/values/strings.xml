@@ -3,7 +3,8 @@
   <string name="widget_stats">Overcharge: today and week</string>
   <string name="widget_quick">Overcharge: quick log</string>
   <string name="widget_mini">Overcharge: mini</string>
-  <string name="tile_name">Overcharge #%1$d</string>
+  <string name="tile_repeat">Repeat last</string>
+  <string name="tile_scan">Scan can</string>
   <string name="tile_empty">Log a drink first</string>
   <string name="logged">Logged %1$s</string>
   <string name="widget_mg">%1$d mg</string>

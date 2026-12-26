@@ -44,7 +44,7 @@ private val STRIPES = intArrayOf(R.id.s1, R.id.s2, R.id.s3)
 fun refreshOutside(c: Context) = Repo.io.execute { try { drawWidgets(c) } catch (e: Exception) {} ; refreshTiles(c) }
 
 private fun refreshTiles(c: Context) {
-  for (t in listOf(Tile1::class.java, Tile2::class.java, Tile3::class.java)) TileService.requestListeningState(c, ComponentName(c, t))
+  for (t in listOf(RepeatTile::class.java, ScanTile::class.java)) TileService.requestListeningState(c, ComponentName(c, t))
 }
 
 private fun chart(bars: List<Double>, today: Int, accent: Int, idle: Int, mute: Int, fg: Int): Bitmap {
@@ -157,7 +157,11 @@ class CanWidget : VoltWidget()
 class QuickWidget : VoltWidget()
 class MiniWidget : VoltWidget()
 
-private val lastTap = LongArray(3) { -10000L }
+private val lastTap = LongArray(4) { -10000L }
+private const val REPEAT = 3
+
+/** Logs the most recent drink again, from the Quick Settings tile. */
+fun repeatLast(c: Context) = logOutside(c, REPEAT)
 
 /** One-tap log from a widget button or tile. */
 fun logOutside(c: Context, slot: Int, finished: () -> Unit = {}) {
@@ -167,7 +171,7 @@ fun logOutside(c: Context, slot: Int, finished: () -> Unit = {}) {
   lastTap[slot] = time
   Repo.io.execute {
     try {
-      val logged = Repo.logSlot(app, slot)
+      val logged = if (slot == REPEAT) Repo.logLast(app) else Repo.logSlot(app, slot)
       if (logged != null) {
         val look = Repo.look(app)
         Handler(Looper.getMainLooper()).post {
