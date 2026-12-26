@@ -1,0 +1,23 @@
+{
+  "_schema": {
+    "codes": "barcode (digits, valid check digit) -> can",
+    "brand": "text", "flavour": "text",
+    "each": "ml per can, 50-1000", "per": "mg caffeine per can, 1-500", "zero": "true if sugar free",
+    "note": "Starter list. Barcodes come from Open Food Facts and retailer pages (ODbL); caffeine is the usual EU label value, so check the can. Your saved codes always win."
+  },
+  "codes": {
+    "9002490100070": {"brand": "Red Bull", "flavour": "Original", "each": 250, "per": 80, "zero": false},
+    "90162602": {"brand": "Red Bull", "flavour": "Original", "each": 250, "per": 80, "zero": false},
+    "0611269991000": {"brand": "Red Bull", "flavour": "Original", "each": 250, "per": 80, "zero": false},
+    "90162800": {"brand": "Red Bull", "flavour": "Sugarfree", "each": 250, "per": 80, "zero": true},
+    "90415425": {"brand": "Red Bull", "flavour": "Zero", "each": 250, "per": 80, "zero": true},
+    "90446535": {"brand": "Red Bull", "flavour": "Peach", "each": 250, "per": 80, "zero": false},
+    "5060335635228": {"brand": "Monster", "flavour": "Original", "each": 500, "per": 160, "zero": false},
+    "5060517882976": {"brand": "Monster", "flavour": "Pipeline Punch", "each": 500, "per": 160, "zero": false},
+    "5060639122899": {"brand": "Monster", "flavour": "Pacific Punch", "each": 500, "per": 160, "zero": false},
+    "7090042481625": {"brand": "Monster", "flavour": "Ultra White", "each": 500, "per": 150, "zero": true},
+    "5060896621869": {"brand": "Monster", "flavour": "Ultra Watermelon", "each": 500, "per": 150, "zero": true},
+    "5999884034469": {"brand": "Hell", "flavour": "Classic", "each": 250, "per": 80, "zero": false},
+    "5999884034445": {"brand": "Hell", "flavour": "Sugarfree", "each": 250, "per": 80, "zero": true}
+  }
+}
