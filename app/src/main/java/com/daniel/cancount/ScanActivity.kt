@@ -7,7 +7,6 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.app.AlertDialog
 import android.os.SystemClock
-import android.view.HapticFeedbackConstants
 import androidx.activity.OnBackPressedCallback
 import com.google.mlkit.vision.barcode.ZoomSuggestionOptions
 import org.json.JSONArray
@@ -237,7 +236,8 @@ class ScanActivity : ComponentActivity() {
   private fun tick() {
     guide?.flash()
     // Mirrored by Bridge.look(), so this never waits for the database thread.
-    if (getSharedPreferences("w", 0).getBoolean("haptic", true)) window.decorView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    val prefs = getSharedPreferences("w", 0)
+    if (prefs.getBoolean("haptic", true)) Feedback.buzz(this, "nav", prefs.getBoolean("strong", false))
   }
 
   /* A can counts again only after it has been out of view for 1.5 s. */

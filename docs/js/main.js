@@ -29,12 +29,20 @@ function shortcut(action) {
   else if (action == "add") addMenu();
   else if (action == "pre") pwList();
 }
-// every button gets a faint tick, delete and undo a firmer one; capture phase, so stopped events still count
+// each kind of button has its own pattern; capture phase, so stopped events still count
+const buzzKind = (b) =>
+  b.id == "undo" || /^(delete|remove|undo|discard)/i.test(b.textContent.trim())
+    ? "remove"
+    : b.closest("nav, header, .tabs, .backbtn")
+      ? "nav"
+      : b.closest(".seg, .chips, .themes, #pick")
+        ? "choice"
+        : "tap";
 document.addEventListener(
   "click",
   (e) => {
     const b = e.target.closest?.("button");
-    if (b) buzz(b.id == "undo" || /^(delete|remove|undo|discard)/i.test(b.textContent.trim()) ? "remove" : "tap");
+    if (b) buzz(buzzKind(b));
   },
-  true,
+true,
 );

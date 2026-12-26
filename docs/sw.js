@@ -1,4 +1,4 @@
-const CACHE = "overchange-pwa-v8";
+const CACHE = "overchange-pwa-v9";
 const ASSETS = [
   "./",
   "./index.html",
@@ -45,7 +45,7 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   // Network first, so updates reach the phone; the saved copy is for offline use
   e.respondWith(
-    fetch(e.request).then((res) => {
+    fetch(e.request, { cache: "no-cache" }).then((res) => {
       if (res.ok && new URL(e.request.url).origin === location.origin) {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));

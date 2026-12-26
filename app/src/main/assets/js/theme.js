@@ -120,10 +120,20 @@ function lookSettings(part) {
       S.wstyle || "Solid",
     )
     );
-  if (window.ocWeb) return navigator.vibrate ? select("Haptic tick", "haptic", onOff, S.haptic === false ? "" : "1") : ""; // browsers have no pop sound; iPhone cannot vibrate
-  return select("Pop-fizz sound", "sound", onOff, S.sound === false ? "" : "1") + select("Haptic tick", "haptic", onOff, S.haptic === false ? "" : "1");
+  const strength = S.haptic === false ? "" : S.strong ? "2" : "1",
+    vibration = select("Vibration", "haptic", [["", "Off"], ["1", "Normal"], ["2", "Strong"]], strength),
+    sound = select("Pop-fizz sound", "sound", onOff, S.sound === false ? "" : "1");
+  // iPhone browsers cannot vibrate
+  return sound + (window.ocWeb && !navigator.vibrate ? "" : vibration);
 }
 function setLook(key, v) {
+  if (key == "haptic") {
+    S.haptic = !!v;
+    S.strong = v == "2";
+    keep();
+    view();
+    return buzz("log"); // a sample of the new strength
+  }
   S[key] = ["amoled", "sound", "haptic"].includes(key) ? !!v : v;
   keep();
   view();
@@ -136,6 +146,7 @@ function pushLook() {
     style: S.wstyle || "Solid",
     sound: S.sound !== false,
     haptic: S.haptic !== false,
+    strong: !!S.strong,
     colors: colors(),
     top: widgetTop(),
   });

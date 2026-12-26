@@ -127,10 +127,35 @@
     } catch { return ""; } finally { URL.revokeObjectURL(url); }
   }
 
+  /* The same metallic pop and fizz the Android app makes. */
+  let audio, fizz;
+  function popFizz() {
+    try {
+      audio ||= new (window.AudioContext || window.webkitAudioContext)();
+      audio.resume();
+      if (!fizz) {
+        const rate = audio.sampleRate;
+        fizz = audio.createBuffer(1, Math.round(rate * 0.35), rate);
+        const data = fizz.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < data.length; i++) {
+          const s = i / rate, white = Math.random() * 2 - 1;
+          const ring = (Math.sin(2 * Math.PI * 2100 * s) + 0.6 * Math.sin(2 * Math.PI * 3350 * s)) * Math.exp(-s * 55);
+          data[i] = 0.67 * (ring * 0.35 + (white - last) * 0.5 * Math.exp(-s * 9) * Math.min(1, s / 0.03) * 0.3);
+          last = white;
+        }
+      }
+      const source = audio.createBufferSource();
+      source.buffer = fizz;
+      source.connect(audio.destination);
+      source.start();
+    } catch {}
+  }
+
   async function startWebScanner(mode) {
     const overlay = document.createElement("div");
     overlay.style.cssText =
-      "position:fixed;inset:0;z-index:9999;background:#0c0e11;color:#f2f5f8;display:flex;flex-direction:column;gap:12px;padding:16px;";
+      "position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;gap:12px;padding:16px;";
 
     const title = document.createElement("div");
     title.style.cssText = "display:flex;justify-content:space-between;align-items:center;font-weight:700;";
@@ -145,12 +170,12 @@
     video.setAttribute("webkit-playsinline", "true");
     video.setAttribute("autoplay", "true");
     video.muted = true;
-    video.style.cssText = "width:100%;max-height:52vh;object-fit:cover;border-radius:16px;background:#000;";
+    video.style.cssText = "width:100%;max-height:52vh;object-fit:cover;border-radius:16px;background:#000;border:3px solid var(--a);";
 
     const canvas = document.createElement("canvas");
 
     const status = document.createElement("div");
-    status.style.cssText = "font-size:14px;color:#a5aebb;";
+    status.style.cssText = "font-size:14px;color:var(--mute);";
     status.textContent = "Starting camera...";
 
     const photoInput = document.createElement("input");
@@ -160,6 +185,7 @@
     photoInput.style.display = "none";
 
     const photoBtn = document.createElement("button");
+    photoBtn.className = "go";
     photoBtn.textContent = "Take / pick photo to scan";
 
     const manualBtn = document.createElement("button");
@@ -338,8 +364,11 @@
       } catch {}
     },
     clean() {},
-    feedback() {},
-    tick(kind) { const ms = { remove: [15, 40, 15], log: 20, badge: [15, 60, 25] }[kind]; if (ms) navigator.vibrate?.(ms); },
+    feedback(sound) { if (sound) popFizz(); },
+    tick(kind, strong) {
+      const pattern = { tap: [15], choice: [12, 40, 12], nav: [25], log: [45], remove: [40, 60, 40], badge: [30, 60, 30, 60, 70] }[kind] || [15];
+      navigator.vibrate?.(pattern.map((ms, i) => (strong && i % 2 == 0 ? Math.round(ms * 1.8) : ms)));
+    },
     lastExternal() { return ""; },
     clearLastExternal() {},
     undoExternal() {},

@@ -177,7 +177,7 @@ fun logOutside(c: Context, slot: Int, finished: () -> Unit = {}) {
         Handler(Looper.getMainLooper()).post {
           val message = app.getString(R.string.logged, logged)
           Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
-          Feedback.play(app, look.optBoolean("sound", true), look.optBoolean("haptic", true))
+          Feedback.play(app, look.optBoolean("sound", true), look.optBoolean("haptic", true), look.optBoolean("strong"), background = true)
         }
         drawWidgets(app)
         refreshTiles(app)

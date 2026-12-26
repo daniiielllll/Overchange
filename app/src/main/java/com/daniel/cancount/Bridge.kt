@@ -27,14 +27,15 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
     val o = try { JSONObject(json) } catch (e: Exception) { return }
     vm.look(json)
     a.getSharedPreferences("w", 0).edit().putString("icon", iconFor(o.optString("theme"))).putBoolean("haptic", o.optBoolean("haptic", true))
+      .putBoolean("strong", o.optBoolean("strong"))
       .putString("colors", o.optJSONObject("colors")?.toString()).apply()
     val bg = o.optJSONObject("colors")?.optString("bg") ?: return
     a.runOnUiThread { a.paintBars(bg) }
   }
   @JavascriptInterface fun screen(json: String) { a.runOnUiThread { vm.screen = json } }
   @JavascriptInterface fun savedScreen(): String = vm.screen
-  @JavascriptInterface fun feedback(sound: Boolean, haptic: Boolean) { a.runOnUiThread { Feedback.play(a, sound, haptic, a.window.decorView) } }
-  @JavascriptInterface fun tick(kind: String) { a.runOnUiThread { Feedback.tick(a.window.decorView, kind) } }
+  @JavascriptInterface fun feedback(sound: Boolean, haptic: Boolean) { a.runOnUiThread { Feedback.play(a, sound, haptic) } }
+  @JavascriptInterface fun tick(kind: String, strong: Boolean) { a.runOnUiThread { Feedback.buzz(a, kind, strong) } }
 
   @JavascriptInterface fun scan(mode: String) { a.runOnUiThread { a.scan(mode) } }
   @JavascriptInterface fun gallery() { a.runOnUiThread { a.pickPhoto() } }

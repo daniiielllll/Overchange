@@ -5,13 +5,10 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.view.HapticFeedbackConstants
-import android.view.View
 import com.daniel.cancount.calc.popFizz
 
 /* Pop-fizz and haptic tick for every log. Silent and vibrate modes mute the sound. */
@@ -21,28 +18,32 @@ object Feedback {
   private var track: AudioTrack? = null
   private val release = Runnable { track?.release(); track = null }
 
-  /** System haptics, matched to the action: "tap", "remove", "log" or "badge". Main thread only. */
-  fun tick(v: View, kind: String) {
-    val newer = Build.VERSION.SDK_INT >= 30
-    val confirm = if (newer) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
-    when (kind) {
-      "log" -> v.performHapticFeedback(confirm)
-      "remove" -> v.performHapticFeedback(if (newer) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS)
-      "badge" -> { v.performHapticFeedback(confirm); main.postDelayed({ v.performHapticFeedback(confirm) }, 140) }
-      else -> v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+  /** A distinct pattern per kind of action: "tap", "choice", "nav", "remove", "log" or "badge". */
+  @Suppress("DEPRECATION")
+  fun buzz(c: Context, kind: String, strong: Boolean, background: Boolean = false) {
+    val vibrator = c.getSystemService(Vibrator::class.java) ?: return
+    // pairs of pause and pulse, in milliseconds, with a level for each
+    val (times, levels) = when (kind) {
+      "tap" -> longArrayOf(0, 18) to intArrayOf(0, 110)
+      "choice" -> longArrayOf(0, 14, 50, 14) to intArrayOf(0, 120, 0, 120)
+      "nav" -> longArrayOf(0, 28) to intArrayOf(0, 150)
+      "remove" -> longArrayOf(0, 40, 60, 40) to intArrayOf(0, 200, 0, 200)
+      "badge" -> longArrayOf(0, 30, 60, 30, 60, 70) to intArrayOf(0, 150, 0, 190, 0, 230)
+      else -> longArrayOf(0, 45) to intArrayOf(0, 200)
     }
+    if (strong) for (i in 1 until times.size step 2) {
+      times[i] = times[i] * 8 / 5
+      levels[i] = minOf(255, levels[i] * 7 / 5)
+    }
+    val effect = VibrationEffect.createWaveform(times, levels, -1)
+    // Marked as a notification, because Android drops unmarked vibration from the background.
+    if (background) vibrator.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+    else vibrator.vibrate(effect)
   }
 
-  /** Main thread only. With no view (widgets and tiles) the vibrator is driven directly. */
-  @Suppress("DEPRECATION")
-  fun play(c: Context, sound: Boolean, haptic: Boolean, view: View? = null) {
-    if (haptic) {
-      if (view != null) tick(view, "log")
-      // Marked as a notification, because Android drops unmarked vibration from the background.
-      else c.getSystemService(Vibrator::class.java)?.vibrate(
-        VibrationEffect.createOneShot(20, 80),  // short and soft
-        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
-    }
+  /** Main thread only. Widgets and tiles log from the background. */
+  fun play(c: Context, sound: Boolean, haptic: Boolean, strong: Boolean = false, background: Boolean = false) {
+    if (haptic) buzz(c, "log", strong, background)
     if (!sound || c.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL) return
     try {
       main.removeCallbacks(release)

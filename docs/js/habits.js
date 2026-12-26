@@ -8,13 +8,13 @@ function cheer(msg) {
   cheerTimer = setTimeout(() => (el.textContent = ""), 7000);
 }
 /* One vibration per action: the strongest kind asked for during the same tap wins. */
-const BUZZ = ["tap", "remove", "log", "badge"];
+const BUZZ = ["tap", "choice", "nav", "remove", "log", "badge"];
 let buzzing = -1;
 function buzz(kind) {
   if (S.haptic === false) return;
   if (buzzing < 0)
     setTimeout(() => {
-      window.App?.tick?.(BUZZ[buzzing]);
+      if (S.haptic !== false) window.App?.tick?.(BUZZ[buzzing], !!S.strong);
       buzzing = -1;
     });
   buzzing = Math.max(buzzing, BUZZ.indexOf(kind));
