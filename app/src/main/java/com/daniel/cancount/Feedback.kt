@@ -9,6 +9,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.view.HapticFeedbackConstants
+import android.view.View
 import com.daniel.cancount.calc.popFizz
 
 /* Pop-fizz and haptic tick for every log. Silent and vibrate modes mute the sound. */
@@ -18,9 +20,21 @@ object Feedback {
   private var track: AudioTrack? = null
   private val release = Runnable { track?.release(); track = null }
 
-  /** Main thread only. */
-  fun play(c: Context, sound: Boolean, haptic: Boolean) {
-    if (haptic) c.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE))
+  /** Uses the system's own haptics, the same ones a long press gives. Main thread only. */
+  fun tick(v: View, strong: Boolean = false) {
+    v.performHapticFeedback(if (strong) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.VIRTUAL_KEY)
+  }
+
+  /** Main thread only. With no view (widgets and tiles) the vibrator is driven directly. */
+  @Suppress("DEPRECATION")
+  fun play(c: Context, sound: Boolean, haptic: Boolean, view: View? = null) {
+    if (haptic) {
+      if (view != null) tick(view, true)
+      // Marked as a notification, because Android drops unmarked vibration from the background.
+      else c.getSystemService(Vibrator::class.java)?.vibrate(
+        VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE),
+        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+    }
     if (!sound || c.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL) return
     try {
       main.removeCallbacks(release)

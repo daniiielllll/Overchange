@@ -32,7 +32,8 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
   }
   @JavascriptInterface fun screen(json: String) { a.runOnUiThread { vm.screen = json } }
   @JavascriptInterface fun savedScreen(): String = vm.screen
-  @JavascriptInterface fun feedback(sound: Boolean, haptic: Boolean) { a.runOnUiThread { Feedback.play(a, sound, haptic) } }
+  @JavascriptInterface fun feedback(sound: Boolean, haptic: Boolean) { a.runOnUiThread { Feedback.play(a, sound, haptic, a.window.decorView) } }
+  @JavascriptInterface fun tick() { a.runOnUiThread { Feedback.tick(a.window.decorView) } }
 
   @JavascriptInterface fun scan(mode: String) { a.runOnUiThread { a.scan(mode) } }
   @JavascriptInterface fun gallery() { a.runOnUiThread { a.pickPhoto() } }

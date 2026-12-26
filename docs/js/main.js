@@ -29,3 +29,9 @@ function shortcut(action) {
   else if (action == "add") addMenu();
   else if (action == "pre") pwList();
 }
+// a light tick on every button press; capture phase, so buttons that stop the event still tick
+document.addEventListener(
+  "click",
+  (e) => e.target.closest?.("button") && S.haptic !== false && window.App?.tick?.(),
+  true,
+);
