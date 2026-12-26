@@ -1,0 +1,22 @@
+<!-- Paste these two <service> entries inside <application> in app/src/main/AndroidManifest.xml -->
+<service
+    android:name=".RepeatLastTileService"
+    android:exported="true"
+    android:icon="@drawable/ic_tile_repeat_last"
+    android:label="Repeat last"
+    android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+    <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+    </intent-filter>
+</service>
+
+<service
+    android:name=".ScanCanTileService"
+    android:exported="true"
+    android:icon="@drawable/ic_tile_scan_can"
+    android:label="Scan can"
+    android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+    <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+    </intent-filter>
+</service>
