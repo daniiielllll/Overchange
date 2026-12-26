@@ -21,6 +21,14 @@ import kotlin.concurrent.thread
 
 /* Everything the page can ask Android for. Calls arrive on a background thread. */
 class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
+    /** Opens the Google sign-in page in the real browser; Google refuses WebViews. */
+    @JavascriptInterface fun openUrl(url: String) {
+        if (!url.startsWith("https://")) return
+        a.runOnUiThread {
+            runCatching { a.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+        }
+    }
+
   @JavascriptInterface fun load(): String = try { vm.load() } catch (e: Exception) { "" }
   @JavascriptInterface fun save(seq: Int, ops: String) { vm.save(ops) { ok -> a.runOnUiThread { a.js("saved", seq.toString(), if (ok) "1" else "") } } }
   @JavascriptInterface fun look(json: String) {

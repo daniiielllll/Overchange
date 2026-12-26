@@ -166,6 +166,10 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun shortcut(i: Intent) {
+    i.data?.takeIf { it.scheme == "overcharge" && it.host == "auth" }?.let { uri ->
+      i.data = null
+      uri.getQueryParameter("code")?.let { js("cloudCallback", it) }
+    }
     val action = i.getStringExtra("action") ?: return
     i.removeExtra("action")
     js("shortcut", action)

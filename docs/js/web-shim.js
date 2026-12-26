@@ -389,6 +389,7 @@
   }
 
   window.App = {
+    openUrl: (u) => (location.href = u),
     isWebShim: true,
     savedScreen() {
       try { return sessionStorage.getItem(SCREEN_KEY) || ""; } catch { return ""; }
