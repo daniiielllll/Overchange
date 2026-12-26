@@ -1,10 +1,14 @@
-const STARTER = [
-  { brand: "Red Bull", flavours: ["Original", "Watermelon", "Tropical"] },
-  { brand: "Hell", flavours: ["Classic", "Watermelon", "Apple"] },
-  { brand: "Kong Strong", flavours: ["Classic", "Tropical", "Cassis"] },
+/* Each line lists the flavour to show, then the label names that also count for it. */
+const LINES = [
+  { brand: "Hell", flavours: [["Classic", "original"], ["Strong"], ["Apple"]] },
+  {
+    brand: "Monster",
+    flavours: [["White", "ultra white"], ["Classic", "original", "green"], ["Bad Apple", "juiced bad apple"]],
+  },
+  { brand: "Red Bull", flavours: [["Original", "classic"], ["Watermelon", "red edition watermelon"], ["Zero"]] },
 ];
-const lines = () => S.lines ?? STARTER.map((x) => ({ ...x, flavours: [...x.flavours] }));
-const have = (had, brand, f) => had.has(norm(brand) + "|" + norm(f));
+const lineHas = (list, brand, names) =>
+  list.some((e) => norm(e.brand).startsWith(norm(brand)) && names.some((n) => norm(n) == norm(e.flavour)));
 function zeroStreak() {
   const g = group(
       drinks().filter((e) => e.cans),
@@ -23,6 +27,13 @@ function zeroStreak() {
   }
   return [prev && Math.round((Date.parse(day(Date.now())) - Date.parse(prev)) / 864e5) < 2 ? run : 0, best];
 }
+/* Longest run of whole days without a drink, counting the one still going. */
+function longestBreak(list) {
+  const days = [...new Set(list.map(dayOf))].sort();
+  if (!days.length) return 0;
+  days.push(day(Date.now()));
+  return Math.max(0, ...days.slice(1).map((d, i) => Math.round((Date.parse(d) - Date.parse(days[i])) / 864e5) - 1));
+}
 function valueFinds() {
   let low = null,
     finds = 0;
@@ -38,34 +49,59 @@ function valueFinds() {
   return { low, finds };
 }
 function badgeList() {
-  const had = new Set(drinks().map(fkey)),
-    n = had.size,
-    z = zeroStreak()[1],
-    v = valueFinds();
+  const list = drinks(),
+    count = (test) => list.filter(test).length,
+    hour = (e) => new Date(e.t).getHours(),
+    badge = (id, icon, name, how, have, need) => ({
+      id,
+      icon,
+      name,
+      note: need > 1 ? `${how} (${Math.min(have, need)}/${need})` : how,
+      done: have >= need,
+    });
   return [
-    ...[10, 25, 50].map((t) => ({
-      id: "u" + t,
-      name: t + " flavours",
-      note: `${Math.min(n, t)}/${t} unique`,
-      done: n >= t,
-    })),
-    ...[3, 7, 30].map((t) => ({
-      id: "z" + t,
-      name: t + " days zero sugar",
-      note: `best ${Math.min(z, t)}/${t}`,
-      done: z >= t,
-    })),
-    { id: "value", name: "Bargain hunter", note: "Beat your best price per mg", done: v.finds > 0 },
-    ...lines().map((l) => {
-      const k = l.flavours.filter((f) => have(had, l.brand, f)).length;
+    badge("night", "🦉", "Night Owl", "Log a can between midnight and 4 AM", count((e) => hour(e) < 4), 1),
+    badge("early", "🌅", "Before the Rooster", "Log a can between 4 and 7 AM", count((e) => hour(e) >= 4 && hour(e) < 7), 1),
+    badge("monday", "🗓️", "Monday Survivor", "Log a can on 4 different Mondays", new Set(list.map(dayOf).filter((d) => new Date(d + "T12:00").getDay() == 1)).size, 4),
+    badge("brands", "🧭", "Brand Tourist", "Try 5 different brands", new Set(list.map((e) => norm(e.brand).replace(/energy$/, ""))).size, 5),
+    badge("lab", "🧪", "Lab Rat", "Try 15 different flavours", new Set(list.map(fkey)).size, 15),
+    badge("loyal", "💍", "It's Official", "Log the same flavour 10 times", Math.max(0, ...Object.values(group(list, fkey)).map((l) => l.length)), 10),
+    badge("half", "✌️", "Half Measures", "Log 5 cans at 25% or 50%", count((e) => e.part && e.part <= 0.5), 5),
+    badge("pocket", "🪙", "Pocket Change", `Log a full can that cost 4 ${cur()} or less`, count((e) => e.price > 0 && e.price <= 4 && (e.part ?? 1) == 1), 1),
+    badge("fancy", "🎩", "Fancy Sip", `Log a can that cost 10 ${cur()} or more`, count((e) => e.price >= 10), 1),
+    badge("ghost", "👻", "Sugar Ghost", "7 drinking days in a row, all zero sugar", zeroStreak()[1], 7),
+    badge("break", "😴", "Who Needs It?", "3 days in a row without a drink", longestBreak(list), 3),
+    ...LINES.map((l) => {
+      const got = l.flavours.map((names) => lineHas(list, l.brand, names));
       return {
-        id: "line:" + norm(l.brand),
+        id: "set:" + norm(l.brand),
+        icon: "🏆",
         name: l.brand + " line",
-        note: l.flavours.map((f) => (have(had, l.brand, f) ? "✓ " : "○ ") + f).join(" · "),
-        done: !!l.flavours.length && k == l.flavours.length,
+        note: l.flavours.map((names, i) => (got[i] ? "✓ " : "○ ") + names[0]).join(" · "),
+        done: got.every(Boolean),
       };
     }),
   ];
+}
+/* The unlock pop-up. Several unlocks at once share one, so they never stack. */
+let partyTimer;
+function celebrate(list) {
+  document.getElementById("party")?.remove();
+  clearTimeout(partyTimer);
+  const el = document.createElement("div");
+  el.id = "party";
+  el.setAttribute("role", "status");
+  const confetti = Array.from(
+    { length: 36 },
+    (_, i) =>
+      `<i style="left:${(i * 37) % 100}%;background:${["var(--a)", "#ffd23f", "#ff5d8f", "#4cc9f0"][i % 4]};animation-delay:${(i % 12) * 0.07}s"></i>`,
+  ).join("");
+  el.innerHTML =
+    confetti +
+    `<div><small>${list.length > 1 ? list.length + " badges unlocked" : "Badge unlocked"}</small><b class="medal">${list[0].icon}</b><p>${list.map((b) => esc(b.name)).join("<br>")}</p><small>Tap to close</small></div>`;
+  el.onclick = () => el.remove();
+  document.body.appendChild(el);
+  partyTimer = setTimeout(() => el.remove(), 4500);
 }
 let lastLow = null;
 function checkBadges() {
@@ -80,47 +116,25 @@ function checkBadges() {
   for (const b of fresh) S.badges[b.id] = Date.now();
   if (first || fresh.length) keep();
   if (first) return;
-  const msg = [...fresh.map((b) => "Badge unlocked: " + b.name), ...(better ? ["New best price per mg"] : [])].join(
-    " · ",
-  );
-  if (msg) cheer(msg);
+  if (fresh.length) celebrate(fresh);
+  if (better) cheer("New best price per mg");
 }
 function badgeView() {
-  const l = badgeList(),
+  const l = badgeList().map((b) => ({ ...b, on: b.done || !!S.badges?.[b.id] })),
+    n = l.filter((b) => b.on).length,
     v = valueFinds().low;
   return (
     backBtn("Today") +
     "<h2>Badges</h2>" +
+    `<div class="card tally"><b>${n}</b> of ${l.length} unlocked<div class="bar"><i style="width:${(n / l.length) * 100}%"></i></div></div>` +
     l
-      .map((b) => {
-        const on = b.done || S.badges?.[b.id];
-        return `<div class="item badge ${on ? "got" : ""}"><span style="flex:1"><b>${esc(b.name)}</b><br><small>${esc(b.note)}</small></span><b>${on ? "Unlocked" : "Locked"}</b></div>`;
-      })
+      .map(
+        (b) =>
+          `<div class="item badge ${b.on ? "got" : ""}"><span class="icon">${b.icon}</span><span style="flex:1"><b>${esc(b.name)}</b><br><small>${esc(b.note)}</small></span><b>${b.on ? "Unlocked" : "Locked"}</b></div>`,
+      )
       .join("") +
     (v
       ? `<div class="card">${row("Best value", (v.v * 100).toFixed(2) + " " + cur() + " per 100 mg") + row("Drink", esc(v.e.brand + " " + v.e.flavour))}</div>`
-      : "") +
-    `<h2>Brand lines</h2><p><small>Set which flavours make a line complete. Leave flavours empty to remove a line.</small></p><label>Brand<input id="lb"></label><label>Flavours, separated by commas<input id="lf"></label><p><button class="go" onclick="saveLine()">Save line</button></p>` +
-    lines()
-      .map((x, i) => `<button onclick="editLine(${i})">Edit ${esc(x.brand)}</button>`)
-      .join("")
+      : "")
   );
-}
-function editLine(i) {
-  const l = lines()[i];
-  $("lb").value = l.brand;
-  $("lf").value = l.flavours.join(", ");
-}
-function saveLine() {
-  const brand = val("lb"),
-    flavours = val("lf")
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean);
-  if (!brand) return note("Type the brand.");
-  S.lines = lines().filter((x) => norm(x.brand) != norm(brand));
-  if (flavours.length) S.lines.push({ brand, flavours });
-  else delete S.badges?.["line:" + norm(brand)];
-  keep();
-  view();
 }

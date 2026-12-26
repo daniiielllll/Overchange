@@ -646,3 +646,11 @@ label .picked{display:block;width:100%;margin:4px 0;text-align:left}.back .picke
 #pick button{display:block;width:100%;margin:6px 0;padding:14px;border-radius:99px;box-shadow:none}
 /* wide screens: keep the phone-sized column in the middle */
 @media (min-width:700px){body{max-width:560px;margin:0 auto}#sheet>*,nav,#cheer{max-width:560px;margin-left:auto;margin-right:auto}}
+.badge .icon{font-size:28px}.badge:not(.got) .icon{filter:grayscale(1);opacity:.45}
+.tally{text-align:center}.tally b{font-size:34px;color:var(--a)}.bar{height:8px;margin-top:8px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--a)}
+#party{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;overflow:hidden;background:#000b}
+#party>div{min-width:220px;padding:24px;text-align:center;border:2px solid var(--a);border-radius:24px;background:var(--card);color:var(--fg);animation:party-in .5s cubic-bezier(.3,1.6,.5,1)}
+#party .medal{display:block;font-size:80px;line-height:1.3;animation:party-spin .8s .15s cubic-bezier(.3,1.4,.5,1) backwards}#party p{font-size:22px;font-weight:700}
+#party>i{position:absolute;top:-16px;width:9px;height:15px;border-radius:2px;animation:party-fall 2.4s ease-in both}
+@keyframes party-in{from{opacity:0;transform:scale(.5)}}@keyframes party-spin{from{transform:scale(0) rotate(-180deg)}}@keyframes party-fall{to{transform:translateY(110vh) rotate(720deg)}}
+.still #party>i{display:none}@media(prefers-reduced-motion:reduce){#party>i{display:none}}

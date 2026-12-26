@@ -137,10 +137,66 @@ function pushLook() {
     sound: S.sound !== false,
     haptic: S.haptic !== false,
     colors: colors(),
-    top: top3(),
+    top: widgetTop(),
   });
   if (look != lastLook && window.App?.look) {
     lastLook = look;
     App.look(look);
   }
+}
+/* Widget buttons: a chosen drink per button, or automatic (most logged, then starters). */
+const WIDGET_STARTERS = [["Original", "Red Bull"], ["Tropical", "Red Bull"], ["Apple", "Hell"]].map(([flavour, brand]) => ({ brand, flavour, each: 250, per: 80, price: 0 }));
+const sameCan = (a, b) => norm(a.brand) == norm(b.brand) && norm(a.flavour) == norm(b.flavour);
+const pins = () => [0, 1, 2].map((i) => S.pins?.[i] || null);
+/* Always three, so a chosen drink stays on its own button. */
+function widgetTop() {
+  const chosen = pins(),
+    taken = chosen.filter(Boolean),
+    spare = [...top3(), ...WIDGET_STARTERS].filter((d, i, all) => !taken.some((p) => sameCan(p, d)) && all.findIndex((x) => sameCan(x, d)) == i);
+  return chosen.map((p) => p || spare.shift());
+}
+function widgetSettings() {
+  if (window.ocWeb) return "";
+  const now = widgetTop(),
+    chosen = pins();
+  return (
+    "<h2>Widget buttons</h2><p><small>Tap a button to choose its drink.</small></p>" +
+    now.map((d, i) => `<button style="display:block;width:100%" onclick="editPin(${i})">Button ${i + 1}: ${esc(d.brand + " " + d.flavour)}${chosen[i] ? "" : " (automatic)"}</button>`).join("")
+  );
+}
+/* Your own drinks first, then the built-in list; one entry per name and size. */
+let pinChoices = [];
+function editPin(i) {
+  const all = [...drinks().map(template).reverse(), ...Object.values(catalog()).map((d) => ({ ...d, price: 0 }))];
+  pinChoices = Object.values(Object.fromEntries(all.reverse().map((d) => [norm(d.brand) + "|" + norm(d.flavour) + "|" + d.each, d]))).sort((a, b) =>
+    (a.brand + a.flavour).localeCompare(b.brand + b.flavour),
+  );
+  const d = widgetTop()[i],
+    field = (id, label, value, mode = "text") => `<label>${label}<input id="${id}" inputmode="${mode}" value="${esc(value)}"></label>`;
+  sheet(
+    `<p><b>Button ${i + 1}</b></p><label>Pick a drink<select onchange="fillPin(this.value)"><option value="">Choose one, or type below</option>${pinChoices.map((c, n) => `<option value="${n}">${esc(`${c.brand} ${c.flavour} · ${c.each} ml`)}</option>`).join("")}</select></label>` +
+      field("pb", "Brand", d.brand) + field("pf", "Flavour", d.flavour) + field("pe", "ml per can", d.each, "numeric") + field("pm", "mg caffeine per can", d.per, "decimal") + field("pp", "Price per can", d.price || "", "decimal") +
+      `<button class="go" onclick="savePin(${i})">Save</button><button onclick="setPin(${i},null)">Use automatic</button><button onclick="shut()">Cancel</button>`,
+  );
+}
+function fillPin(n) {
+  const d = pinChoices[n];
+  if (n === "" || !d) return;
+  for (const [id, value] of [["pb", d.brand], ["pf", d.flavour], ["pe", d.each], ["pm", d.per], ["pp", d.price || ""]]) $(id).value = value;
+}
+function savePin(i) {
+  const brand = val("pb"),
+    flavour = val("pf"),
+    each = num("pe"),
+    per = num("pm");
+  if (!brand || !each || !per) return note("Add the brand, can size and caffeine.");
+  const known = pinChoices.find((c) => sameCan(c, { brand, flavour }) && c.each == each);
+  setPin(i, { brand, flavour, each, per, price: num("pp"), zero: known?.zero ?? (diet(flavour) ? true : null), code: known?.code });
+}
+function setPin(i, drink) {
+  S.pins = pins();
+  S.pins[i] = drink;
+  keep();
+  shut();
+  view();
 }
