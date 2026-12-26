@@ -665,3 +665,44 @@ body{padding-bottom:calc(136px + env(safe-area-inset-bottom,0px))}#a{background:
 .themes .logs.clear{padding:5px;border-radius:12px;background:repeating-conic-gradient(#8884 0 25%,#8881 0 50%) 0 0/14px 14px}
 .dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;border:1px solid var(--mute)}
 .swatch{height:48px;border-radius:14px;border:1px solid var(--mute)}
+.badge:not(.got){opacity:1;color:var(--fg)}.badge:not(.got) small{color:var(--fg)}.badge:not(.got) .icon{filter:grayscale(1);opacity:.85}
+.still #party *{animation:none}
+
+/* 7A/7B/7C: locked badge contrast, tier accents, progress bar & toast motion rules */
+.badge .meta { flex: 1; min-width: 0; }
+.badge .bar { height: 5px; margin-top: 7px; background: color-mix(in srgb, var(--fg) 18%, transparent); }
+.badge:not(.got) {
+  opacity: 1;
+  color: var(--fg);
+  border: 1.5px dashed color-mix(in srgb, var(--fg) 42%, transparent);
+}
+.badge:not(.got) small { color: var(--fg); opacity: 1; }
+.badge:not(.got) .icon { filter: grayscale(1); opacity: 0.92; }
+.badge:not(.got) .state {
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  padding: 5px 11px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.badge.got.t1 { border-color: #cd7f32; }
+.badge.got.t2 { border-color: #9aa3b2; }
+.badge.got.t3 { border-color: #d4a017; }
+.badge.got.t4 { border-color: #22d3ee; }
+.badge.got.t1 .bar i { background: #cd7f32; }
+.badge.got.t2 .bar i { background: #9aa3b2; }
+.badge.got.t3 .bar i { background: #d4a017; }
+.badge.got.t4 .bar i { background: #22d3ee; }
+#party .medal.multi { font-size: 48px; line-height: 1.25; }
+#party.still, #party.still *, #party.still > i, .still #party, .still #party *, .still #party > i {
+  animation: none !important;
+  transition: none !important;
+}
+#party.still > i { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #party, #party *, #party > i { animation: none !important; transition: none !important; }
+  #party > i { display: none; }
+}
