@@ -59,25 +59,25 @@ function isFullCan(e) {
 }
 /* One spelling per brand and flavour, so "Hell 20th Anniversary" still counts as Hell. */
 const KNOWN_BRANDS = { "red bull": "redbull", redbull: "redbull", monster: "monster", hell: "hell", kong: "kong", burn: "burn", rockstar: "rockstar" };
-const words = (t) => fold(String(t ?? "")).replace(/[^a-z0-9]+/g, " ").trim();
+const badgeWords = (t) => fold(String(t ?? "")).replace(/[^a-z0-9]+/g, " ").trim();
 function brandKey(b) {
-  const w = words(b) + " ",
+  const w = badgeWords(b) + " ",
     hit = Object.keys(KNOWN_BRANDS).find((k) => w.startsWith(k + " "));
   return hit ? KNOWN_BRANDS[hit] : norm(w.replace(/\b(energy|drink)\b/g, ""));
 }
 const flavourKey = (f) =>
-  norm(words(f).replace(/\b(\d+(st|nd|rd|th)?|anniversary|aniversar[ae]?|limited|limitat[ae]?|edition|editie)\b/g, ""));
+  norm(badgeWords(f).replace(/\b(\d+(st|nd|rd|th)?|anniversary|aniversar[ae]?|limited|limitat[ae]?|edition|editie)\b/g, ""));
 const bfKey = (e) => brandKey(e.brand) + "|" + flavourKey(e.flavour);
 const lineHas = (list, brand, names) => {
   const bk = brandKey(brand);
   return list.some((e) => {
     if (brandKey(e.brand) !== bk) return false;
     const fk = flavourKey(e.flavour),
-      fw = words(e.flavour);
+      fw = badgeWords(e.flavour);
     return names.some((n) => {
       if (!diet(n) && diet(e.flavour)) return false;
       const nk = flavourKey(n);
-      return (fk && nk && fk === nk) || has(fw, words(n));
+      return (fk && nk && fk === nk) || has(fw, badgeWords(n));
     });
   });
 };

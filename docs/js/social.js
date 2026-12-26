@@ -233,7 +233,7 @@ const FRIEND_PREFIX = "OCF2:",
   FRIEND_ID = /^[\w-]{1,64}$/,
   CODE_LIMIT = 1200; // keeps the QR readable from another phone's screen
 function myProfile() {
-  if (!FRIEND_ID.test(S.me?.id)) {
+  if (!S.me?.id || !FRIEND_ID.test(S.me.id)) {
     S.me = { id: randomId(), name: "" };
     keep();
   }
