@@ -20,7 +20,7 @@ object Feedback {
 
   /** Main thread only. */
   fun play(c: Context, sound: Boolean, haptic: Boolean) {
-    if (haptic) c.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE))
+    if (haptic) c.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE))
     if (!sound || c.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL) return
     try {
       main.removeCallbacks(release)

@@ -1,6 +1,7 @@
 /* Browser / iOS PWA compatibility shim for Overchange when Android window.App is absent. */
 (function () {
   if (window.App) return;
+  window.ocWeb = true;
 
   const SCREEN_KEY = "overchange_web_screen_v1";
   const AUTO_KEY = "overchange_web_autobackup_v1";
@@ -337,6 +338,7 @@
       } catch {}
     },
     clean() {},
+    feedback(sound, haptic) { if (haptic) navigator.vibrate?.(45); },
     lastExternal() { return ""; },
     clearLastExternal() {},
     undoExternal() {},

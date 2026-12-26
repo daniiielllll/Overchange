@@ -75,12 +75,11 @@ function applyTheme() {
 function setTheme(n) {
   S.theme = n;
   keep();
-  go("Today");
-  scrollTo(0, 0);
+  view();
 }
 function themeList() {
   return (
-    '<h2>Themes</h2><div class="themes">' +
+    '<div class="themes">' +
     Object.entries(THEMES)
       .map(([n, c]) => {
         const box = `background:#${c[1]}`;
@@ -90,14 +89,15 @@ function themeList() {
     "</div>"
   );
 }
-function lookSettings() {
+function lookSettings(part) {
   const select = (label, key, options, current) =>
       `<label>${label}<select onchange="setLook('${key}',this.value)">${options.map(([v, n]) => `<option value="${v}" ${v == current ? "selected" : ""}>${n}</option>`).join("")}</select></label>`,
     onOff = [
       ["1", "On"],
       ["", "Off"],
     ];
-  return (
+  if (part == "look")
+    return (
     select(
       "AMOLED black",
       "amoled",
@@ -118,10 +118,10 @@ function lookSettings() {
       "wstyle",
       ["Solid", "Outline", "Clear"].map((n) => [n, n]),
       S.wstyle || "Solid",
-    ) +
-    select("Pop-fizz sound", "sound", onOff, S.sound === false ? "" : "1") +
-    select("Haptic tick", "haptic", onOff, S.haptic === false ? "" : "1")
-  );
+    )
+    );
+  if (window.ocWeb) return navigator.vibrate ? select("Haptic tick", "haptic", onOff, S.haptic === false ? "" : "1") : ""; // browsers have no pop sound; iPhone cannot vibrate
+  return select("Pop-fizz sound", "sound", onOff, S.sound === false ? "" : "1") + select("Haptic tick", "haptic", onOff, S.haptic === false ? "" : "1");
 }
 function setLook(key, v) {
   S[key] = ["amoled", "sound", "haptic"].includes(key) ? !!v : v;

@@ -148,6 +148,30 @@ const items = (l) =>
         `<div class="item"><i class="stripe" style="background:hsl(${hue(e.flavour)} 90% 62%)"></i>${e.photo ? `<img loading="lazy" decoding="async" alt="" src="${esc(e.photo)}">` : ""}<span style="flex:1">${esc(e.brand)} ${esc(e.flavour)}<br><small>${dayOf(e)}, ${Math.round(e.mg)} mg caffeine${e.part < 1 ? ", " + e.part * 100 + "%" : ""}${e.tag ? ", " + TAGS[e.tag] : ""}</small></span><button onclick="open_(S.log.find(x=>x.t==${e.t}))">Edit</button></div>`,
     )
     .join("");
+/* Settings, split into three tabs. */
+let setTab = "General";
+function settingsView() {
+  const tabs = `<div class="chips">${["General", "Themes", "Updates"].map((t) => `<button class="${t == setTab ? "go" : ""}" onclick="setTab='${t}';view()">${t}</button>`).join("")}</div>`;
+  const general = () =>
+    `<label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}<label>Online barcode lookup<select onchange="S.offline=this.value=='Off';keep()"><option>On</option><option ${S.offline ? "selected" : ""}>Off</option></select></label><p><small>Your saved cans and a built-in list are checked first, without internet. With this on, other barcodes are looked up on Open Food Facts (ODbL). Only the barcode is sent, and the answer is kept on this phone for up to a week.</small></p><h2>Backup</h2>${autoPanel()}<button onclick="App.export(JSON.stringify(S))">Export backup (ZIP)</button><button onclick="App.exportCsv(toCsv())">Export CSV</button><button onclick="App.restore()">Import</button><p><small>The ZIP is the full backup, photos included. CSV holds the drink history only.</small></p>`;
+  const themes = () =>
+    `${lookSettings("look")}<label>Animations<select onchange="S.still=this.value=='Off';keep();view()"><option>On</option><option ${S.still ? "selected" : ""}>Off</option></select></label>` + themeList();
+  const updates = () =>
+    `<h2>Quick Settings tiles</h2><p><small>Edit your Quick Settings and drag in Repeat last and Scan can.</small></p><h2>Features</h2>` +
+      [
+        "Live barcode scanner and label matching",
+        "AMOLED black and accent colours",
+        "Partial cans and Undo",
+        "Widget and Quick Settings tiles",
+        "Badges",
+        "ZIP and CSV backup",
+        "Recap cards and offline friend compare",
+      ]
+        .map((x) => row(x, ""))
+        .join("") +
+    `<h2>What’s new</h2><p><b>Version 4.5</b><br>Settings are split into General, Themes and Updates.</p><p><b>Version 4.4</b><br>Two Quick Settings tiles: Repeat last and Scan can. Better scanning and friend codes on iPhone.</p><p><b>Version 4.3</b><br>Widgets always show three quick-log buttons, with a cleaner layout. A built-in barcode list works offline.</p><p><b>Version 4.2</b><br>Fresher look and widgets, widget previews, swipe to dismiss Undo, and fewer interruptions.</p><p><b>Version 4.1</b><br>Voltlog is now Overcharge. Fixes for scanning during a backup, haul mode, widget Undo and label reading.</p><p><b>Version 4.0</b><br>Barcode check digits, faster rescans of saved cans, compressed friend-compare codes that fit more flavours, ZIP backups with photos, Undo for widget and tile logs, app shortcuts, haul mode, pinch and auto zoom, and weekly auto-backup.</p><p><b>Version 3.3</b><br>Safer database storage, three widget sizes and styles that follow your theme, occasion tags, AMOLED black, accent colours, pop-fizz and haptics.<br><br><b>Version 3.2</b><br>Live scanner with barcode lookup, 25/50/100% logging, one-tap widget and tiles, badges, CSV, new recap card and friend compare.<br><br><b>Version 3.1</b><br>Themed widget and app icon, flip cards, Undo, hold Add can to repeat, history search, month comparison and price trend.<br><br><b>Version 3.0</b><br>Themes moved into Settings, calmer corners and cleaner Collection buttons.<br><br><b>Version 2.9</b><br>Barcode scanning, home screen widget, Wrapped images, days off, flavour details and monthly calendar totals.</p>`;
+  return backBtn("Today") + "<h2>Settings</h2>" + tabs + (setTab == "Themes" ? themes() : setTab == "Updates" ? updates() : general());
+}
 function view() {
   const screen = form ? "form" : tab,
     TABS = ["Today", "Calendar", "Records", "Wrapped", "Collection"],
@@ -167,23 +191,7 @@ function view() {
       `<div class="card hero"><small>Caffeine today</small><h1>${mg} mg</h1><div class="stats"><div><b>${fmt(sum(today, "cans"))}</b><small>cans</small></div><div><b>${sum(today, "ml")} ml</b><small>quantity</small></div></div></div><div class="card">${FLAME} <b>${run} day streak</b> · best ${max}<br>${MOON} <b>${daysOff()}</b> days off this month</div>${recent()}` +
       `<div class="card">${row("Spent today", sum(today, "cost").toFixed(2) + " " + cur())}</div>`;
   } else if (tab == "Badges") h = badgeView();
-  else if (tab == "Themes") h = backBtn("Settings") + themeList();
-  else if (tab == "Settings")
-    h =
-      backBtn("Today") +
-      `<h2>Settings</h2><p><button onclick="go('Themes')">Themes: ${esc(S.theme || "Frost White")} ›</button></p>${lookSettings()}<label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p><label>Animations<select onchange="S.still=this.value=='Off';keep();view()"><option>On</option><option ${S.still ? "selected" : ""}>Off</option></select></label><label>Online barcode lookup<select onchange="S.offline=this.value=='Off';keep()"><option>On</option><option ${S.offline ? "selected" : ""}>Off</option></select></label><p><small>Your saved cans and a built-in list are checked first, without internet. With this on, other barcodes are looked up on Open Food Facts (ODbL). Only the barcode is sent, and the answer is kept on this phone for up to a week.</small></p><h2>Quick Settings tiles</h2><p><small>Pull down Quick Settings, edit the tiles, and drag in Overcharge #1, #2 and #3. They log your three most used flavours.</small></p><h2>Backup</h2>${autoPanel()}<button onclick="App.export(JSON.stringify(S))">Export backup (ZIP)</button><button onclick="App.exportCsv(toCsv())">Export CSV</button><button onclick="App.restore()">Import</button><p><small>The ZIP is the full backup, photos included. CSV holds the drink history only.</small></p><h2>Features</h2>` +
-      [
-        "Live barcode scanner and label matching",
-        "AMOLED black and accent colours",
-        "Partial cans and Undo",
-        "Widget and Quick Settings tiles",
-        "Badges",
-        "ZIP and CSV backup",
-        "Recap cards and offline friend compare",
-      ]
-        .map((x) => row(x, ""))
-        .join("") +
-      `<h2>What’s new</h2><p><b>Version 4.3</b><br>Widgets always show three quick-log buttons, with a cleaner layout. A built-in barcode list works offline.</p><p><b>Version 4.2</b><br>Fresher look and widgets, widget previews, swipe to dismiss Undo, and fewer interruptions.</p><p><b>Version 4.1</b><br>Voltlog is now Overcharge. Fixes for scanning during a backup, haul mode, widget Undo and label reading.</p><p><b>Version 4.0</b><br>Barcode check digits, faster rescans of saved cans, compressed friend-compare codes that fit more flavours, ZIP backups with photos, Undo for widget and tile logs, app shortcuts, haul mode, pinch and auto zoom, and weekly auto-backup.</p><p><b>Version 3.3</b><br>Safer database storage, three widget sizes and styles that follow your theme, occasion tags, AMOLED black, accent colours, pop-fizz and haptics.<br><br><b>Version 3.2</b><br>Live scanner with barcode lookup, 25/50/100% logging, one-tap widget and tiles, badges, CSV, new recap card and friend compare.<br><br><b>Version 3.1</b><br>Themed widget and app icon, flip cards, Undo, hold Add can to repeat, history search, month comparison and price trend.<br><br><b>Version 3.0</b><br>Themes moved into Settings, calmer corners and cleaner Collection buttons.<br><br><b>Version 2.9</b><br>Barcode scanning, home screen widget, Wrapped images, days off, flavour details and monthly calendar totals.</p>`;
+  else if (tab == "Settings" || tab == "Themes") h = settingsView();
   else if (tab == "Calendar") {
     const d = P,
       m = day(d).slice(0, 8),
