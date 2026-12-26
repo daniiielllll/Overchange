@@ -364,6 +364,7 @@ function sheet(h) {
   $("sheet").innerHTML = "<div>" + h + "</div>";
 }
 function shut() {
+  window.stopFriends?.();
   yes = null;
   $("sheet").innerHTML = "";
 }

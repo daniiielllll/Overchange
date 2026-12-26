@@ -743,3 +743,28 @@ label.sw input{min-height:0;height:26px;min-width:44px}
 #pick .cal .calgrid button.go{background:var(--a);color:var(--on);opacity:1}
 .calfoot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #pick .cal .calfoot button{margin:0;padding:0;height:44px}
+
+.md button{margin:0;min-height:40px;padding:8px 14px;border-radius:99px;font-weight:500;box-shadow:none}
+.md button.go{background:var(--a);color:var(--on);border-color:transparent}
+.md button.wide{display:block;width:100%;margin:8px 0}
+.md button.ib{background:none;border-color:transparent;min-width:40px;padding:8px}
+.md button.danger{background:none;border-color:transparent;color:var(--a);margin-top:16px}
+.md input{margin:4px 0 0;width:100%;font-weight:400}
+.mhead{display:flex;align-items:center;gap:4px;margin-bottom:8px}.mhead h2{flex:1;margin:0;font-weight:800;text-align:left}
+#frr span{display:inline-block;font-size:20px}#frr.spin span{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ping{position:relative;margin:0 0 12px;padding:12px;border-radius:16px;border-left:4px solid var(--a);background:color-mix(in srgb,var(--a) 12%,var(--card))}
+.ping p{margin:0 44px 10px 0}.md .ping button.x{position:absolute;top:4px;right:4px}
+.replies,.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.addrow{display:flex;gap:8px;margin:0 0 12px}.md .addrow input{flex:1;min-width:0;margin:0;font-family:monospace}
+.frow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;padding:8px 10px;border-radius:16px;background:var(--soft)}
+.who{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;overflow-wrap:anywhere}.who small{display:block;opacity:.65}
+.who i{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--a);color:var(--on);font-style:normal}
+.who i svg{width:18px;height:18px}.acts{flex:none}
+.md button.del:hover,.md button.del:active{color:var(--a);background:color-mix(in srgb,var(--a) 16%,transparent)}
+.md button.codepill{display:flex;justify-content:space-between;align-items:center;width:100%;margin:10px 0;padding:10px 16px;border-radius:14px}
+.codepill code{font-family:monospace;font-size:18px;letter-spacing:1px}
+.md hr{border:0;border-top:1px solid var(--line);margin:14px 0 6px}
+#pick>div>div.conf{padding:18px;-webkit-mask-image:none;mask-image:none}
+#pick .conf .two button{margin:0;padding:8px}
+@media (prefers-reduced-motion:reduce){#frr.spin span{animation:none;opacity:.5}}

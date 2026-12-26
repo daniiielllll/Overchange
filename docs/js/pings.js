@@ -29,34 +29,81 @@ function acctMenu() {
   const n = unread();
   sheet(`<button onclick="shut();onlineSheet()">${L("Account", "Cont")}</button><button onclick="liveFriends()">${L("Friends", "Prieteni")}${n ? ` (${n})` : ""}</button>`);
 }
+function stopFriends() {
+  clearInterval(pingTimer);
+  stopLive();
+}
+let refreshRun;
+/* Fetches in the background and patches only what changed, so the modal never flashes. */
+const refreshFriends = (manual) =>
+  (refreshRun ||= (async () => {
+    $("frr")?.classList.add("spin");
+    try {
+      await loadPings();
+      if (manual) await pushSnapshot().then(pullFriends);
+      else await pollFriends();
+    } catch (e) {
+      if (manual) fail(e);
+    }
+    patchFriends();
+    $("frr")?.classList.remove("spin");
+  })().finally(() => (refreshRun = null)));
 async function liveFriends() {
   if (!cloudState().session) return onlineSheet();
-  drawFriends();
-  await loadPings();
-  if ($("fr")) drawFriends();
-  startLive();
-  clearInterval(pingTimer);
-  pingTimer = setInterval(async () => {
-    if (!$("fr")) return clearInterval(pingTimer), stopLive();
+  if (!$("fr")) drawFriends();
+  stopFriends();
+  pingTimer = setInterval(() => {
+    if (!$("fr")) return stopFriends();
+    if (document.hidden) return;
     startLive();
-    await loadPings();
-    if ($("fr") && !$("occ").value) drawFriends();
-  }, 15000);
+    refreshFriends();
+  }, 5000);
+  startLive();
+  await refreshRun;
+  await refreshFriends();
 }
+const TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
 function drawFriends() {
+  sheet(
+    `<div id="fr" class="md">${modalHead(L("Friends", "Prieteni"), `<button id="frr" class="ib" aria-label="${L("Refresh", "Reîmprospătează")}" onclick="refreshFriends(true)"><span>↻</span></button>`)}` +
+      `<div id="frin"></div><div class="addrow"><input id="occ" placeholder="OVC-XXXX" aria-label="${L("Add friend by code", "Adaugă prieten după cod")}" autocapitalize="characters"><button class="go" onclick="addFromRow()">${L("Add", "Adaugă")}</button></div><div id="frlist"></div></div>`,
+  );
+  patchFriends();
+}
+function patch(id, html) {
+  const el = $(id);
+  if (el && el._html !== html) el.innerHTML = el._html = html;
+}
+function patchFriends() {
+  if (!$("fr")) return;
   const list = cloudState().list || [],
     name = (id) => esc(list.find((f) => f.id == id)?.name || "Friend"),
-    btn = (t, fn) => `<button onclick="${fn}">${t}</button>`;
-  const inbox = incoming().map((p) => `<div class="card">${p.flavour_name ? pingArt(p) : ""}<b>${name(p.sender_id)}</b>: ${esc(what(p))}${p.rating ? ` · ★ ${esc(p.rating)}` : ""}${p.price ? ` · ${esc(p.price)} ${esc(p.currency)}` : ""}${p.note ? `<br><small>${esc(p.note)}</small>` : ""}<br>${PING[p.kind][2].map((r) => btn(replyWord(r), `answerPing('${p.id}','${r}')`)).join("")}${p.flavour_name ? btn(L("Add to To try", "Adaugă la De încercat"), `tryPing('${p.id}')`) : ""}${btn(L("Dismiss", "Ascunde"), `answerPing('${p.id}')`)}</div>`).join("");
+    btn = (t, fn, cls = "", label = "") => `<button class="${cls}"${label ? ` aria-label="${label}"` : ""} onclick="${fn}">${t}</button>`;
+  const look = (r) => (r == "no" ? "ib" : r == "later" || r == "want_to_try" ? "" : "go");
+  const inbox = incoming().map((p) => `<div class="ping">${btn("✕", `answerPing('${p.id}')`, "ib x", L("Dismiss", "Ascunde"))}${p.flavour_name ? pingArt(p) : ""}<p><b>${name(p.sender_id)}</b>: ${esc(what(p))}${p.rating ? ` · ★ ${esc(p.rating)}` : ""}${p.price ? ` · ${esc(p.price)} ${esc(p.currency)}` : ""}${p.note ? `<br><small>${esc(p.note)}</small>` : ""}</p><div class="replies">${PING[p.kind][2].map((r) => btn(replyWord(r), `answerPing('${p.id}','${r}')`, look(r))).join("")}${p.flavour_name ? btn(L("Add to To try", "Adaugă la De încercat"), `tryPing('${p.id}')`) : ""}</div></div>`).join("");
   const sent = pings.filter((p) => p.sender_id == me && p.reply).map((p) => `<p><small>${name(p.recipient_id)}: ${replyWord(p.reply)} · ${esc(what(p))}</small></p>`).join("");
   const rows = list.map((f) => {
-    const id = esc(f.id), pair = esc(f.pair);
-    if (f.status == "accepted") return `<p><b onclick="showFriend('${CLOUD_PRE + id}')">${name(f.id)}</b> ${btn("Ping", `pingPick('${id}')`)}${btn(L("Remove", "Șterge"), `friendAct('${pair}',false)`)}</p>`;
-    return `<p><b>${name(f.id)}</b> ${f.mine ? L("Request sent", "Cerere trimisă") : btn(L("Accept", "Acceptă"), `friendAct('${pair}',true)`)}${btn(f.mine ? L("Cancel", "Anulează") : L("Decline", "Refuză"), `friendAct('${pair}',false)`)}</p>`;
+    const id = esc(f.id), pair = esc(f.pair), friend = f.status == "accepted";
+    const actions = friend
+      ? btn("Ping", `pingPick('${id}')`) + btn(TRASH, `removeFriend('${pair}')`, "ib del", L("Remove", "Șterge"))
+      : (f.mine ? "" : btn(L("Accept", "Acceptă"), `friendAct('${pair}',true)`)) + btn(f.mine ? L("Cancel", "Anulează") : L("Decline", "Refuză"), `friendAct('${pair}',false)`, "ib");
+    return `<div class="frow"><div class="who"${friend ? ` onclick="showFriend('${CLOUD_PRE + id}')"` : ""}><i>${initial(f.name)}</i><span>${name(f.id)}${!friend && f.mine ? `<small>${L("Request sent", "Cerere trimisă")}</small>` : ""}</span></div><div class="acts">${actions}</div></div>`;
   }).join("");
-  sheet(`<div id="fr"><h2>${L("Friends", "Prieteni")}</h2>${inbox}${sent}<label>${L("Add friend by code", "Adaugă prieten după cod")}<input id="occ" placeholder="OVC-XXXX"></label>${btn(L("Add", "Adaugă"), "addFriend().then(liveFriends)")}${rows}${btn(L("Refresh", "Reîmprospătează"), "syncNow(true).then(liveFriends)")}</div>`);
+  patch("frin", inbox + sent);
+  patch("frlist", rows);
 }
 const friendAct = (pair, ok) => answerFriend(pair, ok).then(liveFriends);
+function removeFriend(pair) {
+  const who = (cloudState().list || []).find((f) => f.pair == pair)?.name || "Friend";
+  confirmBox(L(`Remove ${who} from friends?`, `Ștergi pe ${who} din prieteni?`), L("Remove", "Șterge"), () => friendAct(pair, false));
+}
+async function addFromRow() {
+  const input = $("occ"),
+    before = (cloudState().list || []).length;
+  await addFriend();
+  if ((cloudState().list || []).length > before) input.value = "";
+  patchFriends();
+}
 function pingPick(to) {
   sheet(`<h2>Ping</h2><label>${L("Note (optional)", "Notă (opțional)")}<input id="pn" maxlength="100"></label>` +
     Object.keys(PING).map((k) => `<button onclick="pingFlavour('${esc(to)}','${k}')">${L(PING[k][0], PING[k][1])}</button>`).join(""));
@@ -133,8 +180,10 @@ async function startLive() {
 let pingPull = null;
 document.addEventListener("touchstart", (e) => (pingPull = $("fr") && !e.target.closest("#sheet > div")?.scrollTop ? e.touches[0].clientY : null), { passive: true });
 document.addEventListener("touchend", (e) => {
-  if (pingPull != null && e.changedTouches[0].clientY - pingPull > 110) syncNow(true).then(liveFriends);
+  if (pingPull != null && e.changedTouches[0].clientY - pingPull > 110) refreshFriends(true);
   pingPull = null;
 });
 addEventListener("load", loadPings);
-addEventListener("visibilitychange", () => document.hidden || loadPings());
+const wake = () => document.hidden || ($("fr") ? refreshFriends() : loadPings());
+addEventListener("visibilitychange", wake);
+addEventListener("focus", wake);

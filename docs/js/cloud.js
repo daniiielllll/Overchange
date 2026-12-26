@@ -115,8 +115,9 @@ async function signOut() {
   if (token) await api("/auth/v1/logout?scope=local", { method: "POST", token }).catch(() => {});
 }
 function deleteAccount() {
-  ask(
-    "Delete your online account? Your drinks on this device stay.",
+  confirmBox(
+    L("Delete your account? This will permanently remove your account, friend code, and synced data. It cannot be undone. Drinks on this device stay.", "Ștergi contul? Contul, codul de prieten și datele sincronizate vor fi șterse definitiv. Drinkurile de pe acest dispozitiv rămân."),
+    L("Delete Account", "Șterge contul"),
     async () => {
       try {
         await rest("rpc/delete_my_account", { method: "POST", body: {} });
@@ -126,7 +127,6 @@ function deleteAccount() {
         fail(e);
       }
     },
-    "Delete Account",
   );
 }
 
@@ -149,17 +149,23 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* ---- friends ---- */
-async function pullFriends() {
+async function friendList() {
   const { uid } = await session(),
     links = await rest("friendships?select=pair_id,user_a,user_b,requester_id,status"),
     other = (l) => (l.user_a == uid ? l.user_b : l.user_a),
     ids = links.map(other).join(","),
-    people = ids ? await rest(`profiles?id=in.(${ids})&select=id,display_name,friend_code`) : [],
+    people = ids ? await rest(`profiles?id=in.(${ids})&select=id,display_name,friend_code`) : [];
+  const list = links
+    .map((l) => {
+      const p = people.find((x) => x.id == other(l));
+      return { pair: l.pair_id, id: other(l), status: l.status, mine: l.requester_id == uid, name: p?.display_name || p?.friend_code || "Friend" };
+    })
+    .sort((a, b) => a.pair.localeCompare(b.pair));
+  return { ids, list };
+}
+async function pullFriends() {
+  const { ids, list } = await friendList(),
     snaps = ids ? await rest(`snapshots?user_id=in.(${ids})&select=user_id,payload`) : [];
-  const list = links.map((l) => {
-    const p = people.find((x) => x.id == other(l));
-    return { pair: l.pair_id, id: other(l), status: l.status, mine: l.requester_id == uid, name: p?.display_name || p?.friend_code || "Friend" };
-  });
   const friends = savedFriends().filter((f) => !f.friendId.startsWith(CLOUD_PRE));
   for (const s of snaps) {
     const p = list.find((x) => x.id == s.user_id),
@@ -174,12 +180,24 @@ async function syncNow(quiet) {
   try {
     await pushSnapshot();
     await pullFriends();
-    if ($("ocf")) onlineSheet();
     if (!quiet) note("Synced.");
   } catch (e) {
     fail(e);
   }
 }
+/* Light check for the 5 s refresh: the heavier friend snapshots load only when the list changed or a minute has passed. */
+async function pollFriends() {
+  const { list } = await friendList();
+  if (JSON.stringify(list) != JSON.stringify(cloudState().list || []) || Date.now() - (cloudState().pulled || 0) > 60000) await pullFriends();
+}
+let autoSynced = 0;
+function autoSync() {
+  if (!cloudReady() || !cloudState().session || Date.now() - autoSynced < 30000) return;
+  autoSynced = Date.now();
+  pushSnapshot().then(pullFriends).catch(() => {});
+}
+addEventListener("load", autoSync);
+addEventListener("focus", autoSync);
 async function addFriend() {
   try {
     const { uid } = await session(),
@@ -241,37 +259,81 @@ async function fetchShared() {
 }
 
 /* ---- screen ---- */
+const USER_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>';
+const COPY_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg>';
+const initial = (n) => (n.trim() ? esc([...n.trim()][0].toUpperCase()) : USER_ICON);
+const modalHead = (title, extra = "") => `<div class="mhead"><h2>${title}</h2>${extra}<button class="ib" aria-label="${L("Close", "Închide")}" onclick="shut()">✕</button></div>`;
+/* Small dialog over the open modal. It uses the #pick overlay, so Back closes it. */
+function confirmBox(text, label, fn) {
+  closePicker();
+  const shade = document.createElement("div");
+  shade.id = "pick";
+  shade.innerHTML = `<div role="alertdialog" aria-modal="true"><div class="md conf"><p>${esc(text)}</p><div class="two"><button type="button">${L("Cancel", "Anulează")}</button><button type="button" class="go">${esc(label)}</button></div></div></div>`;
+  const [no, ok] = shade.querySelectorAll("button");
+  no.onclick = closePicker;
+  ok.onclick = () => (closePicker(), fn());
+  shade.onclick = (e) => e.target == shade && closePicker();
+  document.body.appendChild(shade);
+}
 function onlineSheet() {
   const c = cloudState(),
-    title = `<h2>${L("Account", "Cont")}</h2>`,
-    btn = (t, fn, cls = "") => `<button class="${cls}" onclick="${fn}">${t}</button>`,
-    close = btn(L("Close", "Închide"), "shut()");
-  if (!cloudReady()) return sheet(title + `<p>${L("Accounts are not set up in this build.", "Conturile nu sunt configurate în această versiune.")}</p>` + close);
+    head = modalHead(L("Account", "Cont")),
+    btn = (t, fn, cls = "") => `<button class="${cls}" onclick="${fn}">${t}</button>`;
+  if (!cloudReady()) return sheet(`<div class="md">${head}<p>${L("Accounts are not set up in this build.", "Conturile nu sunt configurate în această versiune.")}</p></div>`);
   if (!c.session)
     return sheet(
-      title + `<p>${L("Optional. Shares your totals, spending and flavour list with friends you accept.", "Opțional. Totalurile, cheltuielile și aromele tale sunt partajate cu prietenii acceptați.")}</p>` +
-        btn(L("Continue with Google", "Continuă cu Google"), "googleSignIn()", "go") +
-        `<label>Email<input id="oce" type="email" autocapitalize="off"></label><label>${L("Password", "Parolă")}<input id="ocp" type="password"></label><div class="two">${btn(L("Sign in", "Conectare"), "signIn()")}${btn(L("Sign up", "Cont nou"), "signIn(true)")}</div>` + close,
+      `<div class="md">${head}<p>${L("Optional. Shares your totals, spending and flavour list with friends you accept.", "Opțional. Totalurile, cheltuielile și aromele tale sunt partajate cu prietenii acceptați.")}</p>` +
+        `<label>Email<input id="oce" type="email" autocapitalize="off"></label><label>${L("Password", "Parolă")}<input id="ocp" type="password"></label>` +
+        btn(L("Create account", "Creează cont"), "signIn(true)", "go wide") +
+        btn(L("Sign in", "Conectare"), "signIn()", "wide") +
+        btn(L("Continue with Google", "Continuă cu Google"), "googleSignIn()", "wide") +
+        `</div>`,
     );
   const name = myProfile().name || "";
   sheet(
-    `<div id="ocf">${title}<div class="avatar">${esc((name.trim()[0] || "?").toUpperCase())}</div>` +
-      `<label>${L("Display name", "Nume afișat")}<input maxlength="30" value="${esc(name)}" onchange="S.me.name=this.value.trim().slice(0,30);keep()"></label>` +
-      `<p><b>${esc(c.code || "")}</b> ${btn(L("Copy", "Copiază"), "copyCode()")}</p>` +
-      btn(L("Sync now", "Sincronizează"), "syncNow()", "go") +
-      `<details><summary>${L("Share codes", "Coduri de partajare")}</summary>${btn(L("Share my theme", "Partajează tema"), "uploadTheme()")}${btn(L("Share my barcodes", "Partajează codurile de bare"), "uploadPack()")}<label>${L("Share code", "Cod de partajare")}<input id="ocs" autocapitalize="characters"></label>${btn(L("Get", "Descarcă"), "fetchShared()")}</details>` +
-      `<div class="two">${btn(L("Sign out", "Deconectare"), "signOut()")}${btn(L("Delete Account", "Șterge contul"), "deleteAccount()")}</div>${close}</div>`,
+    `<div id="ocf" class="md">${head}<div class="avatar" id="ocav">${initial(name)}</div>` +
+      `<label>${L("Display name", "Nume afișat")} <small id="ocsaved" role="status"></small><input maxlength="30" value="${esc(name)}" oninput="$('ocav').innerHTML=initial(this.value)" onchange="saveName(this.value)"></label>` +
+      (c.code
+        ? `<button class="codepill" onclick="copyCode(this)"><code>${esc(c.code)}</code><span>${COPY_ICON}</span></button>`
+        : btn(L("Create account", "Creează cont"), "finishSetup()", "go wide")) +
+      `<details><summary>${L("Share codes", "Coduri de partajare")}</summary>${btn(L("Share my theme", "Partajează tema"), "uploadTheme()", "wide")}${btn(L("Share my barcodes", "Partajează codurile de bare"), "uploadPack()", "wide")}<label>${L("Share code", "Cod de partajare")}<input id="ocs" autocapitalize="characters"></label>${btn(L("Get", "Descarcă"), "fetchShared()", "wide")}</details>` +
+      `<hr>${btn(L("Sign out", "Deconectare"), "signOut()", "wide")}${btn(L("Delete Account", "Șterge contul"), "deleteAccount()", "danger wide")}</div>`,
   );
 }
-function copyCode() {
-  const done = () => note(L("Copied.", "Copiat.")),
-    no = () => note(cloudState().code);
-  navigator.clipboard ? navigator.clipboard.writeText(cloudState().code).then(done, no) : no();
+const finishSetup = () => ensureProfile().then(onlineSheet).then(autoSync).catch(fail);
+async function saveName(value) {
+  myProfile().name = value.trim().slice(0, 30);
+  keep();
+  const say = (t) => $("ocsaved") && ($("ocsaved").textContent = t);
+  try {
+    await pushSnapshot();
+    say(L("Saved", "Salvat"));
+  } catch (e) {
+    say(L("Saved on this device", "Salvat pe dispozitiv"));
+  }
+}
+function copyCode(pill) {
+  const code = cloudState().code,
+    done = () => {
+      const s = pill.querySelector("span");
+      s.textContent = L("Copied!", "Copiat!");
+      setTimeout(() => (s.innerHTML = COPY_ICON), 1500);
+    },
+    old = () => {
+      const t = document.createElement("textarea");
+      t.value = code;
+      document.body.appendChild(t);
+      t.select();
+      const ok = document.execCommand("copy");
+      t.remove();
+      ok ? done() : note(code);
+    };
+  navigator.clipboard ? navigator.clipboard.writeText(code).then(done, old) : old();
 }
 let pullY = null;
 document.addEventListener("touchstart", (e) => (pullY = $("ocf") && !e.target.closest("#sheet > div")?.scrollTop ? e.touches[0].clientY : null), { passive: true });
 document.addEventListener("touchend", (e) => {
-  if (pullY != null && e.changedTouches[0].clientY - pullY > 110) syncNow();
+  if (pullY != null && e.changedTouches[0].clientY - pullY > 110) autoSync();
   pullY = null;
 });
 
