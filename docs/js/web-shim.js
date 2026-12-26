@@ -90,13 +90,32 @@
     }
   }
 
-  async function startWebScanner(mode) {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showToast("Camera not available here. Enter code manually.");
-      openManualCodeFallback(mode);
-      return;
-    }
+  function decodeFromImageElement(img, mode) {
+    return new Promise((resolve) => {
+      const done = (val) => resolve(val ? String(val).trim() : "");
+      (async () => {
+        try {
+          if (typeof window.BarcodeDetector === "function") {
+            const det = new window.BarcodeDetector({
+              formats: ["qr_code", "ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39"]
+            });
+            const res = await det.detect(img);
+            if (res && res.length && res[0].rawValue) return done(res[0].rawValue);
+          }
+        } catch {}
+        try {
+          if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+            const reader = new window.ZXing.BrowserMultiFormatReader();
+            const res = await reader.decodeFromImageElement(img);
+            if (res && res.getText) return done(res.getText());
+          }
+        } catch {}
+        done("");
+      })();
+    });
+  }
 
+  async function startWebScanner(mode) {
     const overlay = document.createElement("div");
     overlay.style.cssText =
       "position:fixed;inset:0;z-index:9999;background:#0c0e11;color:#f2f5f8;display:flex;flex-direction:column;gap:12px;padding:16px;";
@@ -111,32 +130,76 @@
 
     const video = document.createElement("video");
     video.setAttribute("playsinline", "true");
+    video.setAttribute("webkit-playsinline", "true");
     video.setAttribute("autoplay", "true");
-    video.style.cssText = "width:100%;max-height:65vh;object-fit:cover;border-radius:16px;background:#000;";
+    video.muted = true;
+    video.style.cssText = "width:100%;max-height:52vh;object-fit:cover;border-radius:16px;background:#000;";
+
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
 
     const status = document.createElement("div");
     status.style.cssText = "font-size:14px;color:#a5aebb;";
     status.textContent = "Starting camera...";
 
+    const photoInput = document.createElement("input");
+    photoInput.type = "file";
+    photoInput.accept = "image/*";
+    photoInput.capture = "environment";
+    photoInput.style.display = "none";
+
+    const photoBtn = document.createElement("button");
+    photoBtn.textContent = "Take / pick photo to scan";
+
     const manualBtn = document.createElement("button");
     manualBtn.textContent = "Type barcode / code instead";
 
-    overlay.append(title, video, status, manualBtn);
+    overlay.append(title, video, status, photoBtn, manualBtn, photoInput);
     document.body.appendChild(overlay);
 
     let stream = null;
-    let rafId = 0;
+    let timerId = 0;
+    let busyFrame = false;
     let active = true;
 
     const cleanup = () => {
       active = false;
-      closeScannerUi(overlay, stream, rafId);
+      if (timerId) clearInterval(timerId);
+      closeScannerUi(overlay, stream, 0);
     };
     closeBtn.onclick = cleanup;
     manualBtn.onclick = () => {
       cleanup();
       openManualCodeFallback(mode);
     };
+    photoBtn.onclick = () => photoInput.click();
+    photoInput.onchange = () => {
+      const file = photoInput.files && photoInput.files[0];
+      if (!file) return;
+      status.textContent = "Reading photo...";
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = async () => {
+        const code = await decodeFromImageElement(img, mode);
+        URL.revokeObjectURL(url);
+        if (code) {
+          cleanup();
+          handleDecodedCode(mode, code);
+        } else {
+          status.textContent = "No barcode/QR found in photo. Try closer lighting or type it.";
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        status.textContent = "Could not load photo.";
+      };
+      img.src = url;
+    };
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      status.textContent = "Live camera not available here. Use photo scan or manual entry.";
+      return;
+    }
 
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -146,61 +209,60 @@
       video.srcObject = stream;
       await video.play();
 
-      const hasBarcodeDetector = typeof window.BarcodeDetector === "function";
       let detector = null;
-      if (hasBarcodeDetector) {
+      if (typeof window.BarcodeDetector === "function") {
         try {
           detector = new window.BarcodeDetector({
-            formats: ["qr_code", "ean_13", "ean_8", "upc_a", "upc_e", "code_128"]
+            formats: ["qr_code", "ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39"]
           });
         } catch {
           detector = null;
         }
       }
 
-      const hasZxing = !!(window.ZXing && window.ZXing.BrowserMultiFormatReader);
-      if (!detector && !hasZxing) {
-        status.textContent = "Live decoder unavailable in this browser. Use manual entry or pick a photo.";
+      const zxingReader =
+        !detector && window.ZXing && window.ZXing.BrowserMultiFormatReader
+          ? new window.ZXing.BrowserMultiFormatReader()
+          : null;
+
+      if (!detector && !zxingReader) {
+        status.textContent = "Live decoder loading/unavailable. Use photo scan or type it.";
         return;
       }
 
       status.textContent = "Point camera at a barcode or QR code...";
 
-      const zxingReader = !detector && hasZxing ? new window.ZXing.BrowserMultiFormatReader() : null;
-
-      const tick = async () => {
-        if (!active) return;
+      timerId = setInterval(async () => {
+        if (!active || busyFrame || video.readyState < 2) return;
+        busyFrame = true;
         try {
-          if (detector && video.readyState >= 2) {
+          let value = "";
+          if (detector) {
             const codes = await detector.detect(video);
-            if (codes && codes.length && codes[0].rawValue) {
-              const value = codes[0].rawValue;
-              cleanup();
-              handleDecodedCode(mode, value);
-              return;
-            }
-          } else if (zxingReader && video.readyState >= 2) {
-            const result = await new Promise((resolve) => {
-              zxingReader.decodeOnceFromVideoElement(video).then(resolve).catch(() => resolve(null));
-            });
-            if (result && result.getText) {
-              const value = result.getText();
-              cleanup();
-              handleDecodedCode(mode, value);
-              return;
-            }
+            if (codes && codes.length && codes[0].rawValue) value = codes[0].rawValue;
+          } else if (zxingReader && ctx) {
+            const vw = video.videoWidth || 640;
+            const vh = video.videoHeight || 480;
+            canvas.width = vw;
+            canvas.height = vh;
+            ctx.drawImage(video, 0, 0, vw, vh);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+            try {
+              const res = await zxingReader.decodeFromImageUrl(dataUrl);
+              if (res && res.getText) value = res.getText();
+            } catch {}
+          }
+          if (value) {
+            cleanup();
+            handleDecodedCode(mode, value);
           }
         } catch {}
-        rafId = requestAnimationFrame(tick);
-      };
-      rafId = requestAnimationFrame(tick);
-    } catch (err) {
-      cleanup();
-      showToast("Camera permission denied or unavailable. Use manual entry.");
-      openManualCodeFallback(mode);
+        busyFrame = false;
+      }, 350);
+    } catch {
+      status.textContent = "Camera blocked/unavailable. Use photo scan or type it.";
     }
   }
-
 
   function makeQrBase64(text) {
     try {
@@ -390,6 +452,9 @@
     },
     decompress(payload) {
       return fallbackDecompress(payload);
+    },
+    catalog() {
+      return catalogCache ? JSON.stringify(catalogCache) : "{}";
     },
     lookup(code) {
       const entry = catalogCache?.codes?.[code];
