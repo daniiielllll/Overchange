@@ -44,7 +44,7 @@ object Repo {
   private fun insert(dao: DrinkDao, drink: JSONObject, at: Long): Long {
     var t = at
     val e = JSONObject(drink.toString()).put("pw", 0).put("part", 1).put("count", 1).put("cans", 1)
-      .put("ml", drink.optDouble("each", 0.0)).put("mg", drink.optDouble("per", 0.0)).put("cost", drink.optDouble("price", 0.0)).put("d", dayKey(at))
+      .put("ml", drink.optDouble("each", 0.0)).put("mg", drink.optDouble("per", 0.0)).put("cost", drink.optDouble("price", 0.0)).put("d", dayKey(at)).put("nutritionSource", "quick_log")
     while (dao.add(row(e.put("t", t))) == -1L) t++
     return t
   }
@@ -135,7 +135,8 @@ object Repo {
     val e = lastDrink(c) ?: return null
     val dao = open(c).dao()
     var t = System.currentTimeMillis()
-    e.remove("photo")
+    // a repeat is a new can: the page assigns it its own identity
+    for (k in listOf("photo", "id", "createdAt", "updatedAt", "canInstanceId", "deletedAt")) e.remove(k)
     e.put("d", dayKey(t))
     while (dao.add(row(e.put("t", t))) == -1L) t++
     val name = "${e.optString("brand")} ${e.optString("flavour")}"

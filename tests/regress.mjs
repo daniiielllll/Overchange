@@ -15,7 +15,7 @@ const el = {}, notes = [], cheers = [];
 const App = { save() {}, load: () => "" };
 const c = { App, window: { App }, btoa, atob, document: { getElementById: (i) => (el[i] ??= { value: "", textContent: "", innerHTML: "" }) }, setTimeout: () => 0, clearTimeout() {} };
 vm.createContext(c);
-for (const f of ["calc", "store", "views", "form", "rename", "scan", "habits", "backup"]) vm.runInContext(read(dir + f + ".js"), c);
+for (const f of ["calc", "schema", "store", "views", "form", "rename", "scan", "habits", "backup"]) vm.runInContext(read(dir + f + ".js"), c);
 const run = (s) => vm.runInContext(s, c);
 Object.assign(c, {
   
@@ -52,3 +52,4 @@ assert.throws(() => run("loadState()"));
 assert.strictEqual(run("keep()"), false);
 
 console.log("regression tests passed");
+await import("./migrate.mjs");

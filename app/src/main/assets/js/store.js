@@ -6,6 +6,7 @@ let snapshot = new Map(),
   failed = false,
   reloadPending = false,
   unreadable = 0,
+  replacing = false, // set for the one save that follows a restore
   unloaded = false; // true after a failed load: nothing may be written over the database
 /* Writes sent to Android and not yet confirmed. */
 const sent = new Map();
@@ -27,6 +28,13 @@ function normalize() {
     for (const k of ["per", "each", "price", "g", "grams", "mg", "ml", "cans", "cost", "count", "part", "scoops"])
       if (typeof o[k] == "string") o[k] = +o[k] || 0;
   if (S.cur && !["lei", "€", "$", "£", "Ft"].includes(S.cur)) delete S.cur;
+  // schema v2: give every older entry its identity, never sharing one
+  const ids = new Set();
+  S.log.forEach((e) => {
+    upgradeEntry(e);
+    for (let n = 1; ids.has(e.id); n++) e.id = e.canInstanceId = legacyId(e, n);
+    ids.add(e.id);
+  });
 }
 function readOld() {
   try {
@@ -42,8 +50,11 @@ function readOld() {
 }
 function loadState() {
   if (!window.App?.load) {
-    S = readOld() || { log: [] };
+    const old = readOld();
+    S = old || { log: [] };
+    remember(S.log);
     normalize();
+    if (old) keep(); // write the migrated shape back
     return;
   }
   const raw = App.load();
@@ -53,6 +64,7 @@ function loadState() {
   savedMeta = db.meta;
   snapshot = new Map(db.log.map((e) => [e.t, JSON.stringify(e)]));
   S = { log: db.log };
+  remember(db.log);
   for (const k in db.meta)
     try {
       S[k] = JSON.parse(db.meta[k]);
@@ -76,6 +88,7 @@ function loadState() {
 function keep() {
   if (unloaded) return false;
   try {
+    stamp(replacing);
     const now = new Map(),
       put = [],
       meta = {},
@@ -100,6 +113,8 @@ function keep() {
       App.save(seq, JSON.stringify({ put, del, meta: changed, drop, migrated: needMark }));
     }
     else localStorage.cc = JSON.stringify(S);
+    remember(S.log);
+    replacing = false;
     snapshot = now;
     savedMeta = meta;
     needMark = false;
@@ -167,8 +182,13 @@ function offerExternal() {
     if (failed) return;
     clearTimeout(externalTimer);
     keep();
+    const gone = S.log.find((e) => e.t == t);
     App.undoExternal(t);
     loadState();
+    if (gone) {
+      bury(gone);
+      keep();
+    }
     $("msg").textContent = "";
     // Redrawing would wipe unsaved edits; only close the form if it was editing the removed drink.
     if (!form) view();

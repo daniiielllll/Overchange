@@ -29,6 +29,7 @@ function restore(d) {
         S = x;
         normalize();
         needMark = true;
+        replacing = true;
         keep();
         go("Today");
       },

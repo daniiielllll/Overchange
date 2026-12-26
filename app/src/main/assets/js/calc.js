@@ -112,6 +112,7 @@ const template = (e) => ({
 function entry(d, t, part = 1) {
   return {
     ...template(d),
+    nutritionSource: "quick_log",
     t,
     d: day(t),
     pw: 0,

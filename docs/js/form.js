@@ -174,6 +174,11 @@ function store(sure) {
     cost: f.pw ? 0 : q * num("price"),
   };
   if (f.q) e.q = f.q;
+  // an edit keeps its identity and the fields the form does not show
+  if (f.t)
+    for (const k of ["id", "createdAt", "updatedAt", "canInstanceId", "nutritionSource", "sugarGrams", "kcal"])
+      if (f[k] !== undefined) e[k] = f[k];
+  if (!f.t) e.nutritionSource = f.db ? "database" : "manual";
   if (!f.t && S.log.some((x) => key(x) == key(e) && Math.abs(x.t - t) < 12e4)) warn.push("You just logged this drink.");
   if (warn.length && !sure) return ask(warn.join(" ") + " Save it?", () => store(true), "Save");
   while (S.log.some((x) => x.t == e.t && x.t != f.t)) e.t++;

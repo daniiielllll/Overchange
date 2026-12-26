@@ -6,7 +6,7 @@ const el = {};
 const App = { save() {}, load: () => JSON.stringify({ migrated: true, log: [], meta: {} }), compress: (t) => t, decompress: (t) => t };
 const c = { App, window: { App }, $: (i) => (el[i] ??= {}), note() {}, view() {}, sheet() {}, timer: 0, clearTimeout, btoa, atob, TextEncoder, bad: false, form: null, day: () => "d" };
 vm.createContext(c);
-for (const f of ["calc", "scan", "store", "social"])
+for (const f of ["calc", "scan", "schema", "store", "social"])
   vm.runInContext(fs.readFileSync(new URL(`../app/src/main/assets/js/${f}.js`, import.meta.url), "utf8"), c);
 const run = (s) => vm.runInContext(s, c);
 
