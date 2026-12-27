@@ -11,6 +11,8 @@ Track your energy drinks and caffeine. Android app and web app.
   <img src="screenshots/wrapped.png" width="24%" alt="Monthly Wrapped recap">
 </p>
 
+https://github.com/user-attachments/assets/48ba82ad-78b0-4881-8417-96dc359d5179
+
 ## Features
 - Log a whole can, half or a quarter, with Undo
 - Scan barcodes and labels; on Android, also widgets and Quick Settings tiles
