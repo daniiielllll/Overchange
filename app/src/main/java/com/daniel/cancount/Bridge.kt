@@ -72,8 +72,8 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
   @JavascriptInterface fun gallery() { a.runOnUiThread { a.pickPhoto() } }
   @JavascriptInterface fun readPhoto(dataUrl: String) {
     LabelReader.worker.execute {
-      val (text, barcode) = LabelReader.readPhoto(dataUrl)
-      a.runOnUiThread { a.js("dbFill", text, barcode) }
+      val r = LabelReader.readPhoto(a.applicationContext, dataUrl)
+      a.runOnUiThread { a.js("dbFill", r.text, r.barcode, r.vector, r.extra) }
     }
   }
   @JavascriptInterface fun catalog(): String = LabelReader.catalog(a)

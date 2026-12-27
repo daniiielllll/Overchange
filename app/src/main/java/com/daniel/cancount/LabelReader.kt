@@ -54,8 +54,9 @@ object LabelReader {
   } catch (e: Exception) { false }
 
   /** Text and barcode from a chosen photo (a data: URL). Nothing is written to disk. Call on worker. */
-  fun readPhoto(dataUrl: String): Pair<String, String> {
-    var text = ""; var barcode = ""
+  fun readPhoto(c: Context, dataUrl: String): Result {
+    var text = ""; var barcode = ""; var vector = ""
+    val extra = JSONObject()
     try {
       val bytes = android.util.Base64.decode(dataUrl.substringAfter(','), android.util.Base64.DEFAULT)
       val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)!!
@@ -63,9 +64,16 @@ object LabelReader {
         try { text += Tasks.await(ocr.process(InputImage.fromBitmap(bmp, turn))).text + "\n" } catch (e: Exception) {}
         if (barcode.isEmpty()) try { barcode = Tasks.await(barcodes.process(InputImage.fromBitmap(bmp, turn))).firstNotNullOfOrNull { it.rawValue } ?: "" } catch (e: Exception) {}
       }
+      // the same centre cut as a gallery scan, so the two fingerprints compare
+      val cw = (bmp.width * 0.8).toInt()
+      val ch = (bmp.height * 0.8).toInt()
+      val cut = Bitmap.createBitmap(bmp, (bmp.width - cw) / 2, (bmp.height - ch) / 2, cw, ch)
+      vector = embed(c, cut)
+      inspect(cut, extra)
+      if (cut !== bmp) cut.recycle()
       bmp.recycle()
     } catch (e: Throwable) {}
-    return text to barcode
+    return Result(text, vector, barcode, extra.toString())
   }
 
   /** Reads the label, then shrinks the file in place to a 640 px thumbnail. Call on worker. */

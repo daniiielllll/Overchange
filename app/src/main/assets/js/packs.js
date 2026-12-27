@@ -93,7 +93,8 @@ function applyPack() {
 }
 /* Cans saved to the database only: barcode and photo, never counted as a drink. */
 let dbScan = false,
-  dbPic = "";
+  dbPic = "",
+  dbLook = null; // the chosen photo's fingerprint (Android only)
 const dbImg = (s) => (String(s || "").startsWith("data:image/") ? `<img alt="" src="${esc(s)}" style="width:44px;height:58px;object-fit:cover;border-radius:6px">` : "");
 function dbCard() {
   const rows = Object.entries(S.customBarcodes || {}).filter(([, d]) => d.pic).map(([code, d]) => `<div class="item">${dbImg(d.pic)}<span style="flex:1">${esc(d.brand)} ${esc(d.flavour)}<br><small>${esc(code)}</small></span><button data-c="${esc(code)}" onclick="dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div>`).join("");
@@ -101,6 +102,7 @@ function dbCard() {
 }
 function dbAdd() {
   dbPic = "";
+  dbLook = null;
   const field = (id, label, mode = "text") => `<label>${label}<input id="${id}" inputmode="${mode}"></label>`;
   sheet(field("dbc", L("Barcode", "Cod de bare"), "numeric") + `<button onclick="dbScan=true;App.scan('can')">${L("Scan barcode", "Scanează codul")}</button>` +
     field("dbb", L("Brand", "Marcă")) + field("dbf", L("Flavour", "Aromă")) + field("dbe", "ml", "numeric") + field("dbp", L("mg caffeine per can", "mg cofeină pe doză"), "numeric") +
@@ -120,6 +122,7 @@ function dbPhoto() {
       c.height = Math.round(img.height * k);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       dbPic = c.toDataURL("image/jpeg", 0.8);
+      dbLook = null;
       if ($("dbv")) $("dbv").innerHTML = dbImg(dbPic);
       // a larger copy for reading: small print is lost at thumbnail size
       const big = Math.min(1, 1600 / Math.max(img.width, img.height));
@@ -144,26 +147,33 @@ async function dbRead(image) {
     note(L("Could not read the photo. Fill in the fields.", "Poza nu a putut fi citită. Completează câmpurile."));
   }
 }
-function dbFill(text, barcode) {
+function dbFill(text, barcode, vector, extra) {
   if (!$("dbc")) return; // the form was closed meanwhile
   $("msg").textContent = "";
   const put = (id, v) => { if (v && !$(id).value.trim()) $(id).value = v; };
   put("dbc", barcode);
+  const vec = vector ? JSON.parse(vector) : null,
+    shot = extra ? JSON.parse(extra) : {};
+  if (vec) dbLook = { vec: pack(vec), h: shot.h };
   const code = val("dbc"),
     known = code && (ownCan(code) || listedCan(code)),
     s = fold(text).replace(/,/g, "."),
     size = s.match(/\b(250|330|355|400|473|500)\s*ml/),
-    each = known?.each || (size ? +size[1] : 0),
+    [best, next] = known || !vec ? [] : lookAlikes(vec, shot).sort((a, b) => b.n - a.n).filter((x, i, l) => l.findIndex((y) => fkey(y.e) == fkey(x.e)) == i),
+    // same bar as the scanner: a strong match that is clearly ahead of the next can
+    like = best && best.n > 0.77 && (!next || best.n - next.n > 0.04) ? best.e : null,
+    can = known || like,
+    each = can?.each || (size ? +size[1] : 0),
     per100 = caffeineOf(s);
-  put("dbb", known?.brand || findBrand(s));
-  put("dbf", known?.flavour || findFlavour(s));
+  put("dbb", can?.brand || findBrand(s));
+  put("dbf", can?.flavour || findFlavour(s));
   put("dbe", each);
-  put("dbp", known?.per || (per100 && each ? Math.round((per100 * each) / 100) : ""));
+  put("dbp", can?.per || (per100 && each ? Math.round((per100 * each) / 100) : ""));
 }
 function dbSave() {
   const [code, d] = cleanCode({ code: val("dbc"), brand: val("dbb"), flavour: val("dbf"), each: num("dbe"), per: num("dbp") }) || [];
   if (!code || !dbPic) return note(L("Add a barcode, brand, ml and photo.", "Adaugă cod, marcă, ml și poză."));
-  (S.customBarcodes ??= {})[code] = { ...d, pic: dbPic };
+  (S.customBarcodes ??= {})[code] = { ...d, pic: dbPic, ...dbLook };
   keep();
   shut();
   view();

@@ -69,12 +69,30 @@ const fold = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 const diet = (t) => /zero|sugar[ -]?free|no sugar|ultra|fara zahar|cukormentes|zuckerfrei/.test(fold(t));
 const STOP = new Set(["energy", "drink", "the", "and", "with", "of", "de", "cu", "si"]);
 const tokens = (t) => fold(t).split(/[^a-z0-9]+/).filter(Boolean);
+/* Every can the app has heard of: shared and built-in barcodes, plus your own saved ones. */
+const heardOf = () => [...Object.values(catalog()), ...Object.values(S.codes || {}), ...Object.values(S.customBarcodes || {})].filter((c) => c && typeof c.brand == "string");
+/* Logged and database-only cans, scored against a photo's fingerprint. */
+function lookAlikes(vec, extra) {
+  const q = { ...extra, crop: vec },
+    stored = Object.values(S.customBarcodes || {});
+  const saved = stored.filter((d) => d.vec && !S.log.some((e) => !e.pw && fkey(e) == fkey(d)));
+  return [...unique().filter((e) => !e.pw), ...saved].map((e) => {
+    const refs = [...(S.seen[key(e)] || S.seen[e.brand + "|" + e.flavour] || [])],
+      meta = { ...S.seenMeta };
+    for (const d of stored)
+      if (d.vec && fkey(d) == fkey(e)) {
+        refs.push(d.vec);
+        meta[d.vec] = { crop: 1, h: d.h };
+      }
+    return { e, n: vec ? canScore(refs, q, meta) : 0 };
+  });
+}
 function findFlavour(s) {
   const words = tokens(s);
   let top = "",
     score = 0,
     count = 0;
-  for (const f of new Set([...drinks().map((e) => e.flavour), ...FLAVOURS])) {
+  for (const f of new Set([...drinks().map((e) => e.flavour), ...heardOf().map((c) => String(c.flavour || "")), ...FLAVOURS])) {
     const t = tokens(f).filter((x) => !STOP.has(x));
     const n = t.filter((x) => words.includes(x) || (x.length >= 5 && words.some((w) => oneOff(w, x)))).length;
     const r = t.length ? n / t.length : 0;
@@ -116,7 +134,7 @@ function oneOff(a, b) {
   return a.slice(i + x) == b.slice(i + y);
 }
 function findBrand(s) {
-  const known = [...new Set(S.log.filter((e) => !e.pw).map((e) => e.brand))].filter(
+  const known = [...new Set([...S.log.filter((e) => !e.pw), ...heardOf()].map((e) => e.brand))].filter(
       (b) => norm(b).length > 2 && !BRANDS.some((x) => norm(x) == norm(b)),
     ),
     all0 = BRANDS.concat(known);
@@ -210,11 +228,8 @@ function finishScan(text, photo, v, code, db) {
   const counts = group(S.log, key),
     uses = (e) => counts[key(e)]?.length || 0;
   const fits = (e) => !!flavour && norm(fold(e.flavour)).includes(norm(fold(flavour)));
-  const list = unique()
-    .filter((e) => !e.pw)
-    .map((e) => {
-      const refs = S.seen[key(e)] || S.seen[e.brand + "|" + e.flavour] || [];
-      const n = vec ? canScore(refs, { ...shotExtra, crop: vec }, S.seenMeta || {}) : 0;
+  const list = lookAlikes(vec, shotExtra)
+    .map(({ e, n }) => {
       const hint = (brand && norm(brand) == norm(e.brand) ? 0.05 : 0) + (each && each == e.each ? 0.02 : 0);
       return { e, n, score: n + hint + (fits(e) ? 0.05 : 0) - (diet(s) != diet(e.flavour) ? 0.03 : 0) };
     })
