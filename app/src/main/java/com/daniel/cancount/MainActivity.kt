@@ -154,6 +154,12 @@ class MainActivity : ComponentActivity() {
     web.settings.allowFileAccess = true
     web.setBackgroundColor(Color.TRANSPARENT)
     web.webChromeClient = object : WebChromeClient() {
+      override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+        if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR && "Uncaught" in m.message())
+          v("${m.sourceId().substringAfterLast('/')}:${m.lineNumber()} ${m.message()}")
+        return false
+      }
+      private fun v(text: String) = web.post { js("jsError", text) }
       // the page's own file inputs (cover photos) do nothing without this
       override fun onShowFileChooser(v: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
         chooser?.onReceiveValue(null)

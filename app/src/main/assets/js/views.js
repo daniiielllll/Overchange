@@ -204,7 +204,7 @@ function settingsView() {
   const backup = () =>
     `<div class="card hero"><small>On this device</small><h1>${S.log.length}</h1><p class="sub">${word(S.log.length, "drink")} saved</p></div><div class="card"><h2>Back up</h2>${autoPanel()}<button class="go wide" onclick="App.export(backupJson())">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button></div><div class="card"><h2>Restore</h2><button class="wide" onclick="App.restore()">Import</button></div><div class="card"><h2>Spreadsheet</h2><details><summary>${L("Date range", "Interval de date")}</summary>${csvPanel()}</details><button class="wide" onclick="exportCsvRange()">Export CSV</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only; leave both dates empty for all of it.</small></p></div>` + row("Drinks and photos stored", storageUsed());
   const packs = () =>
-    `<div class="card hero"><small>Barcode packs</small><p class="sub">Share your saved barcodes with friends</p></div><div class="card"><h2>Export pack</h2><button class="go wide" onclick="exportPack()">Export pack</button></div><div class="card"><h2>Import pack</h2><button class="wide" onclick="importPack()">Import pack</button></div>`;
+    dbCard() + `<div class="card hero"><small>Barcode packs</small><p class="sub">Share your saved barcodes with friends</p></div><div class="card"><h2>Export pack</h2><button class="go wide" onclick="exportPack()">Export pack</button></div><div class="card"><h2>Import pack</h2><button class="wide" onclick="importPack()">Import pack</button></div>`;
   const themes = () =>
     `<div class="card"><h2>${L("Display", "Afișaj")}</h2>${lookSettings("look")}</div>` + themeList() +
     (window.ocWeb ? "" : `<div class="card"><h2>${L("Widgets", "Widgeturi")}</h2>${lookSettings("widget")}${widgetPreview()}${widgetSettings()}</div>`);
@@ -511,7 +511,7 @@ function sift(v) {
   document.querySelectorAll(".fc").forEach((c) => (c.hidden = !c.dataset.q.includes(q)));
 }
 let colTab = "got";
-const colTabs = (n) => `<div class="two">${[["got", `${L("Collected", "Colecție")} (${n})`], ["try", `${L("To try", "De încercat")} (${(S.wish || []).length})`]].map(([k, t]) => `<button class="${colTab == k ? "go" : ""}" onclick="colTab='${k}';view()">${t}</button>`).join("")}</div>`;
+const colTabs = (n) => dbCard() + `<div class="two">${[["got", `${L("Collected", "Colecție")} (${n})`], ["try", `${L("To try", "De încercat")} (${(S.wish || []).length})`]].map(([k, t]) => `<button class="${colTab == k ? "go" : ""}" onclick="colTab='${k}';view()">${t}</button>`).join("")}</div>`;
 const wishName = (w) => (typeof w == "string" ? w : w.name);
 const wishList = () =>
   `<div class="card"><h2>+ ${L("Add flavour", "Adaugă aromă")}</h2><input id="wish" placeholder="${L("Name", "Nume")}"><input id="wishNote" placeholder="${L("Brand, store or price (optional)", "Marcă, magazin sau preț (opțional)")}"><button class="go" onclick="addWish()">${L("Add", "Adaugă")}</button></div>` +

@@ -47,3 +47,7 @@ document.addEventListener(
   },
 true,
 );
+/* Android reports the real cause here; the page itself only sees "Script error." */
+function jsError(text) {
+  $("msg").textContent = text;
+}
