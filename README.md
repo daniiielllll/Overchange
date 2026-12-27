@@ -24,10 +24,6 @@ https://github.com/user-attachments/assets/48ba82ad-78b0-4881-8417-96dc359d5179
 - **Android:** download the APK from the latest release and open it.
 - **iPhone:** open the web app in Safari, then Share → Add to Home Screen.
 
-## Development
-- Shared screen code is in `app/src/main/assets/`. Edit it only there.
-- Web-only files are in `docs/`. To copy the shared code into the web app: `sh tools/sync-web.sh`
-- Tests: `node tests/smoke.mjs && node tests/regress.mjs`
 
 ### Database
 Run the files in `supabase/` in this order: `schema`, `friend_pings_migration`, `push_migration`, `hardening_migration`, `keepalive_migration`, `fixes_migration`, `codes_migration`, `shared_drinks_migration`.
