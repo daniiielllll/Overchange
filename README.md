@@ -50,7 +50,6 @@
   <br>
   <sub><a href="https://daniiielllll.github.io/Overcharge/ad.html"><b>▶ Watch the ad (0:48, with sound)</b></a></sub>
 </div>
----
 
 ## ✨ Features
 
