@@ -44,13 +44,14 @@ function normalize() {
 }
 function readOld() {
   try {
-    if (!localStorage.cc) return null;
-    const x = JSON.parse(localStorage.cc);
+    const raw = window.ocState ?? localStorage.cc;
+    if (!raw) return null;
+    const x = JSON.parse(raw);
     if (!Array.isArray(x.log)) throw 0;
     return x;
   } catch (e) {
     bad = true;
-    localStorage.cc_bad = localStorage.cc;
+    localStorage.cc_bad = window.ocState ?? localStorage.cc;
     return null;
   }
 }
@@ -118,6 +119,7 @@ function keep() {
       sent.set(++seq, { ids, names: Object.keys(changed).concat(drop), mark: needMark });
       App.save(seq, JSON.stringify({ put, del, meta: changed, drop, migrated: needMark }));
     }
+    else if (window.ocSave) ocSave(JSON.stringify(S));
     else
       try {
         localStorage.cc = JSON.stringify(S);

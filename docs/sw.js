@@ -1,4 +1,4 @@
-const CACHE = "overcharge-pwa-v48";
+const CACHE = "overcharge-pwa-v49";
 const ASSETS = [
   "./js/pings.js",
   "./js/push.js",
@@ -34,7 +34,8 @@ const ASSETS = [
   "./js/screen.js",
   "./js/swipe.js",
   "./js/picker.js",
-  "./js/main.js"
+  "./js/main.js",
+  "./idb.js"
 ];
 
 self.addEventListener("install", (e) => {
@@ -71,14 +72,14 @@ self.addEventListener("push", (e) => {
   const actions = (d.replies || "").split(",").filter(Boolean).slice(0, 2).map((r) => ({ action: r.split(":")[0], title: r.split(":")[1] }));
   e.waitUntil(self.registration.showNotification(d.title || "Overcharge", { body: d.body, icon: "./icon-512.png", data: d, actions }));
 });
-const openApp = () => clients.matchAll({ type: "window" }).then((w) => (w[0] ? w[0].focus() : clients.openWindow("./")));
+const openApp = () => clients.matchAll({ type: "window" }).then((w) => (w[0] ? (w[0].postMessage("friends"), w[0].focus()) : clients.openWindow("./?open=friends")));
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const d = e.notification.data || {};
-  if (!e.action) return e.waitUntil(openApp());
+  if (!e.action) return e.waitUntil(d.type == "streak" ? clients.openWindow("./") : openApp());
   e.waitUntil(
     fetch(d.url, { method: "POST", body: JSON.stringify({ type: "reply", ping: d.ping, user: d.user, sig: d.sig, reply: e.action }) })
       .then((r) => { if (!r.ok) throw new Error(); })
-      .catch(() => self.registration.showNotification("Overcharge", { body: "Reply not sent. Open the app." })),
+      .catch(() => self.registration.showNotification("Overcharge", { body: d.fail || "Reply not sent. Open the app." })),
   );
 });

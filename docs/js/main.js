@@ -28,6 +28,7 @@ function shortcut(action) {
   if (action == "scan") App.scan("can");
   else if (action == "add") addMenu();
   else if (action == "pre") pwList();
+  else if (action == "friends") liveFriends();
 }
 // each kind of button has its own pattern; capture phase, so stopped events still count
 const buzzKind = (b) =>

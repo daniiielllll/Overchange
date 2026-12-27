@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' https://images.openfoodfacts.org data: blob:; media-src 'self' blob:; font-src 'self'; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' data: https://*.supabase.co wss://*.supabase.co https://world.openfoodfacts.org https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https://images.openfoodfacts.org data: blob:; media-src 'self' blob:; font-src 'self'; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' data: https://*.supabase.co wss://*.supabase.co https://world.openfoodfacts.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,29 +22,7 @@
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/pako.js"></script>
 <script src="vendor/jszip.min.js"></script>
-<script src="js/web-shim.js"></script>
-<script src="js/web-backup.js"></script>
-<script src="js/calc.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/theme.js"></script>
-<script src="js/schema.js"></script>
-<script src="js/store.js"></script>
-<script src="js/views.js"></script>
-<script src="js/form.js"></script>
-<script src="js/recent.js"></script>
-<script src="js/rename.js"></script>
-<script src="js/scan.js"></script>
-<script src="js/habits.js"></script>
-<script src="js/badges.js"></script>
-<script src="js/backup.js"></script>
-<script src="js/social.js"></script>
-<script src="js/screen.js"></script>
-<script src="js/swipe.js"></script>
-<script src="js/picker.js"></script>
-<script src="js/packs.js"></script>
-<script src="js/cloud-config.js"></script>
-<script src="js/cloud.js"></script><script src="js/pings.js"></script><script src="js/push.js"></script>
-<script src="js/main.js"></script>
+<script src="idb.js"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));

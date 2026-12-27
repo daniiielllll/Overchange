@@ -12,7 +12,7 @@ async function syncPush() {
   if (!cloudState().push || !cloudState().session) return;
   const token = await pushAddress();
   if (!token) return;
-  await rest("rpc/register_device", { method: "POST", keepalive: true, body: { p_token: token, p_kind: inApk() ? "fcm" : "web", p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone, p_last_day: lastDay(), p_remind: !!cloudState().remind } });
+  await rest("rpc/register_device", { method: "POST", keepalive: true, body: { p_token: token, p_kind: inApk() ? "fcm" : "web", p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone, p_last_day: lastDay(), p_remind: !!cloudState().remind, p_lang: lang() } });
 }
 async function enablePush(remind) {
   try {

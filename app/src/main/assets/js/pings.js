@@ -213,6 +213,12 @@ document.addEventListener("touchend", (e) => {
   pingPull = null;
 });
 addEventListener("load", loadPings);
+addEventListener("load", () => {
+  if (new URLSearchParams(location.search).get("open") != "friends") return;
+  history.replaceState(null, "", location.pathname);
+  liveFriends();
+});
+navigator.serviceWorker?.addEventListener("message", (e) => e.data == "friends" && liveFriends());
 const wake = () => document.hidden || ($("fr") ? refreshFriends() : loadPings());
 addEventListener("visibilitychange", wake);
 addEventListener("focus", wake);

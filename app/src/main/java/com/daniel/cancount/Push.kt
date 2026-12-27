@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.daniel.cancount.calc.dayKey
+import com.daniel.cancount.data.Repo
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import org.json.JSONObject
@@ -22,11 +24,17 @@ class PushService : FirebaseMessagingService() {
 
   override fun onMessageReceived(m: RemoteMessage) {
     val d = m.data
+    // a widget may have logged today without the server knowing
+    if (d["type"] == "streak") {
+      val today = dayKey(System.currentTimeMillis())
+      val done = Repo.io.submit(java.util.concurrent.Callable { (Repo.totals(this, listOf(today))[today]?.cans ?: 0.0) > 0 }).get()
+      if (done) return
+    }
     val manager = getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "Pings", NotificationManager.IMPORTANCE_HIGH))
     val id = (d["ping"] ?: d["body"] ?: "").hashCode()
     val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    val open = PendingIntent.getActivity(this, id, Intent(this, MainActivity::class.java), flags)
+    val open = PendingIntent.getActivity(this, id, Intent(this, MainActivity::class.java).apply { if (d["ping"] != null || d["type"] == "ping") putExtra("action", "friends") }, flags)
     val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_bolt)
       .setContentTitle(d["title"]).setContentText(d["body"]).setContentIntent(open).setAutoCancel(true)
     d["replies"]?.split(",")?.forEachIndexed { i, pair ->

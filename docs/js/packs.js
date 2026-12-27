@@ -13,14 +13,13 @@ function snapLabel() {
       if (!window.Tesseract)
         await new Promise((ok, no) => {
           const s = document.createElement("script");
-          s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
-          s.integrity = "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F";
-          s.crossOrigin = "anonymous";
+          s.src = "vendor/tesseract/tesseract.min.js";
           s.onload = ok;
           s.onerror = () => { s.remove(); no(); };
           document.head.appendChild(s);
         });
-      const worker = await Tesseract.createWorker(["eng", "ron"]);
+      const ocr = new URL("vendor/tesseract/", location.href).href;
+      const worker = await Tesseract.createWorker(["eng", "ron"], 1, { workerPath: ocr + "worker.min.js", corePath: ocr, langPath: ocr, workerBlobURL: false });
       const { data } = await worker.recognize(file);
       await worker.terminate();
       shut();

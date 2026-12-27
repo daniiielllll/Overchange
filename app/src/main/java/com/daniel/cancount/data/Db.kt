@@ -27,8 +27,20 @@ interface DrinkDao {
   @Query("DELETE FROM drinks WHERE t IN (:ids)") fun delete(ids: List<Long>)
   @Query("SELECT day, SUM(mg) AS mg, SUM(ml) AS ml, SUM(cans) AS cans FROM drinks WHERE day IN (:days) GROUP BY day")
   fun totals(days: List<String>): List<DayTotal>
-  @Query("SELECT * FROM meta") fun meta(): List<MetaRow>
-  @Query("SELECT value FROM meta WHERE name = :name") fun value(name: String): String?
+  @Query("SELECT name FROM meta") fun names(): List<String>
+  /* A row over about 2 MB cannot be read at once on Android, so values come in pieces. */
+  @Query("SELECT substr(value, :from, 400000) FROM meta WHERE name = :name") fun part(name: String, from: Int): String?
+  fun meta(): List<MetaRow> = names().mapNotNull { n -> value(n)?.let { MetaRow(n, it) } }
+  fun value(name: String): String? {
+    val all = StringBuilder(part(name, 1) ?: return null)
+    var from = 400001
+    while (true) {
+      val next = part(name, from)
+      if (next.isNullOrEmpty()) return all.toString()
+      all.append(next)
+      from += 400000
+    }
+  }
   @Insert(onConflict = OnConflictStrategy.REPLACE) fun set(row: MetaRow)
   @Query("DELETE FROM meta WHERE name = :name") fun drop(name: String)
 }

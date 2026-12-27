@@ -9,6 +9,8 @@ webpush.setVapidDetails(env("VAPID_SUBJECT"), env("VAPID_PUBLIC"), env("VAPID_PR
 type Extra = Record<string, string>;
 const LABELS: Extra = { yes: "Yes", later: "Later", no: "No", nice: "Nice", want_to_try: "Want to try" };
 const CHOICES: Record<string, string[]> = { get_drink: ["yes", "no", "later"], look_what_i_got: ["nice", "want_to_try"], want_one: ["yes", "no", "later"] };
+const RO: Extra = { yes: "Da", later: "Mai târziu", no: "Nu", nice: "Fain", want_to_try: "Vreau să încerc",
+  get_drink: "Mergem după o doză?", look_what_i_got: "Uite ce am luat", want_one: "Vrei să-ți iau și ție una?" };
 const cors = { "Access-Control-Allow-Origin": "*" };
 
 /* Proves a reply button belongs to this ping and recipient, without a sign-in. */
@@ -47,9 +49,9 @@ Deno.serve(async (req) => {
   if (msg.type == "reply") {
     const { ping, user, reply, sig } = msg;
     if (sig !== await sign(`${ping}.${user}`)) return new Response("no", { status: 401, headers: cors });
-    const { error } = await db.from("friend_pings").update({ reply, status: "replied", replied_at: new Date().toISOString() }).eq("id", ping).eq("recipient_id", user).eq("status", "open");
+    const { data: hit, error } = await db.from("friend_pings").update({ reply, status: "replied", replied_at: new Date().toISOString() }).eq("id", ping).eq("recipient_id", user).eq("status", "open").gt("expires_at", new Date().toISOString()).select("id");
     if (error) console.log("reply error", error.message);
-    return new Response(error ? "error" : "ok", { status: error ? 500 : 200, headers: cors });
+    return new Response(error || !hit?.length ? "error" : "ok", { status: error ? 500 : hit?.length ? 200 : 409, headers: cors });
   }
   const got = (req.headers.get("x-push-secret") ?? "").trim();
   const want = (Deno.env.get("PUSH_SECRET") ?? "").trim();
@@ -60,24 +62,29 @@ Deno.serve(async (req) => {
   const { type, record } = msg;
   if (type == "streak") {
     const { data } = await db.rpc("due_reminders");
-    await Promise.all((data ?? []).map((d: { token: string; kind: string }) => send(d, "Overcharge", "Your day streak ends at midnight.")));
+    await Promise.all((data ?? []).map((d: { token: string; kind: string; lang?: string }) => send(d, "Overcharge", d.lang == "ro" ? "Seria ta se termină la miezul nopții." : "Your day streak ends at midnight.", { type: "streak" })));
   } else if (type == "INSERT" || (type == "UPDATE" && record.status == "replied")) {
     const reply = type == "UPDATE";
     const from = reply ? record.recipient_id : record.sender_id;
     const to = reply ? record.sender_id : record.recipient_id;
     const { data: who } = await db.from("profiles").select("display_name").eq("id", from).single();
-    const { data, error } = await db.from("push_devices").select("token,kind").eq("user_id", to);
+    const { data, error } = await db.from("push_devices").select("token,kind,lang").eq("user_id", to);
     console.log("devices for recipient:", data?.length, error?.message ?? "");
     const words: Record<string, string> = { get_drink: "Wanna get a drink?", look_what_i_got: "Look what I got", want_one: "Want me to buy you one?" };
-    const body = reply ? `Replied: ${String(record.reply).replaceAll("_", " ")}` : words[record.kind];
-    const extra: Extra = reply ? {} : {
-      url: `${env("SUPABASE_URL")}/functions/v1/push`,
-      ping: record.id,
-      user: to,
-      sig: await sign(`${record.id}.${to}`),
-      replies: CHOICES[record.kind].map((r) => `${r}:${LABELS[r]}`).join(","),
-    };
-    await Promise.all((data ?? []).map((d) => send(d, who?.display_name || "Friend", body, extra)));
+    const sig = reply ? "" : await sign(`${record.id}.${to}`);
+    await Promise.all((data ?? []).map((d) => {
+      const ro = d.lang == "ro";
+      const word = (w: string) => (ro ? RO[w] : LABELS[w]);
+      const body = reply
+        ? `${ro ? "Răspuns" : "Replied"}: ${word(record.reply)}`
+        : ro ? RO[record.kind] : words[record.kind];
+      const extra: Extra = reply ? { type: "ping" } : {
+        url: `${env("SUPABASE_URL")}/functions/v1/push`, ping: record.id, user: to, sig,
+        fail: ro ? "Răspunsul nu s-a trimis. Deschide aplicația." : "Reply not sent. Open the app.",
+        replies: CHOICES[record.kind].map((r) => `${r}:${word(r)}`).join(","),
+      };
+      return send(d, who?.display_name || (ro ? "Prieten" : "Friend"), body, extra);
+    }));
   }
   return new Response("ok");
 });
