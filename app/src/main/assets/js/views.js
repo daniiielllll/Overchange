@@ -285,7 +285,7 @@ function view() {
   } else if (tab == "Wrapped") h = wrapped();
   else {
     const byFlavour = group(drinks(), fkey),
-      all = Object.values(byFlavour).map((l) => l.at(-1)),
+      all = [...Object.values(byFlavour).map((l) => l.at(-1)), ...Object.values(group(dbCans(), fkey)).map((l) => l.at(-1)).filter((d) => !byFlavour[fkey(d)])],
       names = new Map(all.map((e) => [brandName(e).toUpperCase(), brandName(e)])),
       brands = [...names.keys()].sort();
     if (!brands.includes(brandF)) brandF = "All";
@@ -294,10 +294,10 @@ function view() {
     if (byRate) c.sort((a, b) => rate(b) - rate(a));
     h =
       colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}<div class="brandrow"><button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><div class="chips">${["All", ...brands].map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(names.get(b) || b)}</button>`).join("")}</div></div><div class="grid">` +
-      c.map((e) => card(byFlavour[fkey(e)])).join("") +
+      c.map((e) => (byFlavour[fkey(e)] ? card(byFlavour[fkey(e)]) : savedCard(e))).join("") +
       "</div>";
   }
-  if (!form && !S.log.length && (tab == "Today" || tab == "Records" || tab == "Collection")) h = empty();
+  if (!form && !S.log.length && (tab == "Today" || tab == "Records" || (tab == "Collection" && !dbCans().length))) h = empty();
   $("m").innerHTML = h;
   if (!form && (tab == "Settings" || tab == "Themes")) segments();
   pushLook();
@@ -423,7 +423,7 @@ function card(l) {
   const e = l.at(-1),
     priced = l.filter((x) => x.price > 0),
     k = e.brand + " " + e.flavour,
-    pic = coverOf(e) || shot([...l].reverse().find((x) => !x.code && shot(x.photo))?.photo),
+    pic = coverOf(e) || shot([...l].reverse().find((x) => !x.code && shot(x.photo))?.photo) || dbCans().find((d) => fkey(d) == fkey(e))?.pic,
     web = pic ? "" : netCover([...l].reverse().find((x) => x.code)?.code),
     old = priced.slice(0, -1),
     last = priced.at(-1),
@@ -437,6 +437,16 @@ function card(l) {
     row("Price", last ? money(last.price) : "none") +
     row("Trend", Math.abs(diff) < 0.01 ? "steady" : money(Math.abs(diff)) + (diff > 0 ? " dearer" : " cheaper")) +
     `<select data-k="${esc(k)}" onclick="event.stopPropagation()" onchange="S.rate[this.dataset.k]=this.value;keep();this.closest('.fc').querySelector('.rt').textContent=this.value?this.value+'/10':'not rated'"><option value="">Rate</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<option ${S.rate[k] == i ? "selected" : ""}>${i}</option>`).join("")}</select><button onclick="event.stopPropagation();renameCan(${e.t})">Rename / merge</button><button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();pickCover(this.dataset.k)">Set cover</button>${coverOf(e) ? `<button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();delete S.cover[this.dataset.k];keep();view()">Remove cover</button>` : ""}</div></div></div>`
+  );
+}
+/* Cans saved to the database only also belong to the collection, with no drink logged. */
+const dbCans = () => Object.entries(S.customBarcodes || {}).filter(([, d]) => String(d.pic || "").startsWith("data:image/")).map(([code, d]) => ({ ...d, code }));
+function savedCard(e) {
+  const k = e.brand + " " + e.flavour;
+  return (
+    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${hue(e.flavour)} 90% 62%)" onclick="this.classList.toggle('on')"><div><div class="face"><img loading="lazy" decoding="async" alt="" src="${esc(coverOf(e) || e.pic)}"><div class="cap"><b>${esc(k)}</b><br><small>${L("Not had yet", "Încă nebăută")} · <span class="rt">${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"}</span></small></div></div><div class="face back">` +
+    row("Per can", `${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}`) +
+    `<select data-k="${esc(k)}" onclick="event.stopPropagation()" onchange="S.rate[this.dataset.k]=this.value;keep();this.closest('.fc').querySelector('.rt').textContent=this.value?this.value+'/10':'not rated'"><option value="">Rate</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<option ${S.rate[k] == i ? "selected" : ""}>${i}</option>`).join("")}</select><button data-c="${esc(e.code)}" onclick="event.stopPropagation();dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div></div></div>`
   );
 }
 function found() {

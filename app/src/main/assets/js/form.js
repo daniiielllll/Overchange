@@ -187,8 +187,10 @@ function store(sure) {
   if (warn.length && !sure) return ask(warn.join(" ") + " Save it?", () => store(true), "Save");
   while (S.log.some((x) => x.t == e.t && x.t != f.t)) e.t++;
   const prev = JSON.stringify(S);
-  if (f.code && !f.pw)
+  if (f.code && !f.pw) {
     (S.codes ??= {})[f.code] = { brand: e.brand, flavour: e.flavour, each, per, price: e.price, zero: e.zero };
+    setTimeout(() => window.syncDrinks?.()); // share it now, not at the next app start
+  }
   if (f.vec && !f.pw && !f.live) {
     const refs = S.seen[key(e)] || [],
       x = f.extra || {},

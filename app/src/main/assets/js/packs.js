@@ -132,6 +132,7 @@ function dbSave() {
   shut();
   view();
   note(L("Saved to the database.", "Salvat în baza de date."));
+  window.syncDrinks?.();
 }
 function dbDel(code) {
   ask(L("Delete from the database?", "Ștergi din baza de date?"), () => {
