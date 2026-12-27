@@ -90,7 +90,10 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
   @JavascriptInterface fun share(png: String) {
     a.runOnUiThread {
       try {
-        val f = File(a.filesDir, "wrapped.png"); f.writeBytes(Base64.decode(png, Base64.DEFAULT))
+        val dir = File(a.filesDir, "share").apply { mkdirs() }
+        dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 3_600_000 }?.forEach { it.delete() }
+        File(a.filesDir, "wrapped.png").delete() // left over from older versions
+        val f = File(dir, "wrapped-${System.currentTimeMillis()}.png"); f.writeBytes(Base64.decode(png, Base64.DEFAULT))
         val uri = FileProvider.getUriForFile(a, "${a.packageName}.files", f)
         val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri("", uri)

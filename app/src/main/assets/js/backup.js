@@ -9,15 +9,16 @@ function checkBackup(text) {
   need(obj(x) && Array.isArray(x.log) && x.log.length);
   for (const e of x.log) {
     need(obj(e) && typeof e.brand == "string" && e.t > 0 && !isNaN(new Date(+e.t)));
-    need(["mg", "ml", "cans", "cost"].every((k) => num(e[k])));
+    need(["mg", "ml", "cans", "cost"].every((k) => num(e[k]) && e[k] >= 0));
     need(["flavour", "photo", "img", "id"].every((k) => e[k] == null || typeof e[k] == "string"));
   }
   // missing or wrong-shaped extras are dropped, as before
-  for (const k of ["seen", "seenMeta", "rate", "codes", "badges", "cover"]) if (!obj(x[k])) delete x[k];
-  for (const k of ["pre", "tombstones", "pins", "friends"]) if (!Array.isArray(x[k])) delete x[k];
+  for (const k of ["seen", "seenMeta", "rate", "codes", "badges", "cover", "customBarcodes", "me", "custom"]) if (!obj(x[k])) delete x[k];
+  for (const k of ["pre", "tombstones", "pins", "friends", "wish"]) if (!Array.isArray(x[k])) delete x[k];
   for (const k in x.seen) if (!Array.isArray(x.seen[k])) delete x.seen[k];
-  for (const k of ["codes", "seenMeta"]) for (const n in x[k]) if (!obj(x[k][n])) delete x[k][n];
+  for (const k of ["codes", "customBarcodes", "seenMeta"]) for (const n in x[k]) if (!obj(x[k][n])) delete x[k][n];
   for (const k of ["pre", "tombstones", "friends"]) if (x[k]) x[k] = x[k].filter(obj);
+  if (x.wish) x.wish = x.wish.filter((w) => typeof w == "string" || (obj(w) && typeof w.name == "string"));
   const flavours = new Set(x.log.map((e) => (e.brand + "|" + (e.flavour || "")).trim().toLowerCase()));
   return { x, entries: x.log.length, flavours: flavours.size };
 }
@@ -123,6 +124,7 @@ function toCsv(from = "", to = "") {
   ].join("\r\n");
 }
 function parseCsv(text) {
+  text = String(text).replace(/^\uFEFF/, "");
   const head = text.split(/\r?\n/)[0],
     sep = head.split(";").length > head.split(",").length ? ";" : ",";
   const rows = [];

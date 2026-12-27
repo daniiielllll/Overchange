@@ -135,7 +135,7 @@ async function pushSnapshot(background) {
   const { uid } = await session(),
     snap = buildFriendSnapshot();
   while (snap.flavours.length && new TextEncoder().encode(JSON.stringify(snap)).length > 55000) snap.flavours.pop();
-  const payload_hash = [...new Uint8Array(await sha256(JSON.stringify({ ...snap, lastUpdated: 0 })))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const payload_hash = [...new Uint8Array(await sha256(JSON.stringify({ ...snap, lastUpdated: 0, accent: S.accent || "" })))].map((b) => b.toString(16).padStart(2, "0")).join("");
   if (payload_hash == cloudState().hash) return;
   await rest("snapshots?on_conflict=user_id", { method: "POST", prefer: "resolution=merge-duplicates", keepalive: background, body: { user_id: uid, payload: snap, payload_hash } });
   await rest(`profiles?id=eq.${uid}`, { method: "PATCH", keepalive: background, body: { display_name: snap.nickname, theme_accent: String(S.accent || "").slice(0, 32) } });
@@ -166,11 +166,15 @@ async function friendList() {
 async function pullFriends() {
   const { ids, list } = await friendList(),
     snaps = ids ? await rest(`snapshots?user_id=in.(${ids})&select=user_id,payload`) : [];
+  const old = new Map(savedFriends().map((f) => [f.friendId, f]));
   const friends = savedFriends().filter((f) => !f.friendId.startsWith(CLOUD_PRE));
   for (const s of snaps) {
     const p = list.find((x) => x.id == s.user_id),
       snap = parseSnapshot(JSON.stringify({ ...s.payload, friendId: CLOUD_PRE + s.user_id }));
-    if (p?.status == "accepted" && snap) friends.push({ friendId: snap.friendId, nickname: p.name.slice(0, 30), lastUpdated: snap.lastUpdated, snapshotJson: JSON.stringify(snap) });
+    if (p?.status == "accepted" && snap) {
+      const was = old.get(snap.friendId);
+      friends.push({ friendId: snap.friendId, nickname: was?.custom ? was.nickname : p.name.slice(0, 30), custom: !!was?.custom, lastUpdated: snap.lastUpdated, snapshotJson: JSON.stringify(snap) });
+    }
   }
   S.friends = friends;
   keep();

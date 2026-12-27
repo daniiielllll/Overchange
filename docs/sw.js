@@ -1,4 +1,4 @@
-const CACHE = "overcharge-pwa-v39";
+const CACHE = "overcharge-pwa-v40";
 const ASSETS = [
   "./js/pings.js",
   "./",
@@ -37,7 +37,7 @@ const ASSETS = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).catch(() => {}));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
   self.skipWaiting();
 });
 
@@ -61,6 +61,6 @@ self.addEventListener("fetch", (e) => {
         caches.open(CACHE).then((c) => c.put(e.request, copy));
       }
       return res;
-    }).catch(() => caches.match(e.request).then((hit) => hit || caches.match("./index.html")))
+    }).catch(() => caches.match(e.request).then((hit) => hit || (e.request.mode === "navigate" ? caches.match("./index.html") : Response.error())))
   );
 });

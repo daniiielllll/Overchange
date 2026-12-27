@@ -54,7 +54,7 @@ function applyRename(t, sure) {
   shut();
   const open = form?.t == t ? form : null;
   if (open)
-    Object.assign(open, to, { count: val("cans") ? num("cans") : open.count, each: val("each") && num("each"), per: val("per") && num("per"), price: val("price") && num("price"), zero: readZero(), when: val("date") });
+    Object.assign(open, to, { count: val("cans") ? num("cans") : open.count, each: val("each") ? num("each") : open.each, per: val("per") ? num("per") : open.per, price: val("price") ? num("price") : open.price, zero: readZero(), when: val("date") });
   keep();
   view();
   offerUndo("Renamed to " + name, prev);

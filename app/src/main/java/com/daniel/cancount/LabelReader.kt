@@ -144,6 +144,7 @@ object LabelReader {
   }
 
   private const val MIN_SHARPNESS = 60.0
+  private const val MAX_LOOKUP = 512 * 1024
   private const val MAX_GLARE = 0.30
 
   /** Open Food Facts product JSON, or "" when unavailable. Only the barcode is sent. */
@@ -163,13 +164,29 @@ object LabelReader {
       c.setRequestProperty("User-Agent", "Overcharge/$version (Android; com.daniel.cancount)")
       try {
         when (c.responseCode) {
-          200 -> { body = c.inputStream.use { it.reader().readText() }; ttl = HIT_TTL }
+          200 -> {
+            val bytes = c.inputStream.use { input ->
+              val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192)
+              while (true) {
+                val n = input.read(buf); if (n < 0) break
+                require(out.size() + n <= MAX_LOOKUP)
+                out.write(buf, 0, n)
+              }
+              out.toByteArray()
+            }
+            body = String(bytes, Charsets.UTF_8); ttl = HIT_TTL
+          }
           404 -> ttl = MISS_TTL
         }
       } finally { c.disconnect() }
     } catch (e: Exception) { body = ""; ttl = ERROR_TTL }
     val edit = cache.edit()
-    if (cache.all.size >= 200) edit.clear()
+    if (cache.all.size >= 200) {
+      val now = System.currentTimeMillis()
+      val expired = cache.all.keys.filter { readCache(cache.getString(it, null), now) == null }
+      // drop expired answers; only if there are too few, drop some live ones too
+      (expired + (cache.all.keys - expired.toSet()).take(maxOf(0, 50 - expired.size))).forEach { edit.remove(it) }
+    }
     edit.putString(code, packCache(body, System.currentTimeMillis() + ttl)).apply()
     return body
   }

@@ -1,4 +1,4 @@
-/* Header Account/Friends menu and Drink Pings. Refreshes every 15 s while Friends is open. */
+/* Header Account/Friends menu and Drink Pings. Refreshes every 15 s while Friends is open (Realtime gives instant updates). */
 const L = (en, ro) => (lang() == "ro" ? ro : en);
 const PING = {
   get_drink: ["Wanna get a drink?", "Mergem după o doză?", ["yes", "later", "no"]],
@@ -17,7 +17,7 @@ async function loadPings() {
   if (!cloudReady() || !cloudState().session) return dot();
   try {
     me = (await session()).uid;
-    pings = await rest(`friend_pings?expires_at=gt.${new Date().toISOString()}&order=created_at.desc&limit=30`);
+    pings = await rest(`friend_pings?expires_at=gt.${new Date().toISOString()}&or=(and(recipient_id.eq.${me},status.eq.open),and(sender_id.eq.${me},status.eq.replied))&order=created_at.desc&limit=30`);
     cloudPut({ pings, me });
   } catch {
     me = cloudState().me || "";
@@ -57,7 +57,7 @@ async function liveFriends() {
     if (document.hidden) return;
     startLive();
     refreshFriends();
-  }, 5000);
+  }, 15000);
   startLive();
   await refreshRun;
   await refreshFriends();
@@ -81,7 +81,7 @@ function patchFriends() {
     btn = (t, fn, cls = "", label = "") => `<button class="${cls}"${label ? ` aria-label="${label}"` : ""} onclick="${fn}">${t}</button>`;
   const look = (r) => (r == "no" ? "ib" : r == "later" || r == "want_to_try" ? "" : "go");
   const inbox = incoming().map((p) => `<div class="ping">${btn("✕", `answerPing('${p.id}')`, "ib x", L("Dismiss", "Ascunde"))}${p.flavour_name ? pingArt(p) : ""}<p><b>${name(p.sender_id)}</b>: ${esc(what(p))}${p.rating ? ` · ★ ${esc(p.rating)}` : ""}${p.price ? ` · ${esc(p.price)} ${esc(p.currency)}` : ""}${p.note ? `<br><small>${esc(p.note)}</small>` : ""}</p><div class="replies">${PING[p.kind][2].map((r) => btn(replyWord(r), `answerPing('${p.id}','${r}')`, look(r))).join("")}${p.flavour_name ? btn(L("Add to To try", "Adaugă la De încercat"), `tryPing('${p.id}')`) : ""}</div></div>`).join("");
-  const sent = pings.filter((p) => p.sender_id == me && p.reply).map((p) => `<p><small>${name(p.recipient_id)}: ${replyWord(p.reply)} · ${esc(what(p))}</small></p>`).join("");
+  const sent = pings.filter((p) => p.sender_id == me && p.reply).map((p) => `<p><small>${name(p.recipient_id)}: ${replyWord(p.reply)} · ${esc(what(p))}</small> ${btn("✕", `clearPing('${p.id}')`, "ib", L("Dismiss", "Ascunde"))}</p>`).join("");
   const rows = list.map((f) => {
     const id = esc(f.id), pair = esc(f.pair), friend = f.status == "accepted";
     const actions = friend
@@ -112,12 +112,13 @@ function pingFlavour(to, kind) {
   const text = $("pn").value.trim();
   if (kind == "get_drink") return sendPing({ recipient_id: to, kind, note: text || null });
   const cans = [...new Map(S.log.filter((e) => !e.pw && e.flavour).map((e) => [fkey(e), e])).values()];
-  window.pingCan = (i) => sendPing({ recipient_id: to, kind, note: text || null, flavour_key: fkey(cans[i]), brand_key: String(cans[i].brand).toLowerCase(), brand_name: cans[i].brand, flavour_name: cans[i].flavour, ...(kind == "want_one" ? (cans[i].price > 0 ? { price: cans[i].price, currency: cur() } : {}) : { rating: +S.rate?.[cans[i].brand + " " + cans[i].flavour] || null }) });
+  window.pingCan = (i) => sendPing({ recipient_id: to, kind, note: text || null, flavour_key: fkey(cans[i]), brand_key: keysOf(cans[i].brand, cans[i].flavour).brandKey, brand_name: String(cans[i].brand).slice(0, 60), flavour_name: String(cans[i].flavour).slice(0, 60), ...(kind == "want_one" ? (cans[i].price > 0 ? { price: cans[i].price, currency: cur() } : {}) : { rating: +S.rate?.[cans[i].brand + " " + cans[i].flavour] || null }) });
   sheet(`<h2>${L("Pick a flavour", "Alege o aromă")}</h2>` + (cans.map((e, i) => `<button onclick="pingCan(${i})">${esc(e.brand)} ${esc(e.flavour)}</button>`).join("") || `<p>${L("Your Collection is empty.", "Colecția ta e goală.")}</p>`));
 }
 function tryPing(id) {
-  const p = pings.find((x) => x.id == id),
-    name = `${p.brand_name} ${p.flavour_name}`;
+  const p = pings.find((x) => x.id == id);
+  if (!p?.flavour_name) return;
+  const name = [p.brand_name, p.flavour_name].filter(Boolean).join(" ");
   if (!(S.wish ??= []).some((w) => wishName(w) == name)) S.wish.push(name);
   keep();
   note(L("Added to To try.", "Adăugat la De încercat."));
@@ -139,6 +140,14 @@ async function answerPing(id, reply) {
     fail(e);
   }
 }
+async function clearPing(id) {
+  try {
+    await rest(`friend_pings?id=eq.${id}`, { method: "DELETE" });
+    await liveFriends();
+  } catch (e) {
+    fail(e);
+  }
+}
 /* Own photo of the same flavour if there is one, else a drawn can. */
 function pingArt(p) {
   const same = S.log.filter((e) => !e.pw && fkey(e) == p.flavour_key).reverse(),
@@ -146,31 +155,49 @@ function pingArt(p) {
   return `<div style="float:right;width:48px;height:72px">${pic ? `<img alt="" src="${esc(pic)}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">` : canArt({ flavour: p.flavour_name })}</div>`;
 }
 /* Supabase Realtime on friend_pings while Friends is open; the 15 s refresh stays as the fallback. */
-let live, beat;
+let live, beat, retryAt = 0, retryDelay = 5000;
 function stopLive() {
   clearInterval(beat);
-  live?.close();
-  live = null;
+  const ws = live;
+  live = null; // closed on purpose, so no back-off
+  ws?.close();
 }
 async function startLive() {
-  if (live || !window.WebSocket) return;
+  if (live || !window.WebSocket || Date.now() < retryAt) return;
   try {
-    const { token } = await session();
+    let { token } = await session();
     if (live || !$("fr")) return;
     const ws = (live = new WebSocket(`${CLOUD.url.replace(/^http/, "ws")}/realtime/v1/websocket?apikey=${CLOUD.key}&vsn=1.0.0`));
     const send = (topic, event, payload) => ws.readyState == 1 && ws.send(JSON.stringify({ topic, event, payload, ref: String(Date.now()) }));
     ws.onopen = () => {
       send("realtime:pings", "phx_join", { config: { postgres_changes: [{ event: "*", schema: "public", table: "friend_pings" }] }, access_token: token });
-      beat = setInterval(() => ($("fr") ? send("phoenix", "heartbeat", {}) : stopLive()), 25000);
+      beat = setInterval(async () => {
+        if (!$("fr")) return stopLive();
+        send("phoenix", "heartbeat", {});
+        try {
+          const fresh = (await session()).token;
+          if (fresh != token) send("realtime:pings", "access_token", { access_token: (token = fresh) });
+        } catch {}
+      }, 25000);
     };
     ws.onmessage = async (m) => {
-      if (JSON.parse(m.data).event != "postgres_changes") return;
+      let msg;
+      try {
+        msg = JSON.parse(m.data);
+      } catch {
+        return;
+      }
+      if (msg.event == "phx_reply" && msg.payload?.status == "ok") retryDelay = 5000;
+      if (msg.event != "postgres_changes") return;
       await loadPings();
-      if ($("fr") && !$("occ").value) drawFriends();
+      patchFriends();
     };
     ws.onclose = () => {
+      if (live != ws) return;
       clearInterval(beat);
-      if (live == ws) live = null;
+      live = null;
+      retryAt = Date.now() + retryDelay;
+      retryDelay = Math.min(retryDelay * 2, 300000);
     };
   } catch {
     live = null;

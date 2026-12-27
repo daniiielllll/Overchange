@@ -112,7 +112,13 @@ function keep() {
       sent.set(++seq, { ids, names: Object.keys(changed).concat(drop), mark: needMark });
       App.save(seq, JSON.stringify({ put, del, meta: changed, drop, migrated: needMark }));
     }
-    else localStorage.cc = JSON.stringify(S);
+    else
+      try {
+        localStorage.cc = JSON.stringify(S);
+      } catch {
+        localStorage.removeItem("overcharge_off_v1"); // a rebuildable cache; drinks matter more
+        localStorage.cc = JSON.stringify(S);
+      }
     remember(S.log);
     replacing = false;
     snapshot = now;

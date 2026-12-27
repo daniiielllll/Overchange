@@ -188,7 +188,9 @@ function recap(range, shape = cardShape) {
   return c.toDataURL("image/png");
 }
 function shareWrapped() {
-  App.share(recap(recapRange()).split(",")[1]);
+  const range = recapRange();
+  if (!range.from || !range.to || !range.list.length) return note("No drinks in those dates.");
+  App.share(recap(range).split(",")[1]);
 }
 function myCode(plain) {
   const all = Object.values(
@@ -306,7 +308,7 @@ const savedFriends = () => (Array.isArray(S.friends) ? S.friends : []).filter((f
 function saveFriend(snap) {
   const old = savedFriends().find((f) => f.friendId === snap.friendId);
   if (old && old.lastUpdated > snap.lastUpdated) return old;
-  const f = { friendId: snap.friendId, nickname: old?.nickname || snap.nickname || "Friend", lastUpdated: snap.lastUpdated, snapshotJson: JSON.stringify(snap) };
+  const f = { friendId: snap.friendId, nickname: old?.nickname || snap.nickname || "Friend", custom: !!old?.custom, lastUpdated: snap.lastUpdated, snapshotJson: JSON.stringify(snap) };
   S.friends = [...savedFriends().filter((x) => x.friendId !== f.friendId), f];
   keep();
   return f;
@@ -368,6 +370,7 @@ function renameFriend(id, name) {
   const f = savedFriends().find((x) => x.friendId === id);
   if (!f || !name.trim()) return;
   f.nickname = name.trim().slice(0, 30);
+  f.custom = !!f.nickname;
   keep();
 }
 function forgetFriend(id) {

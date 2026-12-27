@@ -176,6 +176,8 @@ function badgeList() {
       done: tier > 0,
     };
   };
+  /* [cheap, fancy] price limits per currency symbol */
+  const [cheap, fancy] = { lei: [4, 10], "€": [1, 3], $: [1.5, 4], "£": [1, 3], Ft: [350, 900] }[S.cur || "lei"] || [4, 10];
   return [
     badge("night", "🦉", "Night Owl", "Log a can between midnight and 4 AM", count((e) => hour(e) < 4), 1),
     badge("early", "🌅", "Before the Rooster", "Log a can between 4 and 7 AM", count((e) => hour(e) >= 4 && hour(e) < 7), 1),
@@ -190,10 +192,10 @@ function badgeList() {
       "pocket",
       "🪙",
       "Pocket Change",
-      `Log a full can that cost ${money(4)} or less`,
+      `Log a full can that cost ${money(cheap)} or less`,
       count((e) => {
         const p = numPrice(e);
-        return p > 0 && p <= 4 && isFullCan(e);
+        return p > 0 && p <= cheap && isFullCan(e);
       }),
       1,
     ),
@@ -201,10 +203,10 @@ function badgeList() {
       "fancy",
       "🎩",
       "Fancy Sip",
-      `Log a can that cost ${money(10)} or more`,
+      `Log a can that cost ${money(fancy)} or more`,
       count((e) => {
         const p = numPrice(e);
-        return p >= 10;
+        return p >= fancy;
       }),
       1,
     ),

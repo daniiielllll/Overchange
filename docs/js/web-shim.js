@@ -31,15 +31,37 @@
     else console.log("[Overcharge]", text);
   }
 
+  const MAX_BYTES = 64 * 1024; // same cap as Codec.kt
+
   function compress(text) {
-    if (!window.pako) return "";
+    if (!window.pako || new TextEncoder().encode(text).length > MAX_BYTES) return "";
     const bytes = window.pako.deflate(text, { level: 9 });
     return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
 
   function decompress(payload) {
-    const bin = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
-    return window.pako.inflate(Uint8Array.from(bin, (c) => c.charCodeAt(0)), { to: "string" });
+    try {
+      if (payload.length > MAX_BYTES * 2) return "";
+      const bin = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+      const inflator = new window.pako.Inflate({ chunkSize: 4096 });
+      const parts = [];
+      let size = 0;
+      inflator.onData = (chunk) => {
+        size += chunk.length;
+        if (size > MAX_BYTES) throw new Error("too large"); // stops inflating at once
+        parts.push(chunk);
+      };
+      let ended = false;
+      inflator.onEnd = (status) => { ended = status === 0; };
+      inflator.push(Uint8Array.from(bin, (c) => c.charCodeAt(0)), true);
+      if (!ended) return "";
+      const out = new Uint8Array(size);
+      let at = 0;
+      for (const part of parts) { out.set(part, at); at += part.length; }
+      return new TextDecoder().decode(out);
+    } catch {
+      return "";
+    }
   }
 
   let catalogCache = null;
@@ -306,14 +328,9 @@
 
     const copyBtn = document.createElement("button");
     copyBtn.textContent = "Copy my code";
-    copyBtn.onclick = () => {
+    copyBtn.onclick = async () => {
       try {
-        const drinks = (JSON.parse(localStorage.cc || "{}").log || []).filter((e) => !e.pw);
-        const map = {};
-        for (const e of drinks) map[(e.brand + "|" + e.flavour).toLowerCase()] = (e.brand + " " + e.flavour).slice(0, 50);
-        const f = Object.values(map);
-        const code = "VOLTLOG1:" + JSON.stringify({ c: f.length, f });
-        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(code);
+        await navigator.clipboard.writeText(myCode());
         showToast("Copied friend code.");
       } catch {
         showToast("Could not copy code.");
@@ -408,7 +425,7 @@
             meta.name = "theme-color";
             document.head.appendChild(meta);
           }
-          meta.content = bg;
+          meta.content = "#" + String(bg).replace(/^#/, "");
         }
       } catch {}
     },

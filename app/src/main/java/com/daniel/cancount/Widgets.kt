@@ -178,8 +178,8 @@ fun repeatLast(c: Context) = logOutside(c, REPEAT)
 fun logOutside(c: Context, slot: Int, finished: () -> Unit = {}) {
   val app = c.applicationContext
   val time = SystemClock.elapsedRealtime()
-  if (time - lastTap[slot] < 2000) return finished()  // accidental double tap
-  lastTap[slot] = time
+  val doubleTap = synchronized(lastTap) { (time - lastTap[slot] < 2000).also { if (!it) lastTap[slot] = time } }
+  if (doubleTap) return finished()  // accidental double tap
   Repo.io.execute {
     try {
       val repeated = if (slot == REPEAT) Repo.logLast(app) else null

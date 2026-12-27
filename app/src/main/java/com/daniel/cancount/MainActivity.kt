@@ -147,6 +147,9 @@ class MainActivity : ComponentActivity() {
       }
     }
     web.webViewClient = object : WebViewClient() {
+      // the Java bridge is exposed to whatever is loaded, so nothing but our page may load
+      override fun shouldOverrideUrlLoading(v: WebView, request: android.webkit.WebResourceRequest): Boolean =
+        request.url.toString().substringBefore('#').substringBefore('?') != "file:///android_asset/index.html"
       override fun onPageFinished(v: WebView, url: String) { ready = true; waiting.forEach { v.evaluateJavascript(it, null) }; waiting.clear() }
     }
     root = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.volt_bg)); addView(web) }
@@ -162,7 +165,7 @@ class MainActivity : ComponentActivity() {
     web.addJavascriptInterface(Bridge(this, vm), "App")
     setContentView(root)
     // paint the saved theme straight away, before the page has loaded
-    getSharedPreferences("w", 0).getString("colors", null)?.let { saved -> paintBars(JSONObject(saved).optString("bg")) }
+    getSharedPreferences("w", 0).getString("colors", null)?.let { saved -> runCatching { paintBars(JSONObject(saved).optString("bg")) } }
     web.loadUrl("file:///android_asset/index.html")  // same address as before, so old storage is still visible
     if (b == null && intent.getBooleanExtra("add", false)) js("addMenu")
     if (b == null) shortcut(intent)
