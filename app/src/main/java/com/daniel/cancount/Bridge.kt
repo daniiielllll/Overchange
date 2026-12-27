@@ -69,6 +69,16 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
     val data = listOf(db, java.io.File(db.path + "-wal")).sumOf { it.length() }
     return (data + (a.filesDir.listFiles()?.filter { it.name.endsWith(".jpg") }?.sumOf { it.length() } ?: 0L)).toString()
   }
+  /** A small copy of a saved photo, so the page can read its colours. Only files the app owns. */
+  @JavascriptInterface fun thumb(url: String): String = try {
+    val f = File(Uri.parse(url).path!!).canonicalFile
+    require(f.path.startsWith(a.filesDir.canonicalPath + File.separator))
+    val o = android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }
+    val bmp = android.graphics.BitmapFactory.decodeFile(f.path, o)!!
+    val out = ByteArrayOutputStream()
+    Bitmap.createScaledBitmap(bmp, 64, 96, true).compress(Bitmap.CompressFormat.JPEG, 90, out)
+    "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+  } catch (e: Throwable) { "" }
   @JavascriptInterface fun gallery() { a.runOnUiThread { a.pickPhoto() } }
   @JavascriptInterface fun readPhoto(dataUrl: String) {
     LabelReader.worker.execute {

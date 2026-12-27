@@ -141,6 +141,7 @@ object LabelReader {
     val px = IntArray(w * h)
     val thumb = Bitmap.createScaledBitmap(crop, w, h, true)
     try { thumb.getPixels(px, 0, w, 0, 0, w, h) } finally { if (thumb !== crop) thumb.recycle() }
+    val mask = canMask(px, w, h)
     val bins = FloatArray(20); val gray = FloatArray(w * h); val hsv = FloatArray(3)
     var glare = 0; var used = 0
     for (i in px.indices) {
@@ -148,8 +149,7 @@ object LabelReader {
       val (hue, s, v) = hsv
       gray[i] = 0.299f * Color.red(px[i]) + 0.587f * Color.green(px[i]) + 0.114f * Color.blue(px[i])
       if (v > 0.94f && s < 0.15f) glare++
-      val x = i % w
-      if (x < w * 12 / 100 || x >= w * 88 / 100 || (s < 0.18f && v > 0.90f)) continue
+      if (!mask[i]) continue
       val bin = if (s >= 0.22f && v >= 0.12f) (hue / 22.5f).toInt().coerceIn(0, 15)
         else if (v < 0.2f) 16 else if (v < 0.45f) 17 else if (v < 0.72f) 18 else 19
       bins[bin]++; used++
@@ -164,6 +164,44 @@ object LabelReader {
     val sharpness = squares / n - (sum / n) * (sum / n)
     out.put("bad", sharpness < MIN_SHARPNESS || glare > px.size * MAX_GLARE)
     if (used > 0) out.put("h", Base64.encodeToString(ByteArray(20) { Math.round(bins[it] * 255 / used).toByte() }, Base64.NO_WRAP))
+  }
+
+  /* The same cut-out as canMask in calc.js: background is what the photo's edges show. */
+  private fun canMask(px: IntArray, w: Int, h: Int): BooleanArray {
+    val n = w * h
+    val bin = IntArray(n) { (Color.red(px[it]) shr 6) * 16 + (Color.green(px[it]) shr 6) * 4 + (Color.blue(px[it]) shr 6) }
+    val mid = IntArray(64); val edge = IntArray(64)
+    var mids = 0; var edges = 0
+    for (i in 0 until n) {
+      val x = (i % w).toFloat() / w; val y = (i / w).toFloat() / h
+      if (x > 0.38f && x < 0.62f && y > 0.3f && y < 0.75f) { mid[bin[i]]++; mids++ }
+      else if (x < 0.18f || x > 0.82f || y < 0.1f) { edge[bin[i]]++; edges++ }
+    }
+    fun skin(c: Int): Boolean {
+      val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
+      val d = r - minOf(g, b)
+      return r > 90 && r > g && g >= b && d > 0.2f * r && d < 0.62f * r && g - b < 0.7f * d
+    }
+    fun fits(i: Int): Boolean {
+      val x = (i % w).toFloat() / w
+      return x > 0.15f && x < 0.85f && !skin(px[i]) &&
+        mid[bin[i]].toFloat() / maxOf(1, mids) > 0.6f * edge[bin[i]] / maxOf(1, edges)
+    }
+    val mask = BooleanArray(n)
+    val todo = IntArray(n); var top = 0
+    fun add(i: Int) { if (i in 0 until n && !mask[i] && fits(i)) { mask[i] = true; todo[top++] = i } }
+    for (y in (h * 0.3f).toInt() until (h * 0.75f).toInt()) for (x in (w * 0.42f).toInt() until (w * 0.58f).toInt()) add(y * w + x)
+    while (top > 0) {
+      val i = todo[--top]
+      if (i % w > 0) add(i - 1)
+      if (i % w < w - 1) add(i + 1)
+      add(i - w); add(i + w)
+    }
+    if (mask.count { it } < n * 0.04f) for (i in 0 until n) {
+      val x = (i % w).toFloat() / w; val y = (i / w).toFloat() / h
+      mask[i] = x > 0.35f && x < 0.65f && y > 0.25f && y < 0.8f
+    }
+    return mask
   }
 
   private const val MIN_SHARPNESS = 60.0

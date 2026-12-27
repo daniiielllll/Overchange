@@ -692,6 +692,11 @@ header>span:first-child{font-size:.76em;gap:6px;overflow:hidden}
 label.sw input{min-height:0;height:26px;min-width:44px}
 
 .brandrow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.brandrow .chips{display:contents}.brandrow button{flex:none;white-space:nowrap;margin:0;padding:10px 12px}
+.brandrow{flex-wrap:nowrap}.brandrow button[data-drop="brand"]{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.drop{margin:-4px 0 12px;padding:6px;max-height:50vh;overflow-y:auto;background:var(--card);border-radius:18px;animation:slidedown .18s ease-out;transform-origin:top}
+.drop[hidden]{display:none}.drop button{display:block;width:100%;margin:4px 0;text-align:left;box-shadow:none}
+@keyframes slidedown{from{opacity:0;transform:scaleY(.6)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.drop{animation:none}}
 .shapes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
 .shapes button,.slim button{margin:0;width:100%;height:44px;min-height:0;padding:0 4px;white-space:nowrap;font-size:14px}
 .slim button:only-child{grid-column:1/-1}

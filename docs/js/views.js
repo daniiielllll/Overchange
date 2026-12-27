@@ -293,7 +293,7 @@ function view() {
       c = all.filter((e) => brandF == "All" || brandName(e).toUpperCase() == brandF);
     if (byRate) c.sort((a, b) => rate(b) - rate(a));
     h =
-      colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}<div class="brandrow"><button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><button class="${brandF == "All" ? "go" : ""}" onclick="brandF='All';view()">All</button><select class="${brandF == "All" ? "" : "go"}" aria-label="${L("Brand", "Marcă")}" onchange="brandF=this.value;view()"><option value="All" ${brandF == "All" ? "selected" : ""} disabled>${L("Brands", "Mărci")}</option>${brands.map((b) => `<option value="${esc(b)}" ${b == brandF ? "selected" : ""}>${esc(names.get(b) || b)}</option>`).join("")}</select></div><div class="grid">` +
+      colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}${filterBar(brands, names)}<div class="grid">` +
       c.map((e) => (byFlavour[fkey(e)] ? card(byFlavour[fkey(e)]) : savedCard(e))).join("") +
       "</div>";
   }
@@ -452,27 +452,28 @@ function canHue(e) {
   }
   return BRAND_HUE[norm(e.brand)] ?? hue(e.flavour);
 }
-/* The most common strong colour in the middle of a loaded photo. */
+/* The can's own colour, read only from the pixels canMask keeps. */
 function tint(img) {
-  try {
-    const c = document.createElement("canvas"),
+  const paint = (source) => {
+    const w = 64,
+      h = 96,
+      c = document.createElement("canvas"),
       g = c.getContext("2d");
-    c.width = c.height = 32;
-    g.drawImage(img, img.naturalWidth * 0.3, img.naturalHeight * 0.15, img.naturalWidth * 0.4, img.naturalHeight * 0.7, 0, 0, 32, 32);
-    const px = g.getImageData(0, 0, 32, 32).data,
-      bins = Array(24).fill(0);
-    for (let i = 0; i < px.length; i += 4) {
-      const [r, gr, b] = [px[i], px[i + 1], px[i + 2]],
-        max = Math.max(r, gr, b),
-        d = max - Math.min(r, gr, b);
-      if (max < 60 || d / max < 0.45) continue; // black, white, grey and silver say nothing
-      const h = max == r ? ((gr - b) / d + 6) % 6 : max == gr ? (b - r) / d + 2 : (r - gr) / d + 4;
-      bins[Math.floor(h * 4) % 24] += d / 255;
-    }
-    const top = Math.max(...bins);
-    if (top > 15) img.closest(".fc").style.setProperty("--hue", `hsl(${bins.indexOf(top) * 15 + 7} 85% 55%)`);
+    c.width = w;
+    c.height = h;
+    g.drawImage(source, 0, 0, w, h);
+    const colour = canColour(g.getImageData(0, 0, w, h).data, w, h);
+    if (colour) img.closest(".fc")?.style.setProperty("--hue", colour);
+  };
+  try {
+    /* Android cannot read a file photo back from the page, so the app hands over a small copy. */
+    if (img.src.startsWith("file:") && window.App?.thumb) {
+      const copy = new Image();
+      copy.onload = () => paint(copy);
+      copy.src = App.thumb(img.src);
+    } else paint(img);
   } catch (e) {
-    /* Android file photos cannot be read back: the colour already set stays. */
+    /* The colour already set stays. */
   }
 }
 function editSaved(code) {
@@ -581,6 +582,26 @@ function quickRows() {
 }
 const canArt = (e) =>
   `<svg viewBox="0 0 100 150" aria-hidden="true" style="display:block;width:100%;height:100%;color:hsl(${hue(e.flavour)} 80% 52%)"><rect x="28" y="12" width="44" height="8" rx="3" fill="#bbb"/><rect x="22" y="18" width="56" height="114" rx="12" fill="currentColor"/><rect x="28" y="24" width="7" height="102" rx="3" fill="#fff" opacity=".3"/><path d="M55 40 40 76h11l-6 30 18-40H52z" fill="#fff"/></svg>`;
+/* Sort and brand lists slide down under their buttons. No redraw, so the search text stays. */
+function filterBar(brands, names) {
+  const item = (on, action, text) => `<button class="${on ? "go" : ""}" onclick="${action}">${text}</button>`,
+    head = (id, on, text) => `<button class="${on ? "go" : ""}" data-drop="${id}" aria-expanded="false" onclick="drop('${id}')">${text} ▾</button>`;
+  return (
+    `<div class="brandrow">${head("sort", false, byRate ? L("Sorted by rating", "Sortat după notă") : L("Sorted by", "Sortat după"))}` +
+    item(brandF == "All", "brandF='All';view()", L("All", "Toate")) +
+    head("brand", brandF != "All", brandF == "All" ? L("Brand", "Marcă") : esc(names.get(brandF) || brandF)) +
+    `</div><div class="drop" id="drop-sort" hidden>${item(!byRate, "byRate=false;view()", L("Date added", "Data adăugării"))}${item(byRate, "byRate=true;view()", L("Rating", "Notă"))}</div>` +
+    `<div class="drop" id="drop-brand" hidden>${brands.map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(names.get(b) || b)}</button>`).join("")}</div>`
+  );
+}
+function drop(id) {
+  for (const name of ["sort", "brand"]) {
+    const list = $("drop-" + name),
+      open = name == id && list.hidden;
+    list.hidden = !open;
+    document.querySelector(`[data-drop="${name}"]`).setAttribute("aria-expanded", open);
+  }
+}
 function sift(v) {
   const q = v.trim().toLowerCase();
   document.querySelectorAll(".fc").forEach((c) => (c.hidden = !c.dataset.q.includes(q)));

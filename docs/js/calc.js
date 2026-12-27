@@ -161,6 +161,75 @@ function addRef(refs, v) {
   }
   return out;
 }
+/* 1 for pixels that look like the can, 0 for background and hand. The colours at the photo's edges
+   are taken as background, and only the patch joined to the middle is kept. LabelReader.kt does the same. */
+function canMask(px, w, h) {
+  const n = w * h,
+    bin = new Uint8Array(n),
+    mid = Array(64).fill(0),
+    edge = Array(64).fill(0);
+  let mids = 0,
+    edges = 0;
+  for (let i = 0; i < n; i++) {
+    const x = (i % w) / w,
+      y = Math.floor(i / w) / h,
+      k = (px[i * 4] >> 6) * 16 + (px[i * 4 + 1] >> 6) * 4 + (px[i * 4 + 2] >> 6);
+    bin[i] = k;
+    if (x > 0.38 && x < 0.62 && y > 0.3 && y < 0.75) mid[k]++, mids++;
+    else if (x < 0.18 || x > 0.82 || y < 0.1) edge[k]++, edges++;
+  }
+  const skin = (i) => {
+    const [r, g, b] = [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]],
+      d = r - Math.min(g, b);
+    return r > 90 && r > g && g >= b && d > 0.2 * r && d < 0.62 * r && (g - b) < 0.7 * d;
+  };
+  const fits = (i) => {
+    const x = (i % w) / w;
+    return x > 0.15 && x < 0.85 && !skin(i) && mid[bin[i]] / (mids || 1) > 0.6 * (edge[bin[i]] / (edges || 1));
+  };
+  const mask = new Uint8Array(n),
+    todo = [];
+  const add = (i) => {
+    if (i >= 0 && i < n && !mask[i] && fits(i)) (mask[i] = 1), todo.push(i);
+  };
+  for (let y = Math.floor(h * 0.3); y < h * 0.75; y++) for (let x = Math.floor(w * 0.42); x < w * 0.58; x++) add(y * w + x);
+  while (todo.length) {
+    const i = todo.pop();
+    if (i % w) add(i - 1);
+    if (i % w < w - 1) add(i + 1);
+    add(i - w);
+    add(i + w);
+  }
+  /* Too little found: fall back to the middle of the photo. */
+  if (mask.reduce((a, b) => a + b, 0) < n * 0.04)
+    for (let i = 0; i < n; i++) {
+      const x = (i % w) / w,
+        y = Math.floor(i / w) / h;
+      mask[i] = x > 0.35 && x < 0.65 && y > 0.25 && y < 0.8 ? 1 : 0;
+    }
+  return mask;
+}
+/* A CSS colour for the can: its strongest hue, or silver when the can is mostly white, black or grey. */
+function canColour(px, w, h) {
+  const mask = canMask(px, w, h),
+    bins = Array(24).fill(0);
+  let used = 0,
+    strong = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (!mask[i]) continue;
+    used++;
+    const [r, g, b] = [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]],
+      max = Math.max(r, g, b),
+      d = max - Math.min(r, g, b);
+    if (max < 60 || d / max < 0.45) continue;
+    const hue = max == r ? ((g - b) / d + 6) % 6 : max == g ? (b - r) / d + 2 : (r - g) / d + 4;
+    bins[Math.floor(hue * 4) % 24] += d / 255;
+    strong++;
+  }
+  if (!used) return "";
+  if (strong < used * 0.12) return "hsl(0 0% 72%)";
+  return `hsl(${bins.indexOf(Math.max(...bins)) * 15 + 7} 85% 55%)`;
+}
 const unhist = (s) => Array.from(atob(s), (c) => c.charCodeAt(0) / 255);
 const overlap = (a, b) => a.reduce((t, x, i) => t + Math.min(x, b[i]), 0);
 /* refs are the stored strings; q = { crop, full, h }. Cropped references win once a can has any. */
