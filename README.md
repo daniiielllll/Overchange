@@ -1,35 +1,115 @@
-# Overcharge
+<div align="center">
 
-Track your energy drinks and caffeine. Android app and web app.
+<h1>⚡ Overcharge</h1>
 
-**[Open the web app](https://daniiielllll.github.io/Overcharge)** · **[Download the Android APK](https://github.com/daniiielllll/Overcharge/releases/latest)**
+<p>
+  <b>Do you actually count?</b><br>
+  Track your energy drinks, caffeine, and spending.<br>
+  Free, no ads, offline-first — built for collectors.
+</p>
+
+<p>
+  <a href="https://daniiielllll.github.io/Overcharge">
+    <img src="https://img.shields.io/badge/Open_Web_App-dc2626?style=for-the-badge&logo=pwa&logoColor=white" alt="Open the web app" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/daniiielllll/Overcharge/releases/latest">
+    <img src="https://img.shields.io/badge/Download_Android_APK-18181b?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android" />
+  </a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Offline--first-No%20ads-18181b?style=flat-square" alt="Offline-first, no ads" />
+  <img src="https://img.shields.io/badge/Android-APK-dc2626?style=flat-square&logo=android&logoColor=white" alt="Android APK" />
+  <img src="https://img.shields.io/badge/iOS%20%26%20Desktop-Web%20PWA-18181b?style=flat-square" alt="iOS and Desktop Web PWA" />
+  <img src="https://img.shields.io/badge/Languages-EN%20%7C%20RO-18181b?style=flat-square" alt="English and Romanian" />
+  <img src="https://img.shields.io/badge/Code-AI--coded-dc2626?style=flat-square" alt="AI-coded" />
+  <img src="https://img.shields.io/badge/License-MIT-18181b?style=flat-square" alt="MIT License" />
+</p>
+
+<br>
 
 <table>
   <tr>
-    <td align="center"><img src="screenshots/today.png" width="210" alt="Today" /><br><sub><b>Today</b></sub></td>
-    <td align="center"><img src="screenshots/calendar.png" width="210" alt="Calendar" /><br><sub><b>Calendar</b></sub></td>
-    <td align="center"><img src="screenshots/collection.png" width="210" alt="Collection" /><br><sub><b>Collection</b></sub></td>
-    <td align="center"><img src="screenshots/wrapped.png" width="210" alt="Wrapped" /><br><sub><b>Wrapped</b></sub></td>
+    <td align="center"><img src="screenshots/today.png" width="200" alt="Today screen with caffeine total and weekly chart" /><br><sub><b>Today</b></sub></td>
+    <td align="center"><img src="screenshots/calendar.png" width="200" alt="Calendar with monthly totals" /><br><sub><b>Calendar</b></sub></td>
+    <td align="center"><img src="screenshots/collection.png" width="200" alt="Collection of rated flavours" /><br><sub><b>Collection</b></sub></td>
+    <td align="center"><img src="screenshots/wrapped.png" width="200" alt="Monthly Wrapped recap" /><br><sub><b>Wrapped</b></sub></td>
   </tr>
 </table>
 
-<!-- Video: drag your MP4 onto this line in the GitHub editor -->
+</div>
 
-## Features
+---
 
-- Log a whole can, half or a quarter (`25% / 50% / 100%`), custom ml/mg drinks, or finish a shared can — with Undo (including silent-notification Undo on Android)
-- Scan barcodes (including haul mode), read labels, and manage built-in or online barcode packs (*Database only* lives under Barcode packs in Settings)
-- Android home screen widgets (including the `1×1` caffeine/cans widget) and two Quick Settings tiles (`Repeat last` and `Scan can`)
-- Collect and rate flavours, earn badges, check Records and Calendar totals, and export Story or square Wrapped recaps (by month, semester, 100th can, or custom date range)
-- Works offline; an optional Supabase account adds friends, pings, shared barcodes (brand, flavour, size & caffeine only — no photos, prices or history), and **Send → Receive** device transfer
-- Scheduled, verified ZIP backups with photos (compatible across Android, iPhone and desktop web), CSV export, auto light/dark, night mode, custom theme codes, English and Romanian
+## 🎬 Watch the ad
 
-## Install
+https://github.com/user-attachments/assets/3d6ee3a8-b17c-4257-9f23-17d052a48809
 
-- **Android:** download the APK from the [latest release](https://github.com/daniiielllll/Overcharge/releases/latest) and open it. (No Wear OS app.)
-- **iPhone:** open the [web app](https://daniiielllll.github.io/Overcharge) in Safari, then **Share → Add to Home Screen**.
-- **Desktop:** open the [web app](https://daniiielllll.github.io/Overcharge) in any modern browser.
+</div>
 
-## Database
+---
 
-Run the files in `supabase/` in this order: `schema`, `friend_pings_migration`, `push_migration`, `hardening_migration`, `keepalive_migration`, `fixes_migration`, `codes_migration`, `shared_drinks_migration`, `verified_drinks_migration`. `push_migration` runs once only. After rerunning an older file, run `hardening`, `fixes` and `codes` again. Notification setup: `NOTIFICATIONS.md`.
+## ✨ Features
+
+### ⚡ Log a can in seconds
+* **One-tap amounts:** Log a quarter, half, or whole can (**25% / 50% / 100%**), with instant Undo.
+* **Three ways to log:** Scan the barcode, snap the label, or type it in. **Haul mode** handles several cans in a row.
+* **Flexible entries:** Supports custom ml/mg drinks, pre-workout, and finishing a shared can later.
+
+### 📱 Skip the app entirely *(Android)*
+* **Home screen widgets**, including a compact **1×1 caffeine/cans** widget.
+* **Quick Settings tiles:** *Repeat last* and *Scan can*.
+* **Silent notification Undo** right after logging.
+
+### 📊 See what you really drink
+* **Monthly calendar totals** for every month.
+* **Records & value:** Daily, monthly, and yearly high scores, plus **best value per 100 mg**.
+* **Wrapped recaps** by month, semester, 100th can, or any date range — share-ready as **Story, portrait, or square**.
+
+### 🏆 Build your collection
+* **Rate every flavour** you try.
+* **Unlock 20 badges**, *Night Owl* included.
+
+### 👥 Bring your friends *(optional account)*
+* Ping them for a drink, compare stats, and get streak reminders.
+* Move your drinks to a new phone with **Send → Receive**.
+
+### 🎨 Make it yours
+* **14 theme presets**, or build your own and share its code.
+* Auto light/dark and night mode.
+* **English and Romanian.**
+
+---
+
+## 📲 Install
+
+| Device | How to install | Notes |
+| :--- | :--- | :--- |
+| **Android** | Download the APK from the [latest release](https://github.com/daniiielllll/Overcharge/releases/latest) and open it. | Includes widgets, Quick Settings tiles, and scheduled ZIP backups. No Wear OS app. |
+| **iPhone** | Open the [web app](https://daniiielllll.github.io/Overcharge) in Safari → **Share → Add to Home Screen**. | Full PWA with file backup export. |
+| **Desktop** | Open the [web app](https://daniiielllll.github.io/Overcharge) in any modern browser. | Full tracking, recaps, and file backup export. |
+
+---
+
+## 🔒 Your Data & Privacy
+
+* **No account needed:** Logging works completely offline.
+* **Backups with photos:** Scheduled, verified ZIP backups on Android; file export on iPhone and desktop. Backups move cleanly between all three.
+* **CSV export** of your full drink history anytime.
+* **Shared drink list:** The barcode, brand, flavour, size, and caffeine of drinks you save are shared automatically, even without an account. **No photos, prices, or personal history** are included.
+* **Barcode packs:** Built-in or online *(choose Database only under `Settings → Barcode packs`)*.
+
+*Full details in the privacy policy.*
+
+---
+
+## 🤖 Built with AI
+
+**Overcharge is AI-coded.** The codebase is written through AI-assisted coding and rapid iteration, with the concept, UI direction, testing, and feature decisions directed by the author. Issues and pull requests are welcome if you spot bugs or want to improve anything under the hood.
+
+---
+
+## 📄 License
+
+MIT © 2026 B.C. Daniel
