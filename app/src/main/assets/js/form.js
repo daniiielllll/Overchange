@@ -18,7 +18,7 @@ function pwView() {
     S.pre
       .map(
         (p, i) =>
-          `<div class="item"><button class="go" style="flex:1" onclick="pwUse(${i})">${pwName(p)}<br><small>${p.per} mg per ${p.g} g</small></button><button onclick="pwDel(${i})">Remove</button></div>`,
+          `<div class="item"><button class="go" style="flex:1" onclick="pwUse(${i})">${pwName(p)}<br><small>${esc(p.per)} mg per ${esc(p.g)} g</small></button><button onclick="pwDel(${i})">Remove</button></div>`,
       )
       .join("") +
     '<button onclick="pwNew()">Add a new one</button><button onclick="closeForm()">Cancel</button>'
@@ -68,7 +68,7 @@ function edit() {
   if (f.quick && !f.t) {
     const h = (id, v) => `<input type="hidden" id="${id}" value="${esc(v)}">`;
     return (
-      `<h2>${pwName(f)}</h2><p>${f.per} mg caffeine per ${f.g} g</p>${h("brand", f.brand) + h("flavour", f.flavour) + h("per", f.per) + h("g", f.g)}` +
+      `<h2>${pwName(f)}</h2><p>${esc(f.per)} mg caffeine per ${esc(f.g)} g</p>${h("brand", f.brand) + h("flavour", f.flavour) + h("per", f.per) + h("g", f.g)}` +
       F("grams", "Grams used", "", "decimal") +
       `<label>When<input id="date" type="datetime-local" value="${d}"></label><p><button class="go" onclick="store()">Save</button><button onclick="pwList()">Back</button>`
     );
@@ -91,7 +91,7 @@ function edit() {
     (f.sug || [])
       .map((e, i) => {
         const p = shot([...S.log].reverse().find((x) => shot(x.photo) && fkey(x) == fkey(e))?.photo);
-        return `<button class="sug" onclick="useSug(${i})">${p ? `<img alt="" src="${esc(p)}">` : ""}${esc(e.brand)} ${esc(e.flavour)} ${e.each} ml</button>`;
+        return `<button class="sug" onclick="useSug(${i})">${p ? `<img alt="" src="${esc(p)}">` : ""}${esc(e.brand)} ${esc(e.flavour)} ${esc(e.each)} ml</button>`;
       })
       .join("") +
     (f.extra?.bad && !f.live ? "<p>Blurry or too much glare. The visual reference is only saved if this can has none.</p>" : "") +

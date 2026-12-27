@@ -467,7 +467,7 @@ function quickRows() {
     .map(
       (d, i) =>
         (i == 0 ? "<small>Repeat last:</small>" : i == 1 ? "<small>Favourites:</small>" : "") +
-        `<div class="quick"><span>${esc(d.brand)} ${esc(d.flavour)}<br><small>${d.each} ml</small></span>${[0.25, 0.5, 1].map((p) => `<button onclick="shut();logPart(menu[${i}],${p})">${p * 100}%</button>`).join("")}</div>`,
+        `<div class="quick"><span>${esc(d.brand)} ${esc(d.flavour)}<br><small>${esc(d.each)} ml</small></span>${[0.25, 0.5, 1].map((p) => `<button onclick="shut();logPart(menu[${i}],${p})">${p * 100}%</button>`).join("")}</div>`,
     )
     .join("");
 }

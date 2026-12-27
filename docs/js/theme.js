@@ -242,7 +242,7 @@ function lookSettings(part) {
       sw("Animations", !S.still, "S.still=!this.checked;keep();view()") +
       sw("Night mode", S.night, "setLook('night',this.checked?'1':'')") +
       (S.night
-        ? [["From", "nightFrom", "22:00"], ["Until", "nightTo", "07:00"]].map(([l, k, d]) => `<label>${l}<input type="time" value="${S[k] || d}" onchange="if(this.value)setLook('${k}',this.value)"></label>`).join("")
+        ? [["From", "nightFrom", "22:00"], ["Until", "nightTo", "07:00"]].map(([l, k, d]) => `<label>${l}<input type="time" value="${esc(S[k] || d)}" onchange="if(this.value)setLook('${k}',this.value)"></label>`).join("")
         : "")
     );
   if (part == "widget")

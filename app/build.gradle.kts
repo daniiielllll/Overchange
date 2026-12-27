@@ -46,9 +46,6 @@ android {
     versionName = "5.8"
   }
   signingConfigs {
-    getByName("debug") {
-      storeFile = file("debug.p12"); storeType = "pkcs12"; storePassword = "android"; keyAlias = "key"; keyPassword = "android"
-    }
     System.getenv("RELEASE_KEYSTORE")?.let { path ->
       create("release") {
         storeFile = file(path); storeType = "pkcs12"

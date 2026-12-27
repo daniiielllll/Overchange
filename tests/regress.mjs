@@ -51,6 +51,10 @@ assert.strictEqual(run("S.cur"), undefined);
 assert.throws(() => run("loadState()"));
 assert.strictEqual(run("keep()"), false);
 
+/* An imported backup cannot smuggle HTML through number or time fields. */
+run('S = { log: [{ t: 1, d: "2020-01-01", brand: "A", each: ["<img>"], per: {}, guess: "<img>" }], pins: [null, { each: ["<img>"] }], customBarcodes: { 1: { each: "<img>" } }, nightFrom: "<img>" }; normalize()');
+assert.doesNotMatch(run("JSON.stringify(S)"), /<img>/);
+
 console.log("regression tests passed");
 await import("./migrate.mjs");
 await import("./logging.mjs");

@@ -52,7 +52,8 @@ const fail = (e) => note(e instanceof TypeError ? "You are offline. Try again la
 async function signIn(create) {
   const email = val("oce"),
     password = $("ocp").value;
-  if (!email || password.length < 6) return note("Enter your email and a password of at least 6 characters.");
+  const min = create ? 8 : 6; // older accounts may have 6 or 7
+  if (!email || password.length < min) return note(`Enter your email and a password of at least ${min} characters.`);
   try {
     const s = await api(create ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password", { method: "POST", body: { email, password } });
     if (!s.access_token) return note("Check your email to confirm, then sign in.");

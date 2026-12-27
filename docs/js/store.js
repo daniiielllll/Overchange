@@ -23,10 +23,16 @@ function normalize() {
     if (!/^\d{4}-\d\d-\d\d$/.test(e.d)) e.d = day(e.t);
   }
   S.log.sort((a, b) => a.t - b.t);
-  /* Imported files can hold text where a number belongs; some of these are drawn as HTML. */
-  for (const o of [...S.log, ...(S.pre || []), ...Object.values(S.codes || {})])
-    for (const k of ["per", "each", "price", "g", "grams", "mg", "ml", "cans", "cost", "count", "part", "scoops"])
-      if (typeof o[k] == "string") o[k] = +o[k] || 0;
+  /* Imported files can hold anything, and some of these values are drawn as HTML. Force the expected types. */
+  for (const o of [...S.log, ...(S.pre || []), ...(S.pins || []), ...Object.values(S.codes || {}), ...Object.values(S.customBarcodes || {})]) {
+    if (!o) continue;
+    for (const k of ["per", "each", "price", "g", "grams", "mg", "ml", "cans", "cost", "count", "part", "scoops", "left", "createdAt", "updatedAt"])
+      if (o[k] != null && typeof o[k] != "number") o[k] = +o[k] || 0;
+    for (const k of ["brand", "flavour", "tag"]) if (o[k] != null && typeof o[k] != "string") o[k] = String(o[k]);
+    delete o.when; // these two belong to the open form only
+    delete o.guess;
+  }
+  for (const k of ["nightFrom", "nightTo"]) if (S[k] != null && !/^\d\d:\d\d$/.test(S[k])) delete S[k];
   if (S.cur && !["lei", "€", "$", "£", "Ft"].includes(S.cur)) delete S.cur;
   // schema v2: give every older entry its identity, never sharing one
   const ids = new Set();
