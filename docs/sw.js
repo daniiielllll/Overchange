@@ -1,4 +1,4 @@
-const CACHE = "overcharge-pwa-v58";
+const CACHE = "overcharge-pwa-v59";
 const ASSETS = [
   "./js/pings.js",
   "./js/push.js",

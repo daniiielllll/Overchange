@@ -1,5 +1,7 @@
 /* The one place colours are defined: themes, accents, AMOLED, and the contrast rules. */
 const THEMES = {
+  "Anderei Special": ["5c0f3f", "7d1a55", "ffffff", "f6cbe0", "ff7ac3", "2a0419", "a8457f", "7fd0f0"],
+  "Owner’s fav": ["eef0f2", "ffffff", "1b1e22", "5a616a", "4b5866", "ffffff", "c6ccd3", "9fc3dc"],
   "Frost White": ["f4f6f8", "ffffff", "14171c", "59616d", "14171c", "ffffff", "c9d1da"],
   Black: ["0c0e11", "1a1e24", "f2f5f8", "a5aebb", "7dff4f", "0c0e11", "39414c"],
   Mango: ["fff3df", "ffffff", "2b1800", "76521f", "b85200", "ffffff", "f0cf9c"],
@@ -139,7 +141,9 @@ function previewCard(n, look = n) {
 function themeList() {
   const auto = previewCard("Auto", system().dark ? "Black" : "Frost White");
   const own = validTheme(S.custom) ? previewCard("Custom") : "";
-  return builder() + `<div class="card"><h2>${L("Theme presets", "Teme predefinite")}</h2><div class="two">${auto + own + Object.keys(THEMES).map((n) => previewCard(n)).join("")}</div></div>`;
+  const first = ["Anderei Special", "Owner’s fav"];
+  const rest = Object.keys(THEMES).filter((n) => !first.includes(n));
+  return builder() + `<div class="card"><h2>${L("Theme presets", "Teme predefinite")}</h2><div class="two">${first.map((n) => previewCard(n)).join("") + auto + own + rest.map((n) => previewCard(n)).join("")}</div></div>`;
 }
 /* The same miniature, drawn from four hand-picked colours. */
 function themeBar(t) {

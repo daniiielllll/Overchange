@@ -246,6 +246,6 @@ fun iconFor(t: String) = when {
   "Tropical" in t || t == "Mango" -> "Yellow"
   "Cassis" in t -> "Purple"
   "Apple" in t || t == "Black" -> "Green"
-  "Watermelon" in t || "Classic" in t || t == "Pink" -> "Red"
+  "Watermelon" in t || "Classic" in t || t == "Pink" || t == "Anderei Special" -> "Red"
   else -> "Default"
 }
