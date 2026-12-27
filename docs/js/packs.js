@@ -98,7 +98,7 @@ let dbScan = false,
 const dbImg = (s) => (String(s || "").startsWith("data:image/") ? `<img alt="" src="${esc(s)}" style="width:44px;height:58px;object-fit:cover;border-radius:6px">` : "");
 function dbCard() {
   const rows = Object.entries(S.customBarcodes || {}).filter(([, d]) => d.pic).map(([code, d]) => `<div class="item">${dbImg(d.pic)}<span style="flex:1">${esc(d.brand)} ${esc(d.flavour)}<br><small>${esc(code)}</small></span><button data-c="${esc(code)}" onclick="dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div>`).join("");
-  return `<div class="card"><h2>${L("Database only", "Doar în baza de date")}</h2><button class="wide" onclick="dbAdd()">${L("Save a can without logging", "Salvează o doză fără a o înregistra")}</button>${rows}</div>`;
+  return `<div class="card"><h2>${L("Database only", "Doar în baza de date")}</h2><button class="wide" onclick="dbAdd()">${L("Save a can without logging", "Salvează o doză fără a o înregistra")}</button>${rows && `<div id="dblist" class="dblist">${rows}</div>`}</div>`;
 }
 function dbAdd() {
   dbPic = "";
@@ -184,6 +184,8 @@ function dbDel(code) {
   ask(L("Delete from the database?", "Ștergi din baza de date?"), () => {
     delete S.customBarcodes[code];
     keep();
+    const top = $("dblist")?.scrollTop;
     view();
+    if ($("dblist")) $("dblist").scrollTop = top; // stay where you were in the list
   }, L("Delete", "Șterge"));
 }

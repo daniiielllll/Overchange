@@ -865,3 +865,6 @@ label.sw input:checked{background:var(--pop)}label.sw input:checked::after{backg
 .heat i.sel{outline-color:var(--pop)}.heat b{background:var(--pop)}
 .heat span{color:var(--fg)}
 .board{padding:0;overflow:hidden}
+
+/* Database only: a short scrolling box, so a long collection doesn't stretch the screen. */
+.dblist{max-height:min(360px,50vh);overflow-y:auto;overscroll-behavior:contain;margin-top:10px}
