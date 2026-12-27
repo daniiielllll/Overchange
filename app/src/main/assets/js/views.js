@@ -293,7 +293,7 @@ function view() {
       c = all.filter((e) => brandF == "All" || brandName(e).toUpperCase() == brandF);
     if (byRate) c.sort((a, b) => rate(b) - rate(a));
     h =
-      colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}<div class="brandrow"><button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><div class="chips">${["All", ...brands].map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(names.get(b) || b)}</button>`).join("")}</div></div><div class="grid">` +
+      colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}<div class="brandrow"><button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><button class="${brandF == "All" ? "go" : ""}" onclick="brandF='All';view()">All</button><select class="${brandF == "All" ? "" : "go"}" aria-label="${L("Brand", "Marcă")}" onchange="brandF=this.value;view()"><option value="All" ${brandF == "All" ? "selected" : ""} disabled>${L("Brands", "Mărci")}</option>${brands.map((b) => `<option value="${esc(b)}" ${b == brandF ? "selected" : ""}>${esc(names.get(b) || b)}</option>`).join("")}</select></div><div class="grid">` +
       c.map((e) => (byFlavour[fkey(e)] ? card(byFlavour[fkey(e)]) : savedCard(e))).join("") +
       "</div>";
   }
@@ -430,7 +430,7 @@ function card(l) {
     usual = old.length ? sum(old, "price") / old.length : 0,
     diff = usual ? last.price - usual : 0;
   return (
-    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${hue(e.flavour)} 90% 62%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" src="${esc(pic)}">` : web ? `<img loading="lazy" alt="" style="object-fit:contain;background:#fff" src="${esc(web)}" data-alt="${esc(artUrl(e))}" onerror="this.onerror=null;this.style.background='none';this.src=this.dataset.alt">` : canArt(e)}<div class="cap"><b>${esc(k)}</b><br><small>${plural(sum(l, "cans"), "can")} · <span class="rt">${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"}</span></small></div></div><div class="face back">` +
+    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${canHue(e)} 85% 55%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" onload="tint(this)" src="${esc(pic)}">` : web ? `<img loading="lazy" alt="" style="object-fit:contain;background:#fff" src="${esc(web)}" data-alt="${esc(artUrl(e))}" onerror="this.onerror=null;this.style.background='none';this.src=this.dataset.alt">` : canArt(e)}<div class="cap"><b>${esc(k)}</b><br><small>${plural(sum(l, "cans"), "can")} · <span class="rt">${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"}</span></small></div></div><div class="face back">` +
     row("Cans", fmt(sum(l, "cans"))) +
     row("Per can", `${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}`) +
     row("Last had", nice(dayOf(l.at(-1)))) +
@@ -441,12 +441,77 @@ function card(l) {
 }
 /* Cans saved to the database only also belong to the collection, with no drink logged. */
 const dbCans = () => Object.entries(S.customBarcodes || {}).filter(([, d]) => String(d.pic || "").startsWith("data:image/")).map(([code, d]) => ({ ...d, code }));
+/* The card's line takes the can's colour: from the photo, then the scan's colour count, then the brand. */
+const BRAND_HUE = { hell: 355, redbull: 220, monster: 100, burn: 20, rockstar: 48, kongstrong: 30 };
+function canHue(e) {
+  const h = Object.values(S.customBarcodes || {}).find((d) => d.h && fkey(d) == fkey(e))?.h || [...(S.seen[key(e)] || [])].reverse().map((r) => S.seenMeta?.[r]?.h).find(Boolean);
+  if (h) {
+    const bins = unhist(h).slice(0, 16),
+      top = Math.max(...bins);
+    if (top > 0.08) return Math.round((bins.indexOf(top) + 0.5) * 22.5);
+  }
+  return BRAND_HUE[norm(e.brand)] ?? hue(e.flavour);
+}
+/* The most common strong colour in the middle of a loaded photo. */
+function tint(img) {
+  try {
+    const c = document.createElement("canvas"),
+      g = c.getContext("2d");
+    c.width = c.height = 32;
+    g.drawImage(img, img.naturalWidth * 0.3, img.naturalHeight * 0.15, img.naturalWidth * 0.4, img.naturalHeight * 0.7, 0, 0, 32, 32);
+    const px = g.getImageData(0, 0, 32, 32).data,
+      bins = Array(24).fill(0);
+    for (let i = 0; i < px.length; i += 4) {
+      const [r, gr, b] = [px[i], px[i + 1], px[i + 2]],
+        max = Math.max(r, gr, b),
+        d = max - Math.min(r, gr, b);
+      if (max < 60 || d / max < 0.45) continue; // black, white, grey and silver say nothing
+      const h = max == r ? ((gr - b) / d + 6) % 6 : max == gr ? (b - r) / d + 2 : (r - gr) / d + 4;
+      bins[Math.floor(h * 4) % 24] += d / 255;
+    }
+    const top = Math.max(...bins);
+    if (top > 15) img.closest(".fc").style.setProperty("--hue", `hsl(${bins.indexOf(top) * 15 + 7} 85% 55%)`);
+  } catch (e) {
+    /* Android file photos cannot be read back: the colour already set stays. */
+  }
+}
+function editSaved(code) {
+  const d = S.customBarcodes?.[code];
+  if (!d) return;
+  const field = (id, label, v, mode = "text") => `<label>${label}<input id="${id}" inputmode="${mode}" value="${esc(v)}"></label>`;
+  sheet(
+    field("eb", L("Brand", "Marcă"), d.brand) + field("ef", L("Flavour", "Aromă"), d.flavour) + field("ee", "ml", d.each, "numeric") + field("ep", L("mg caffeine per can", "mg cofeină pe doză"), d.per, "numeric") +
+      `<button class="go" data-c="${esc(code)}" onclick="saveEdit(this.dataset.c)">${L("Save", "Salvează")}</button><button onclick="shut()">${L("Cancel", "Anulează")}</button>`,
+  );
+}
+function saveEdit(code) {
+  const d = S.customBarcodes?.[code],
+    to = cleanCode({ code, brand: tidy(val("eb")), flavour: tidy(val("ef")), each: num("ee"), per: num("ep"), zero: d?.zero })?.[1];
+  if (!d || !to) return note(L("Add the brand and a size from 50 to 1000 ml.", "Adaugă marca și o mărime între 50 și 1000 ml."));
+  const was = d.brand + " " + d.flavour,
+    now = to.brand + " " + to.flavour,
+    a = fkey(d),
+    b = fkey(to);
+  if (was != now && S.rate[was]) {
+    S.rate[now] ||= S.rate[was];
+    delete S.rate[was];
+  }
+  if (a != b && S.cover?.[a]) {
+    S.cover[b] ||= S.cover[a];
+    delete S.cover[a];
+  }
+  Object.assign(d, to);
+  if (S.codes?.[code]) Object.assign(S.codes[code], to);
+  keep();
+  shut();
+  view();
+}
 function savedCard(e) {
   const k = e.brand + " " + e.flavour;
   return (
-    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${hue(e.flavour)} 90% 62%)" onclick="this.classList.toggle('on')"><div><div class="face"><img loading="lazy" decoding="async" alt="" src="${esc(coverOf(e) || e.pic)}"><div class="cap"><b>${esc(k)}</b><br><small>${L("Not had yet", "Încă nebăută")} · <span class="rt">${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"}</span></small></div></div><div class="face back">` +
+    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${canHue(e)} 85% 55%)" onclick="this.classList.toggle('on')"><div><div class="face"><img loading="lazy" decoding="async" alt="" onload="tint(this)" src="${esc(coverOf(e) || e.pic)}"><div class="cap"><b>${esc(k)}</b><br><small>${L("Not had yet", "Încă nebăută")} · <span class="rt">${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"}</span></small></div></div><div class="face back">` +
     row("Per can", `${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}`) +
-    `<select data-k="${esc(k)}" onclick="event.stopPropagation()" onchange="S.rate[this.dataset.k]=this.value;keep();this.closest('.fc').querySelector('.rt').textContent=this.value?this.value+'/10':'not rated'"><option value="">Rate</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<option ${S.rate[k] == i ? "selected" : ""}>${i}</option>`).join("")}</select><button data-c="${esc(e.code)}" onclick="event.stopPropagation();dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div></div></div>`
+    `<select data-k="${esc(k)}" onclick="event.stopPropagation()" onchange="S.rate[this.dataset.k]=this.value;keep();this.closest('.fc').querySelector('.rt').textContent=this.value?this.value+'/10':'not rated'"><option value="">Rate</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<option ${S.rate[k] == i ? "selected" : ""}>${i}</option>`).join("")}</select><button data-c="${esc(e.code)}" onclick="event.stopPropagation();editSaved(this.dataset.c)">${L("Edit", "Editează")}</button><button data-c="${esc(e.code)}" onclick="event.stopPropagation();dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div></div></div>`
   );
 }
 function found() {

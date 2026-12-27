@@ -34,7 +34,7 @@ function dressSelects() {
   document.querySelectorAll("#m select:not([hidden]), #sheet select:not([hidden])").forEach((s) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "picked";
+    b.className = ("picked " + s.className).trim();
     b.textContent = (s.options[s.selectedIndex]?.text || "") + " ▾";
     b.onclick = (e) => {
       e.preventDefault();
