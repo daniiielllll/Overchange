@@ -511,7 +511,7 @@ function sift(v) {
   document.querySelectorAll(".fc").forEach((c) => (c.hidden = !c.dataset.q.includes(q)));
 }
 let colTab = "got";
-const colTabs = (n) => dbCard() + `<div class="two">${[["got", `${L("Collected", "Colecție")} (${n})`], ["try", `${L("To try", "De încercat")} (${(S.wish || []).length})`]].map(([k, t]) => `<button class="${colTab == k ? "go" : ""}" onclick="colTab='${k}';view()">${t}</button>`).join("")}</div>`;
+const colTabs = (n) => `<div class="two">${[["got", `${L("Collected", "Colecție")} (${n})`], ["try", `${L("To try", "De încercat")} (${(S.wish || []).length})`]].map(([k, t]) => `<button class="${colTab == k ? "go" : ""}" onclick="colTab='${k}';view()">${t}</button>`).join("")}</div>`;
 const wishName = (w) => (typeof w == "string" ? w : w.name);
 const wishList = () =>
   `<div class="card"><h2>+ ${L("Add flavour", "Adaugă aromă")}</h2><input id="wish" placeholder="${L("Name", "Nume")}"><input id="wishNote" placeholder="${L("Brand, store or price (optional)", "Marcă, magazin sau preț (opțional)")}"><button class="go" onclick="addWish()">${L("Add", "Adaugă")}</button></div>` +
