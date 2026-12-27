@@ -27,7 +27,7 @@ async function loadPings() {
 }
 function acctMenu() {
   const n = unread();
-  sheet(`<button onclick="shut();pushSheet()">${L("Notifications", "Notificări")}</button><button onclick="shut();onlineSheet()">${L("Account", "Cont")}</button><button onclick="liveFriends()">${L("Friends", "Prieteni")}${n ? ` (${n})` : ""}</button>`);
+  sheet(`<button onclick="shut();onlineSheet()">${L("Account", "Cont")}</button><button onclick="liveFriends()">${L("Friends", "Prieteni")}${n ? ` (${n})` : ""}</button>`);
 }
 function stopFriends() {
   clearInterval(pingTimer);

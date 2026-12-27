@@ -27,6 +27,7 @@ async function enablePush(remind) {
     cloudPut({ push: true, remind });
     await syncPush();
     shut();
+    if (document.querySelector(".tabs")) view();
     note("Notifications on.");
   } catch (e) {
     fail(e);
@@ -41,6 +42,24 @@ async function disablePush() {
     fail(e);
   }
 }
-const pushSheet = () => sheet(`<h2>Notifications</h2><button onclick="enablePush(false)">Pings only</button><button onclick="enablePush(true)">Pings + streak reminder</button><button onclick="disablePush();shut()">Off</button>`);
+const canPush = () => inApk() || "PushManager" in window;
+const choices = () => `<button class="go" onclick="enablePush(true)">${L("Pings + streak reminder", "Ping-uri + memento serie")}</button><button onclick="enablePush(false)">${L("Pings only", "Doar ping-uri")}</button>`;
+/* Settings > General */
+function pushCard() {
+  const s = cloudState(),
+    title = `<h2>${L("Notifications", "Notificări")}</h2>`;
+  if (!s.session) return `<div class="card">${title}<p><small>${L("Sign in to turn on notifications.", "Conectează-te ca să activezi notificările.")}</small></p></div>`;
+  if (!canPush()) return `<div class="card">${title}<p><small>${L("Not supported here. On iPhone, add the app to the Home Screen.", "Indisponibil aici. Pe iPhone, adaugă aplicația pe ecranul principal.")}</small></p></div>`;
+  const now = !s.push ? L("Off", "Oprit") : s.remind ? L("Pings + streak reminder", "Ping-uri + memento serie") : L("Pings only", "Doar ping-uri");
+  return `<div class="card">${title}<p>${now}</p>${choices()}<button onclick="disablePush().then(view)">${L("Off", "Oprit")}</button></div>`;
+}
+/* Asked once after sign-in. The browser's own dialog needs a tap, so this comes first. */
+function askOnOpen() {
+  const s = cloudState();
+  if (!s.session || s.push || s.asked || !canPush() || $("sheet").innerHTML) return;
+  cloudPut({ asked: true });
+  sheet(`<h2>${L("Turn on notifications?", "Activezi notificările?")}</h2>${choices()}<button onclick="shut()">${L("Not now", "Nu acum")}</button>`);
+}
+addEventListener("load", () => setTimeout(askOnOpen, 1500));
 addEventListener("load", () => syncPush().catch(() => {}));
 document.addEventListener("visibilitychange", () => document.hidden && syncPush().catch(() => {}));
