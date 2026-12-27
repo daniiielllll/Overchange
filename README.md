@@ -47,8 +47,10 @@
   <a href="https://daniiielllll.github.io/Overcharge/ad.html">
     <img src="screenshots/ad-cover.png" width="300" alt="Watch the Overcharge ad" />
   </a>
-  <br>
-  <sub><a href="https://daniiielllll.github.io/Overcharge/ad.html"><b>▶ Watch the ad (0:48, with sound)</b></a></sub>
+  <br><br>
+  <a href="https://daniiielllll.github.io/Overcharge/ad.html">
+    <img src="https://img.shields.io/badge/Watch_the_ad-0%3A48_%C2%B7_with_sound-dc2626?style=for-the-badge&labelColor=18181b" alt="Watch the ad (0:48, with sound)" />
+  </a>
 </div>
 
 ## ✨ Features
