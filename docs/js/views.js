@@ -161,10 +161,11 @@ const cur = () => S.cur || "lei";
 const items = (l) =>
   [...l]
     .reverse()
-    .map(
-      (e) =>
-        `<div class="item"><i class="stripe" style="background:hsl(${hue(e.flavour)} 90% 62%)"></i>${coverOf(e) || (!e.code && shot(e.photo)) ? `<img loading="lazy" decoding="async" alt="" src="${esc(coverOf(e) || shot(e.photo))}">` : ""}<span style="flex:1">${esc(e.brand)} ${esc(e.flavour)}<br><small>${nice(dayOf(e))}, ${Math.round(e.mg)} mg caffeine${e.part < 1 ? ", " + e.part * 100 + "%" : ""}${e.tag ? ", " + TAGS[e.tag] : ""}</small></span><button onclick="open_(S.log.find(x=>x.t==${e.t}))">Edit</button><button onclick="dropLog(${e.t},true)">Delete</button></div>`,
-    )
+    .map((e) => {
+      const pic = coverOf(e) || (!e.code && shot(e.photo)),
+        at = new Date(e.t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+      return `<div class="item log" onclick="open_(S.log.find(x=>x.t==${e.t}))"><i class="stripe" style="background:hsl(${hue(e.flavour)} 90% 62%)"></i>${pic ? `<img loading="lazy" decoding="async" alt="" src="${esc(pic)}">` : ""}<button class="open"><span>${esc(e.brand)} ${esc(e.flavour)}</span><small>${nice(dayOf(e))}, ${at} · ${Math.round(e.ml)} ml${e.part < 1 ? " · " + e.part * 100 + "%" : ""}${e.tag ? " · " + TAGS[e.tag] : ""}</small></button><span class="end"><b>${Math.round(e.mg)} mg</b><button class="del" onclick="event.stopPropagation();dropLog(${e.t},true)">Delete</button></span></div>`;
+    })
     .join("");
 /* Settings show their choices as buttons, because the system pop-up list ignores the theme. */
 function segments() {
@@ -201,7 +202,7 @@ function settingsView() {
     group_("About", link("What’s new", openSet("Updates"))) +
     `<p class="foot">Overcharge · v${APP_VERSION}<br>Made with AI by B.C. Daniel</p>`;
   const backup = () =>
-    `<div class="card hero"><small>On this device</small><h1>${S.log.length}</h1><p class="sub">${word(S.log.length, "drink")} saved</p></div><div class="card"><h2>Back up</h2>${autoPanel()}<button class="go wide" onclick="App.export(JSON.stringify(S))">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button></div><div class="card"><h2>Restore</h2><button class="wide" onclick="App.restore()">Import</button></div><div class="card"><h2>Spreadsheet</h2><details><summary>${L("Date range", "Interval de date")}</summary>${csvPanel()}</details><button class="wide" onclick="exportCsvRange()">Export CSV</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only; leave both dates empty for all of it.</small></p></div>`;
+    `<div class="card hero"><small>On this device</small><h1>${S.log.length}</h1><p class="sub">${word(S.log.length, "drink")} saved</p></div><div class="card"><h2>Back up</h2>${autoPanel()}<button class="go wide" onclick="App.export(JSON.stringify(S))">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button></div><div class="card"><h2>Restore</h2><button class="wide" onclick="App.restore()">Import</button></div><div class="card"><h2>Spreadsheet</h2><details><summary>${L("Date range", "Interval de date")}</summary>${csvPanel()}</details><button class="wide" onclick="exportCsvRange()">Export CSV</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only; leave both dates empty for all of it.</small></p></div>` + row("Drinks and photos stored", storageUsed());
   const packs = () =>
     `<div class="card hero"><small>Barcode packs</small><p class="sub">Share your saved barcodes with friends</p></div><div class="card"><h2>Export pack</h2><button class="go wide" onclick="exportPack()">Export pack</button></div><div class="card"><h2>Import pack</h2><button class="wide" onclick="importPack()">Import pack</button></div>`;
   const themes = () =>
@@ -209,30 +210,8 @@ function settingsView() {
     (window.ocWeb ? "" : `<div class="card"><h2>${L("Widgets", "Widgeturi")}</h2>${lookSettings("widget")}${widgetPreview()}${widgetSettings()}</div>`);
   const updates = () => {
     const web = !!window.ocWeb,
-      ver = (n, text) => `<div class="card ver"><b>Version ${n}</b>${n == APP_VERSION ? " <mark>Latest</mark>" : ""}<p>${text}</p></div>`,
-      features = [
-        "Live barcode scanner",
-        !web && "Label matching",
-        !web && "Haul mode: log several cans at once",
-        "Pre-workout logging",
-        "Occasion tags",
-        "Partial cans and Undo",
-        "Flip cards in Collection",
-        "History search",
-        "Month comparison and price trend",
-        "Badges, recap cards and offline friend compare",
-        "AMOLED black and accent colours",
-        "Pop-fizz sound",
-        !web && "Widgets and Quick Settings tiles",
-        !web && "App shortcuts (hold the app icon)",
-        web ? "JSON and CSV backup, ZIP import" : "Scheduled ZIP backup and CSV",
-      ].filter(Boolean);
+      ver = (n, text) => `<div class="card ver"><b>Version ${n}</b>${n == APP_VERSION ? " <mark>Latest</mark>" : ""}<p>${text}</p></div>`;
     return (
-      row("Current version", APP_VERSION) +
-      row("Drinks and photos stored", storageUsed()) +
-      (web ? "" : `<h2>Quick Settings tiles</h2><p><small>Edit your Quick Settings and drag in Repeat last and Scan can.</small></p>`) +
-      "<h2>Features</h2>" +
-      features.map((x) => row(x, "")).join("") +
       '<div class="timeline">' +
       ver("5.8", web ? "Version alignment with Android. No Wear OS app." : "New 1×1 widget with today’s caffeine and cans. Repeat last now offers Undo in a silent notification. No Wear OS app.") +
       ver("5.7", "Optional Online Friends on Supabase Free, with email or Google sign-in. Your drinks still work fully offline.") +
@@ -242,12 +221,13 @@ function settingsView() {
       ver("5.3", "Finish a shared can, log custom drinks in ml and mg, and fix or delete recent logs.") +
       ver("5.2", "Safer import that checks the file and asks first. Android ZIP backups open on web and iPhone, with photos. Online barcode lookup on web and iPhone, and more built-in barcodes.") +
       ver("5.1", "Different vibration patterns for different kinds of buttons.") +
-      `<details><summary>Older versions</summary>${ver("5.0", "Small fixes to the pop-up pickers.")}${ver("4.9", "Themed pop-up pickers, whole-year recap, new friend compare and recap cards.")}<p><b>Version 4.5</b><br>Settings are split into General, Themes and Updates.</p><p><b>Version 4.4</b><br>Two Quick Settings tiles: Repeat last and Scan can. Better scanning and friend codes on iPhone.</p><p><b>Version 4.3</b><br>Widgets always show three quick-log buttons, with a cleaner layout. A built-in barcode list works offline.</p><p><b>Version 4.2</b><br>Fresher look and widgets, widget previews, swipe to dismiss Undo, and fewer interruptions.</p><p><b>Version 4.1</b><br>Voltlog is now Overcharge. Fixes for scanning during a backup, haul mode, widget Undo and label reading.</p><p><b>Version 4.0</b><br>Barcode check digits, faster rescans of saved cans, compressed friend-compare codes that fit more flavours, ZIP backups with photos, Undo for widget and tile logs, app shortcuts, haul mode, pinch and auto zoom, and weekly auto-backup.</p><p><b>Version 3.3</b><br>Safer database storage, three widget sizes and styles that follow your theme, occasion tags, AMOLED black, accent colours, pop-fizz and haptics.<br><br><b>Version 3.2</b><br>Live scanner with barcode lookup, 25/50/100% logging, one-tap widget and tiles, badges, CSV, new recap card and friend compare.<br><br><b>Version 3.1</b><br>Themed widget and app icon, flip cards, Undo, hold Add can to repeat, history search, month comparison and price trend.<br><br><b>Version 3.0</b><br>Themes moved into Settings, calmer corners and cleaner Collection buttons.<br><br><b>Version 2.9</b><br>Barcode scanning, home screen widget, Wrapped images, days off, flavour details and monthly calendar totals.</p></details></div>`
+      `<details><summary>Older versions</summary>${ver("5.0", "Small fixes to the pop-up pickers.")}${ver("4.9", "Themed pop-up pickers, whole-year recap, new friend compare and recap cards.")}<p><b>Version 4.5</b><br>Settings are split into General, Themes and Updates.</p><p><b>Version 4.4</b><br>Two Quick Settings tiles: Repeat last and Scan can. Better scanning and friend codes on iPhone.</p><p><b>Version 4.3</b><br>Widgets always show three quick-log buttons, with a cleaner layout. A built-in barcode list works offline.</p><p><b>Version 4.2</b><br>Fresher look and widgets, widget previews, swipe to dismiss Undo, and fewer interruptions.</p><p><b>Version 4.1</b><br>Voltlog is now Overcharge. Fixes for scanning during a backup, haul mode, widget Undo and label reading.</p><p><b>Version 4.0</b><br>Barcode check digits, faster rescans of saved cans, compressed friend-compare codes that fit more flavours, ZIP backups with photos, Undo for widget and tile logs, app shortcuts, haul mode, pinch and auto zoom, and weekly auto-backup.</p><p><b>Version 3.3</b><br>Safer database storage, three widget sizes and styles that follow your theme, occasion tags, AMOLED black, accent colours, pop-fizz and haptics.<br><br><b>Version 3.2</b><br>Live scanner with barcode lookup, 25/50/100% logging, one-tap widget and tiles, badges, CSV, new recap card and friend compare.<br><br><b>Version 3.1</b><br>Themed widget and app icon, flip cards, Undo, hold Add can to repeat, history search, month comparison and price trend.<br><br><b>Version 3.0</b><br>Themes moved into Settings, calmer corners and cleaner Collection buttons.<br><br><b>Version 2.9</b><br>Barcode scanning, home screen widget, Wrapped images, days off, flavour details and monthly calendar totals.</p></details></div>` +
+      (web ? "" : `<h4>Quick Settings tiles</h4><p><small>Edit your Quick Settings and drag in Repeat last and Scan can.</small></p>`)
     );
   };
   const pages = { Themes: ["Themes", themes], Updates: ["What’s new", updates], Backup: ["Backup and restore", backup], Packs: ["Barcode packs", packs] },
     [title, body] = pages[setTab] || ["Settings", general],
-    up = pages[setTab] ? `<button class="backbtn" aria-label="Back" onclick="${openSet("General")}">←</button>` : backBtn("Today");
+    up = pages[setTab] ? backBtn("Today").replace("go('Today')", openSet("General")) : backBtn("Today");
   return `<div class="sethead">${up}<div><h2>${title}</h2></div></div>` + backupBanner() + body();
 }
 function view() {
@@ -268,6 +248,7 @@ function view() {
     const cans = sum(today, "cans");
     h =
       `<div class="card hero"><small>Caffeine today</small><div><h1><span>${mg}</span><i>mg</i></h1><p><b>${fmt(cans)}</b> ${word(cans, "can")}<br><b>${volume(sum(today, "ml"))}</b></p></div></div>${recent()}` +
+      repeatCard() +
       `<div class="card trio"><div><b>${run}</b><small>day streak · best ${max}</small></div><div><b>${daysOff()}</b><small>${word(daysOff(), "day")} off this month</small></div><div><b>${money(sum(today, "cost"))}</b><small>spent today</small></div></div>` +
       `<h2>Today’s log</h2>${items(today) || "<p>Nothing yet today.</p>"}`;
   } else if (tab == "Badges") h = badgeView();
@@ -307,17 +288,15 @@ function view() {
     const p = predict(),
       gate = p.match(/\((\d+) so far/),
       v = valueFinds().low;
-    const [big, range] = /^\d/.test(p) ? p.split(" (") : ["", ""];
-    h = `<div class="card hero"><small>Prediction for this year</small>${big ? `<h1>${big}</h1><p class="sub">at your current pace${range ? ` (${range}` : ""}</p>` : `<p class="sub">${p}</p>`}${gate ? `<div class="bar"><i style="width:${(gate[1] / 14) * 100}%"></i></div>` : ""}</div>`;
-    if (v) h += `<div class="card split"><span><mark>Best value</mark><br><b>${esc(v.e.brand + " " + v.e.flavour)}</b></span><span><b class="num">${money(v.v * 100)}</b><br><small>per 100 mg</small></span></div>`;
+    h = `<h2>Prediction for this year</h2><p>${p}</p>${gate ? `<div class="bar"><i style="width:${(gate[1] / 14) * 100}%"></i></div>` : ""}`;
+    if (v) h += `<div class="card">${row("Best value", money(v.v * 100) + " per 100 mg") + row("Drink", esc(v.e.brand + " " + v.e.flavour))}</div>`;
     for (const [n, len] of [["Daily", 10], ["Monthly", 7], ["Yearly", 4]]) {
-      h += `<div class="card board ${n.toLowerCase()}"><h3>${n} high scores</h3>`;
+      h += `<h2>${n} high scores</h2>`;
       for (const [name, k] of [["Cans", "cans"], ["Quantity", "ml"], ["Caffeine", "mg"]]) {
         const [when, x] = best(len, k),
-          text = k == "cans" ? fmt(x) : k == "ml" ? volume(x) : Math.round(x) + " mg";
-        h += when ? `<div onclick="jump('${when}')">${row(name, `${text} <small>${nice(when)} ›</small>`)}</div>` : row(name, "none yet");
+          text = k == "cans" ? plural(x, "can") : k == "ml" ? volume(x) : Math.round(x) + " mg";
+        h += when ? `<div onclick="jump('${when}')">${row(name, text + " · " + nice(when) + " ›")}</div>` : row(name, "none yet");
       }
-      h += "</div>";
     }
   } else if (tab == "Wrapped") h = wrapped();
   else {
@@ -401,6 +380,10 @@ function okay() {
   const f = yes;
   shut();
   f && f();
+}
+function repeatCard() {
+  const l = [...S.log].reverse().find((e) => !e.pw);
+  return l ? `<button class="repeat" onclick="quickAdd()"><span><small>${L("Repeat last", "Repetă ultima")}</small><b>${esc(l.brand)} ${esc(l.flavour)}</b></span><mark>+ 1</mark></button>` : "";
 }
 const opt = (act, title, sub, cls = "") => `<button class="opt ${cls}" onclick="${act}"><span><b>${title}</b><small>${sub}</small></span>›</button>`;
 function addMenu() {

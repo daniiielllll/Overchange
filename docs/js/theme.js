@@ -114,7 +114,7 @@ function applyTheme() {
     c = colors();
   for (const k in c) root.style.setProperty("--" + k, "#" + c[k]);
   const light = lum(c.bg) > 0.4,
-    lime = ["Frost White", "Black"].includes(themeName()),
+    lime = !["Custom", ...Object.keys(THEMES).filter((k) => k != "Frost White" && k != "Black")].includes(themeName()),
     pop = lime ? "c6f92b" : c.a,
     ink = light ? c.fg : c.card,
     inkfg = light ? c.card : c.fg;

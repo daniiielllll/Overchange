@@ -69,23 +69,20 @@ function importPack() {
 let packPlan;
 function previewPack(p) {
   if (p?.version !== 1 || !Array.isArray(p.barcodes)) return note("That file is not a barcode pack.");
-  const have = { ...S.codes, ...S.customBarcodes }, plan = { fresh: [], clash: [], same: 0, bad: 0 };
+  const have = { ...S.codes, ...S.customBarcodes }, plan = { fresh: [], clash: 0, same: 0, bad: 0 };
   for (const [code, d] of new Map(p.barcodes.map(cleanCode).filter((x) => x || !++plan.bad))) {
     const old = have[code];
     if (!old) plan.fresh.push([code, d]);
     else if (["brand", "flavour", "each", "per"].every((k) => old[k] == d[k])) plan.same++;
-    else plan.clash.push([code, d]);
+    else plan.clash++;
   }
   packPlan = plan;
   const row_ = (label, n) => `<p>${label}: ${n}</p>`;
-  sheet(`<p><b>${esc(p.packName || "")}</b><br><small>${esc([p.region, p.author].filter(Boolean).join(" · "))}</small></p>${row_("New", plan.fresh.length)}${row_("Same", plan.same)}${row_("Conflicts", plan.clash.length)}${row_("Invalid", plan.bad)}<button class="go" onclick="applyPack(false)">Keep mine</button>${plan.clash.length ? '<button onclick="applyPack(true)">Overwrite with pack</button>' : ""}<button onclick="shut()">Cancel</button>`);
+  sheet(`<p><b>${esc(p.packName || "")}</b><br><small>${esc([p.region, p.author].filter(Boolean).join(" · "))}</small></p>${row_("New", plan.fresh.length)}${row_("Same", plan.same)}${row_("Different, keeping yours", plan.clash)}${row_("Invalid", plan.bad)}<p><small>Only missing barcodes are added. The ones you already have stay as they are.</small></p>${plan.fresh.length ? `<button class="go" onclick="applyPack()">Add ${plan.fresh.length} missing</button>` : ""}<button onclick="shut()">Close</button>`);
 }
-function applyPack(overwrite) {
+function applyPack() {
   S.customBarcodes ??= {};
-  for (const [code, d] of [...packPlan.fresh, ...(overwrite ? packPlan.clash : [])]) {
-    S.customBarcodes[code] = d;
-    delete S.codes?.[code];
-  }
+  for (const [code, d] of packPlan.fresh) S.customBarcodes[code] = d;
   keep();
   shut();
   view();

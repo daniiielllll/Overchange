@@ -7,6 +7,8 @@ const PING = {
 };
 const REPLY = { yes: ["Yes", "Da"], later: ["Later", "Mai târziu"], no: ["No", "Nu"], nice: ["Nice", "Fain"], want_to_try: ["Want to try", "Vreau să încerc"] };
 let pings = [], me = "", pingTimer;
+/* Replies on screen: deleted from the server once seen, kept here until Friends is reopened. */
+const seenReplies = new Map();
 const replyWord = (r) => L(...REPLY[r]);
 const what = (p) => L(PING[p.kind][0], PING[p.kind][1]) + (p.flavour_name ? ` (${p.brand_name} ${p.flavour_name})` : "");
 const incoming = () => pings.filter((p) => p.recipient_id == me && p.status == "open");
@@ -24,10 +26,6 @@ async function loadPings() {
     pings = (cloudState().pings || []).filter((p) => Date.parse(p.expires_at) > Date.now());
   }
   dot();
-}
-function acctMenu() {
-  const n = unread();
-  sheet(`<button onclick="shut();onlineSheet()">${L("Account", "Cont")}</button><button onclick="liveFriends()">${L("Friends", "Prieteni")}${n ? ` (${n})` : ""}</button>`);
 }
 function stopFriends() {
   clearInterval(pingTimer);
@@ -64,6 +62,7 @@ async function liveFriends() {
 }
 const TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
 function drawFriends() {
+  seenReplies.clear();
   sheet(
     `<div id="fr" class="md">${modalHead(L("Friends", "Prieteni"), `<button id="frr" class="ib" aria-label="${L("Refresh", "Reîmprospătează")}" onclick="refreshFriends(true)"><span>↻</span></button>`)}` +
       `<div id="frin"></div><div class="addrow"><input id="occ" placeholder="OVC-XXXX" aria-label="${L("Add friend by code", "Adaugă prieten după cod")}" autocapitalize="characters"><button class="go" onclick="addFromRow()">${L("Add", "Adaugă")}</button></div><div id="frlist"></div></div>`,
@@ -81,7 +80,18 @@ function patchFriends() {
     btn = (t, fn, cls = "", label = "") => `<button class="${cls}"${label ? ` aria-label="${label}"` : ""} onclick="${fn}">${t}</button>`;
   const look = (r) => (r == "no" ? "ib" : r == "later" || r == "want_to_try" ? "" : "go");
   const inbox = incoming().map((p) => `<div class="ping">${btn("✕", `answerPing('${p.id}')`, "ib x", L("Dismiss", "Ascunde"))}${p.flavour_name ? pingArt(p) : ""}<p><b>${name(p.sender_id)}</b>: ${esc(what(p))}${p.rating ? ` · ★ ${esc(p.rating)}` : ""}${p.price ? ` · ${esc(p.price)} ${esc(p.currency)}` : ""}${p.note ? `<br><small>${esc(p.note)}</small>` : ""}</p><div class="replies">${PING[p.kind][2].map((r) => btn(replyWord(r), `answerPing('${p.id}','${r}')`, look(r))).join("")}${p.flavour_name ? btn(L("Add to To try", "Adaugă la De încercat"), `tryPing('${p.id}')`) : ""}</div></div>`).join("");
-  const sent = pings.filter((p) => p.sender_id == me && p.reply).map((p) => `<p><small>${name(p.recipient_id)}: ${replyWord(p.reply)} · ${esc(what(p))}</small> ${btn("✕", `clearPing('${p.id}')`, "ib", L("Dismiss", "Ascunde"))}</p>`).join("");
+  if (!document.hidden)
+    for (const p of pings.filter((p) => p.sender_id == me && p.reply && !seenReplies.has(p.id))) {
+      seenReplies.set(p.id, p);
+      // if this fails (offline), the reply shows again next time
+      rest(`friend_pings?id=eq.${p.id}`, { method: "DELETE" }).catch(() => {});
+    }
+  const lines = new Map();
+  for (const p of seenReplies.values()) {
+    const line = `<b>${name(p.recipient_id)}</b>: ${replyWord(p.reply)} · ${esc(what(p))}`;
+    lines.set(line, (lines.get(line) || 0) + 1);
+  }
+  const sent = lines.size ? `<div class="answers">${[...lines].map(([line, n]) => `<p>${line}${n > 1 ? ` ×${n}` : ""}</p>`).join("")}</div>` : "";
   const rows = list.map((f) => {
     const id = esc(f.id), pair = esc(f.pair), friend = f.status == "accepted";
     const actions = friend
@@ -135,14 +145,6 @@ async function sendPing(body) {
 async function answerPing(id, reply) {
   try {
     await rest(`friend_pings?id=eq.${id}`, { method: "PATCH", body: reply ? { reply, status: "replied", replied_at: new Date().toISOString() } : { status: "seen" } });
-    await liveFriends();
-  } catch (e) {
-    fail(e);
-  }
-}
-async function clearPing(id) {
-  try {
-    await rest(`friend_pings?id=eq.${id}`, { method: "DELETE" });
     await liveFriends();
   } catch (e) {
     fail(e);
