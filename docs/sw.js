@@ -1,6 +1,7 @@
-const CACHE = "overcharge-pwa-v41";
+const CACHE = "overcharge-pwa-v42";
 const ASSETS = [
   "./js/pings.js",
+  "./js/push.js",
   "./",
   "./index.html",
   "./app.css",
@@ -63,4 +64,13 @@ self.addEventListener("fetch", (e) => {
       return res;
     }).catch(() => caches.match(e.request).then((hit) => hit || (e.request.mode === "navigate" ? caches.match("./index.html") : Response.error())))
   );
+});
+
+self.addEventListener("push", (e) => {
+  const d = e.data?.json() || {};
+  e.waitUntil(self.registration.showNotification(d.title || "Overcharge", { body: d.body, icon: "./icon-512.png" }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: "window" }).then((w) => (w[0] ? w[0].focus() : clients.openWindow("./"))));
 });

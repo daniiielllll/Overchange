@@ -67,6 +67,7 @@ ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 dependencies {
   implementation(libs.work)
+  implementation("com.google.firebase:firebase-messaging:24.1.0")
   testImplementation(libs.junit)
   testImplementation("org.json:json:20240303") // the Android one is only a stub in unit tests
   implementation(libs.activity)

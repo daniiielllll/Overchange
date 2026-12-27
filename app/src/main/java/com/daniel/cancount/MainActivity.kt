@@ -129,9 +129,23 @@ class MainActivity : ComponentActivity() {
   }
 
   @SuppressLint("SetJavaScriptEnabled")
+  fun askPush() {
+    if (android.os.Build.VERSION.SDK_INT >= 33) askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+  }
+
+  /* Does nothing until res/values/firebase.xml exists. */
+  private fun fetchPushToken() {
+    try {
+      com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnSuccessListener {
+        getSharedPreferences("w", 0).edit().putString("fcm", it).apply()
+      }
+    } catch (e: IllegalStateException) {}
+  }
+
   override fun onCreate(b: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(b)
+    fetchPushToken()
     web = WebView(this)
     web.settings.javaScriptEnabled = true
     web.settings.domStorageEnabled = true  // still needed to migrate data from 3.2 and earlier

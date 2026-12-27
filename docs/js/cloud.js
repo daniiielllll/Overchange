@@ -110,6 +110,7 @@ function wipeCloud() {
   keep();
 }
 async function signOut() {
+  if (typeof disablePush == "function") await disablePush();
   const token = cloudState().session?.token;
   wipeCloud();
   onlineSheet();

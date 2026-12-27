@@ -29,6 +29,8 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
         }
     }
 
+  @JavascriptInterface fun pushToken(): String = a.getSharedPreferences("w", 0).getString("fcm", "") ?: ""
+  @JavascriptInterface fun askPush() { a.runOnUiThread { a.askPush() } }
   @JavascriptInterface fun load(): String = try { vm.load() } catch (e: Exception) { "" }
   @JavascriptInterface fun save(seq: Int, ops: String) { vm.save(ops) { ok -> a.runOnUiThread { a.js("saved", seq.toString(), if (ok) "1" else "") } } }
   @JavascriptInterface fun look(json: String) {
