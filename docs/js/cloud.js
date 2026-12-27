@@ -351,3 +351,78 @@ if (window.ocWeb) {
     addEventListener("load", () => cloudCallback(code));
   }
 }
+
+/* ---- shared drink list ----
+   Barcode facts only (brand, flavour, size, caffeine). No photos, prices or history.
+   Everyone receives the list; only signed-in users who switch sharing on add to it. */
+const DRINKS_KEY = "oc-drinks";
+const drinkCache = () => {
+  try {
+    return JSON.parse(localStorage.getItem(DRINKS_KEY)) || { codes: {}, at: 0 };
+  } catch (e) {
+    return { codes: {}, at: 0 };
+  }
+};
+let community = drinkCache();
+const builtInCatalog = catalog;
+catalog = () => ({ ...community.codes, ...builtInCatalog() });
+
+const goodCode = (c) =>
+  /^(\d{8}|\d{12,14})$/.test(c) &&
+  (10 - ([...c.slice(0, -1)].reverse().reduce((t, d, i) => t + d * (i % 2 ? 1 : 3), 0) % 10)) % 10 == +c.at(-1);
+
+async function pullDrinks() {
+  if (Date.now() - community.at < 3600000) return;
+  const codes = {};
+  for (let offset = 0; offset < 20000; offset += 1000) {
+    const rows = await api(`/rest/v1/shared_drinks?select=code,brand,flavour,ml,mg,zero&order=code&limit=1000&offset=${offset}`);
+    for (const r of rows) codes[r.code] = { brand: r.brand, flavour: r.flavour, each: r.ml, per: r.mg, zero: r.zero };
+    if (rows.length < 1000) break;
+  }
+  community = { codes, at: Date.now() };
+  localStorage.setItem(DRINKS_KEY, JSON.stringify(community));
+}
+async function shareDrinks() {
+  if (!S.shareDrinks || !cloudState().session) return;
+  const known = catalog(),
+    rows = Object.entries({ ...S.codes, ...S.customBarcodes })
+      .map(([code, d]) => ({
+        code,
+        brand: String(d.brand || "").trim().slice(0, 60),
+        flavour: String(d.flavour || "").trim().slice(0, 60),
+        ml: Math.round(+d.each),
+        mg: Math.round(+d.per),
+        zero: typeof d.zero == "boolean" ? d.zero : null,
+      }))
+      .filter((r) => goodCode(r.code) && !known[r.code] && r.brand && r.ml >= 50 && r.ml <= 1000 && r.mg >= 1 && r.mg <= 500)
+      .slice(0, 50);
+  if (!rows.length) return;
+  await rest("shared_drinks?on_conflict=code", { method: "POST", prefer: "resolution=ignore-duplicates", body: rows });
+  for (const r of rows) community.codes[r.code] = { brand: r.brand, flavour: r.flavour, each: r.ml, per: r.mg, zero: r.zero };
+  localStorage.setItem(DRINKS_KEY, JSON.stringify(community));
+}
+let drinksBusy = false;
+async function syncDrinks() {
+  if (drinksBusy || !cloudReady() || S.offline) return;
+  drinksBusy = true;
+  try {
+    await pullDrinks();
+    await shareDrinks();
+  } catch (e) {
+    /* Offline or not set up yet: the saved list keeps working. */
+  }
+  drinksBusy = false;
+}
+addEventListener("load", syncDrinks);
+addEventListener("focus", syncDrinks);
+document.addEventListener("visibilitychange", syncDrinks);
+
+const plainSheet = onlineSheet;
+onlineSheet = () => {
+  plainSheet();
+  if (!cloudState().session || !$("ocf")) return;
+  $("ocf").insertAdjacentHTML(
+    "beforeend",
+    `<hr><label><input type="checkbox" ${S.shareDrinks ? "checked" : ""} onchange="S.shareDrinks=this.checked;keep();syncDrinks()"> ${L("Share my barcodes with all users", "Partajează codurile mele cu toți utilizatorii")}</label><p><small>${L("Only brand, flavour, size and caffeine. No photos, prices or history.", "Doar marca, aroma, mărimea și cofeina. Fără poze, prețuri sau istoric.")}</small></p>`,
+  );
+};
