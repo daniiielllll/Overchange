@@ -6,11 +6,24 @@ const env = (k: string) => Deno.env.get(k)!;
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
 webpush.setVapidDetails(env("VAPID_SUBJECT"), env("VAPID_PUBLIC"), env("VAPID_PRIVATE"));
 
-async function send(d: { token: string; kind: string }, title: string, body: string) {
+type Extra = Record<string, string>;
+const LABELS: Extra = { yes: "Yes", later: "Later", no: "No", nice: "Nice", want_to_try: "Want to try" };
+const CHOICES: Record<string, string[]> = { get_drink: ["yes", "no", "later"], look_what_i_got: ["nice", "want_to_try"], want_one: ["yes", "no", "later"] };
+const cors = { "Access-Control-Allow-Origin": "*" };
+
+/* Proves a reply button belongs to this ping and recipient, without a sign-in. */
+async function sign(text: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env("PUSH_SECRET")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
+  return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function send(d: { token: string; kind: string }, title: string, body: string, extra: Extra = {}) {
   let gone = false;
   if (d.kind == "web") {
     try {
-      await webpush.sendNotification(JSON.parse(d.token), JSON.stringify({ title, body }));
+      const sent = await webpush.sendNotification(JSON.parse(d.token), JSON.stringify({ title, body, ...extra }));
+      console.log("web result", sent.statusCode);
     } catch (e) {
       gone = [404, 410].includes((e as { statusCode: number }).statusCode);
     }
@@ -21,16 +34,30 @@ async function send(d: { token: string; kind: string }, title: string, body: str
     const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ message: { token: d.token, notification: { title, body }, android: { priority: "HIGH" } } }),
+      body: JSON.stringify({ message: { token: d.token, data: { title, body, ...extra }, android: { priority: "HIGH" } } }),
     });
+    console.log("fcm result", res.status, await res.text());
     gone = res.status == 404;
   }
   if (gone) await db.from("push_devices").delete().eq("token", d.token);
 }
 
 Deno.serve(async (req) => {
-  if (req.headers.get("x-push-secret") != env("PUSH_SECRET")) return new Response("no", { status: 401 });
-  const { type, record } = await req.json();
+  const msg = await req.json().catch(() => ({}));
+  if (msg.type == "reply") {
+    const { ping, user, reply, sig } = msg;
+    if (sig !== await sign(`${ping}.${user}`)) return new Response("no", { status: 401, headers: cors });
+    const { error } = await db.from("friend_pings").update({ reply, status: "replied", replied_at: new Date().toISOString() }).eq("id", ping).eq("recipient_id", user).eq("status", "open");
+    if (error) console.log("reply error", error.message);
+    return new Response(error ? "error" : "ok", { status: error ? 500 : 200, headers: cors });
+  }
+  const got = (req.headers.get("x-push-secret") ?? "").trim();
+  const want = (Deno.env.get("PUSH_SECRET") ?? "").trim();
+  if (!want || got != want) {
+    console.log("password mismatch. header length:", got.length, "secret length:", want.length);
+    return new Response("no", { status: 401 });
+  }
+  const { type, record } = msg;
   if (type == "streak") {
     const { data } = await db.rpc("due_reminders");
     await Promise.all((data ?? []).map((d: { token: string; kind: string }) => send(d, "Overcharge", "Your day streak ends at midnight.")));
@@ -39,10 +66,18 @@ Deno.serve(async (req) => {
     const from = reply ? record.recipient_id : record.sender_id;
     const to = reply ? record.sender_id : record.recipient_id;
     const { data: who } = await db.from("profiles").select("display_name").eq("id", from).single();
-    const { data } = await db.from("push_devices").select("token,kind").eq("user_id", to);
+    const { data, error } = await db.from("push_devices").select("token,kind").eq("user_id", to);
+    console.log("devices for recipient:", data?.length, error?.message ?? "");
     const words: Record<string, string> = { get_drink: "Wanna get a drink?", look_what_i_got: "Look what I got", want_one: "Want me to buy you one?" };
     const body = reply ? `Replied: ${String(record.reply).replaceAll("_", " ")}` : words[record.kind];
-    await Promise.all((data ?? []).map((d) => send(d, who?.display_name || "Friend", body)));
+    const extra: Extra = reply ? {} : {
+      url: `${env("SUPABASE_URL")}/functions/v1/push`,
+      ping: record.id,
+      user: to,
+      sig: await sign(`${record.id}.${to}`),
+      replies: CHOICES[record.kind].map((r) => `${r}:${LABELS[r]}`).join(","),
+    };
+    await Promise.all((data ?? []).map((d) => send(d, who?.display_name || "Friend", body, extra)));
   }
   return new Response("ok");
 });

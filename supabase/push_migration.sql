@@ -32,3 +32,7 @@ returns setof public.push_devices language sql security definer set search_path 
 $$;
 revoke all on function public.due_reminders from public, anon, authenticated;
 grant execute on function public.due_reminders to service_role;
+
+grant select, delete on public.push_devices to service_role, authenticated;
+grant select on public.profiles to service_role;
+grant select, update on public.friend_pings to service_role;

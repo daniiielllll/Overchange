@@ -1,4 +1,4 @@
-const CACHE = "overcharge-pwa-v43";
+const CACHE = "overcharge-pwa-v44";
 const ASSETS = [
   "./js/pings.js",
   "./js/push.js",
@@ -68,9 +68,17 @@ self.addEventListener("fetch", (e) => {
 
 self.addEventListener("push", (e) => {
   const d = e.data?.json() || {};
-  e.waitUntil(self.registration.showNotification(d.title || "Overcharge", { body: d.body, icon: "./icon-512.png" }));
+  const actions = (d.replies || "").split(",").filter(Boolean).slice(0, 2).map((r) => ({ action: r.split(":")[0], title: r.split(":")[1] }));
+  e.waitUntil(self.registration.showNotification(d.title || "Overcharge", { body: d.body, icon: "./icon-512.png", data: d, actions }));
 });
+const openApp = () => clients.matchAll({ type: "window" }).then((w) => (w[0] ? w[0].focus() : clients.openWindow("./")));
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  e.waitUntil(clients.matchAll({ type: "window" }).then((w) => (w[0] ? w[0].focus() : clients.openWindow("./"))));
+  const d = e.notification.data || {};
+  if (!e.action) return e.waitUntil(openApp());
+  e.waitUntil(
+    fetch(d.url, { method: "POST", body: JSON.stringify({ type: "reply", ping: d.ping, user: d.user, sig: d.sig, reply: e.action }) })
+      .then((r) => { if (!r.ok) throw new Error(); })
+      .catch(() => self.registration.showNotification("Overcharge", { body: "Reply not sent. Open the app." })),
+  );
 });
