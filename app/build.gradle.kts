@@ -42,8 +42,8 @@ android {
     applicationId = "com.daniel.cancount"
     minSdk = 28
     targetSdk = 35
-    versionCode = 37
-    versionName = "5.8"
+    versionCode = 38
+    versionName = "5.9"
   }
   signingConfigs {
     System.getenv("RELEASE_KEYSTORE")?.let { path ->
