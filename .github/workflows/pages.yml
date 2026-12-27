@@ -1,4 +1,4 @@
-name: Deploy Overchange Web
+name: Deploy Overcharge Web
 on:
   push:
     branches: [main]
