@@ -197,6 +197,9 @@ function dbSave() {
   const [key, d] = cleanCode({ code, brand: val("dbb"), flavour: val("dbf"), each, per, zero: S.customBarcodes?.[dbEdit]?.zero });
   if (dbEdit && dbEdit != key) delete S.customBarcodes[dbEdit];
   (S.customBarcodes ??= {})[key] = { ...d, pic: dbPic, ...dbLook };
+  // a logged copy of this barcode would otherwise keep the old values
+  if (dbEdit && dbEdit != key) delete S.codes?.[dbEdit];
+  if (S.codes?.[key]) Object.assign(S.codes[key], { brand: d.brand, flavour: d.flavour, each: d.each, per: d.per });
   keep();
   shut();
   view();

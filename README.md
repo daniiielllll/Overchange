@@ -32,4 +32,4 @@ Track your energy drinks and caffeine. Android app and web app.
 
 ## Database
 
-Run the files in `supabase/` in this order: `schema`, `friend_pings_migration`, `push_migration`, `hardening_migration`, `keepalive_migration`, `fixes_migration`, `codes_migration`, `shared_drinks_migration`. `push_migration` runs once only. After rerunning an older file, run `hardening`, `fixes` and `codes` again. Notification setup: `NOTIFICATIONS.md`.
+Run the files in `supabase/` in this order: `schema`, `friend_pings_migration`, `push_migration`, `hardening_migration`, `keepalive_migration`, `fixes_migration`, `codes_migration`, `shared_drinks_migration`, `verified_drinks_migration`. `push_migration` runs once only. After rerunning an older file, run `hardening`, `fixes` and `codes` again. Notification setup: `NOTIFICATIONS.md`.

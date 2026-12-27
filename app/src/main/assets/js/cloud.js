@@ -383,8 +383,16 @@ async function pullDrinks() {
   community = { codes, at: Date.now() };
   localStorage.setItem(DRINKS_KEY, JSON.stringify(community));
 }
+/* What was last sent for each barcode, so only new cans and edits go out. */
+const SENT_KEY = "oc-sent";
+function deviceKey() {
+  let k = localStorage.getItem("oc-device");
+  if (!k) localStorage.setItem("oc-device", (k = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("")));
+  return k;
+}
 async function shareDrinks() {
-  const known = catalog(),
+  const known = builtInCatalog(),
+    sent = JSON.parse(localStorage.getItem(SENT_KEY) || "{}"),
     rows = Object.entries({ ...S.codes, ...S.customBarcodes })
       .map(([code, d]) => ({
         code,
@@ -394,11 +402,19 @@ async function shareDrinks() {
         mg: Math.round(+d.per),
         zero: typeof d.zero == "boolean" ? d.zero : null,
       }))
-      .filter((r) => goodCode(r.code) && !known[r.code] && r.brand && r.ml >= 50 && r.ml <= 1000 && r.mg >= 1 && r.mg <= 500)
+      .filter((r) => goodCode(r.code) && !known[r.code] && r.brand && r.ml >= 50 && r.ml <= 1000 && r.mg >= 1 && r.mg <= 500 && sent[r.code] != JSON.stringify(r))
       .slice(0, 50);
   if (!rows.length) return;
-  await (cloudState().session ? rest : (path, opt) => api("/rest/v1/" + path, opt))("shared_drinks?on_conflict=code", { method: "POST", prefer: "resolution=ignore-duplicates", body: rows });
-  for (const r of rows) community.codes[r.code] = { brand: r.brand, flavour: r.flavour, each: r.ml, per: r.mg, zero: r.zero };
+  // the server checks every row; signed in or not
+  const send = cloudState().session ? rest : (path, opt) => api("/rest/v1/" + path, opt);
+  const result = await send("rpc/submit_drinks", { method: "POST", body: { items: rows, device: deviceKey() } });
+  for (const r of rows) {
+    const status = result?.[r.code];
+    if (!status || status == "limited") continue; // try again later
+    sent[r.code] = JSON.stringify(r);
+    if (status == "added" || status == "updated") community.codes[r.code] = { brand: r.brand, flavour: r.flavour, each: r.ml, per: r.mg, zero: r.zero };
+  }
+  localStorage.setItem(SENT_KEY, JSON.stringify(sent));
   localStorage.setItem(DRINKS_KEY, JSON.stringify(community));
 }
 let drinksBusy = false;
