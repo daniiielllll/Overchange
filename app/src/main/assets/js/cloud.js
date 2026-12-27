@@ -426,3 +426,43 @@ onlineSheet = () => {
     `<hr><label><input type="checkbox" ${S.shareDrinks ? "checked" : ""} onchange="S.shareDrinks=this.checked;keep();syncDrinks()"> ${L("Share my barcodes with all users", "Partajează codurile mele cu toți utilizatorii")}</label><p><small>${L("Only brand, flavour, size and caffeine. No photos, prices or history.", "Doar marca, aroma, mărimea și cofeina. Fără poze, prețuri sau istoric.")}</small></p>`,
   );
 };
+
+/* ---- one-time transfer to another device ----
+   The log without photos waits online until the other device (same account) takes it, for 15 minutes at most. */
+const noPictures = (key, v) => (["photo", "img", "pic", "cover", "seen", "seenMeta"].includes(key) || (typeof v == "string" && v.startsWith("data:")) ? undefined : v);
+
+async function sendTransfer() {
+  if (!S.log.length) return note(L("There are no drinks to send.", "Nu există băuturi de trimis."));
+  try {
+    const { uid } = await session(),
+      payload = JSON.stringify(JSON.parse(backupJson()), noPictures);
+    if (new TextEncoder().encode(payload).length > 4000000) return note(L("Your log is too large. Use a backup file.", "Jurnalul e prea mare. Folosește un fișier de backup."));
+    await rest(`transfers?user_id=eq.${uid}`, { method: "DELETE" });
+    await rest("transfers", { method: "POST", body: { payload } });
+    note(L("Sent. On the other device, tap Receive within 15 minutes.", "Trimis. Pe celălalt dispozitiv apasă Primește în 15 minute."));
+  } catch (e) {
+    fail(e);
+  }
+}
+async function receiveTransfer() {
+  try {
+    const { uid } = await session(),
+      data = await rest("rpc/get_transfer", { method: "POST", body: {} });
+    if (!data) return note(L("Nothing waiting. Tap Send on the other device first.", "Nu există nimic. Apasă întâi Trimite pe celălalt dispozitiv."));
+    restore(data, (x) => {
+      if (applyBackup(x)) rest(`transfers?user_id=eq.${uid}`, { method: "DELETE" }).catch(() => {});
+    });
+  } catch (e) {
+    fail(e);
+  }
+}
+
+const sheetBeforeTransfer = onlineSheet;
+onlineSheet = () => {
+  sheetBeforeTransfer();
+  if (!cloudState().session || !$("ocf")) return;
+  $("ocf").insertAdjacentHTML(
+    "beforeend",
+    `<hr><p><small>${L("Move your drinks to another device signed in to this account. Photos stay here.", "Mută băuturile pe alt dispozitiv conectat la acest cont. Pozele rămân aici.")}</small></p><button class="wide" onclick="sendTransfer()">${L("Send to other device", "Trimite pe alt dispozitiv")}</button><button class="wide" onclick="receiveTransfer()">${L("Receive on this device", "Primește pe acest dispozitiv")}</button>`,
+  );
+};
