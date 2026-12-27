@@ -65,7 +65,7 @@ function drawFriends() {
   seenReplies.clear();
   sheet(
     `<div id="fr" class="md">${modalHead(L("Friends", "Prieteni"), `<button id="frr" class="ib" aria-label="${L("Refresh", "Reîmprospătează")}" onclick="refreshFriends(true)"><span>↻</span></button>`)}` +
-      `<div id="frin"></div><div class="addrow"><input id="occ" placeholder="OVC-XXXX" aria-label="${L("Add friend by code", "Adaugă prieten după cod")}" autocapitalize="characters"><button class="go" onclick="addFromRow()">${L("Add", "Adaugă")}</button></div><div id="frlist"></div></div>`,
+      `<div id="frin"></div><div class="addrow"><input id="occ" placeholder="OVC-XXXXXXXX" aria-label="${L("Add friend by code", "Adaugă prieten după cod")}" autocapitalize="characters"><button class="go" onclick="addFromRow()">${L("Add", "Adaugă")}</button></div><div id="frlist"></div></div>`,
   );
   patchFriends();
 }

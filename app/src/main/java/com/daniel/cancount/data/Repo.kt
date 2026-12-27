@@ -112,6 +112,9 @@ object Repo {
     for (m in dao.meta()) if (!m.name.startsWith("_")) try { state.put(m.name, JSONTokener(m.value).nextValue()) } catch (e: Exception) {}
     val log = JSONArray()
     for (r in dao.drinks()) try { log.put(JSONObject(r.body)) } catch (e: Exception) {}
+    state.optJSONArray("friends")?.let { all ->
+      state.put("friends", JSONArray((0 until all.length()).mapNotNull { all.optJSONObject(it) }.filter { !it.optString("friendId").startsWith("cloud-") }))
+    }
     return state.put("log", log).toString()
   }
 

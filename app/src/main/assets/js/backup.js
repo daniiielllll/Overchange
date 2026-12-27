@@ -67,6 +67,7 @@ function restore(d, prepare) {
     "Replace",
   );
 }
+const backupJson = () => JSON.stringify({ ...S, friends: (S.friends || []).filter((f) => !String(f.friendId).startsWith(CLOUD_PRE)) });
 const COLS = [
   "time",
   "type",

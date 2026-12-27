@@ -1,6 +1,6 @@
 /* Web data lives in IndexedDB. The app scripts start only after it has been read. */
 (() => {
-  const files = ['js/web-shim.js', 'js/web-backup.js', 'js/calc.js', 'js/i18n.js', 'js/theme.js', 'js/schema.js', 'js/store.js', 'js/views.js', 'js/form.js', 'js/recent.js', 'js/rename.js', 'js/scan.js', 'js/habits.js', 'js/badges.js', 'js/backup.js', 'js/social.js', 'js/screen.js', 'js/swipe.js', 'js/picker.js', 'js/packs.js', 'js/cloud-config.js', 'js/cloud.js', 'js/pings.js', 'js/push.js', 'js/main.js'];
+  const files = ['js/web-shim.js', 'js/web-backup.js', 'js/calc.js', 'js/i18n.js', 'js/theme.js', 'js/schema.js', 'js/store.js', 'js/changelog.js', 'js/views.js', 'js/form.js', 'js/recent.js', 'js/rename.js', 'js/scan.js', 'js/habits.js', 'js/badges.js', 'js/backup.js', 'js/social.js', 'js/screen.js', 'js/swipe.js', 'js/picker.js', 'js/packs.js', 'js/cloud-config.js', 'js/cloud.js', 'js/pings.js', 'js/push.js', 'js/main.js'];
   const start = () => {
     const late = document.readyState == "complete";
     files.forEach((src, i) => {
