@@ -10,25 +10,29 @@ function snapLabel() {
     if (!file) return;
     note("Scanning…");
     try {
-      if (!window.Tesseract)
-        await new Promise((ok, no) => {
-          const s = document.createElement("script");
-          s.src = "vendor/tesseract/tesseract.min.js";
-          s.onload = ok;
-          s.onerror = () => { s.remove(); no(); };
-          document.head.appendChild(s);
-        });
-      const ocr = new URL("vendor/tesseract/", location.href).href;
-      const worker = await Tesseract.createWorker(["eng", "ron"], 1, { workerPath: ocr + "worker.min.js", corePath: ocr, langPath: ocr, workerBlobURL: false });
-      const { data } = await worker.recognize(file);
-      await worker.terminate();
+      const text = await ocrText(file);
       shut();
-      scanned(data.text, "", "", code, false, ""); // opens the form; nothing is saved yet
+      scanned(text, "", "", code, false, ""); // opens the form; nothing is saved yet
     } catch (e) {
       note("Could not read the label. Check your connection.");
     }
   };
   input.click();
+}
+async function ocrText(image) {
+  if (!window.Tesseract)
+    await new Promise((ok, no) => {
+      const s = document.createElement("script");
+      s.src = "vendor/tesseract/tesseract.min.js";
+      s.onload = ok;
+      s.onerror = () => { s.remove(); no(); };
+      document.head.appendChild(s);
+    });
+  const ocr = new URL("vendor/tesseract/", location.href).href;
+  const worker = await Tesseract.createWorker(["eng", "ron"], 1, { workerPath: ocr + "worker.min.js", corePath: ocr, langPath: ocr, workerBlobURL: false });
+  const { data } = await worker.recognize(image);
+  await worker.terminate();
+  return data.text;
 }
 const cleanCode = (c) => {
   const code = String(c?.code || ""), each = Number(c?.each), per = Number(c?.per);
@@ -117,12 +121,44 @@ function dbPhoto() {
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       dbPic = c.toDataURL("image/jpeg", 0.8);
       if ($("dbv")) $("dbv").innerHTML = dbImg(dbPic);
+      // a larger copy for reading: small print is lost at thumbnail size
+      const big = Math.min(1, 1600 / Math.max(img.width, img.height));
+      c.width = Math.round(img.width * big);
+      c.height = Math.round(img.height * big);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      dbRead(c.toDataURL("image/jpeg", 0.9));
     };
     img.onerror = () => note(L("That picture could not be opened.", "Poza nu a putut fi deschisă."));
     reader.onload = () => (img.src = reader.result);
     if (input.files[0]) reader.readAsDataURL(input.files[0]);
   };
   input.click();
+}
+/* Fills the form from the photo. Only empty fields are written, so typed text is never replaced. */
+async function dbRead(image) {
+  note("Scanning…");
+  if (window.App?.readPhoto) return App.readPhoto(image); // Android answers through dbFill
+  try {
+    dbFill(await ocrText(image), "");
+  } catch (e) {
+    note(L("Could not read the photo. Fill in the fields.", "Poza nu a putut fi citită. Completează câmpurile."));
+  }
+}
+function dbFill(text, barcode) {
+  if (!$("dbc")) return; // the form was closed meanwhile
+  $("msg").textContent = "";
+  const put = (id, v) => { if (v && !$(id).value.trim()) $(id).value = v; };
+  put("dbc", barcode);
+  const code = val("dbc"),
+    known = code && (ownCan(code) || listedCan(code)),
+    s = fold(text).replace(/,/g, "."),
+    size = s.match(/\b(250|330|355|400|473|500)\s*ml/),
+    each = known?.each || (size ? +size[1] : 0),
+    per100 = caffeineOf(s);
+  put("dbb", known?.brand || findBrand(s));
+  put("dbf", known?.flavour || findFlavour(s));
+  put("dbe", each);
+  put("dbp", known?.per || (per100 && each ? Math.round((per100 * each) / 100) : ""));
 }
 function dbSave() {
   const [code, d] = cleanCode({ code: val("dbc"), brand: val("dbb"), flavour: val("dbf"), each: num("dbe"), per: num("dbp") }) || [];

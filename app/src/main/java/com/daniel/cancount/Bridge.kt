@@ -70,6 +70,12 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
     return (data + (a.filesDir.listFiles()?.filter { it.name.endsWith(".jpg") }?.sumOf { it.length() } ?: 0L)).toString()
   }
   @JavascriptInterface fun gallery() { a.runOnUiThread { a.pickPhoto() } }
+  @JavascriptInterface fun readPhoto(dataUrl: String) {
+    LabelReader.worker.execute {
+      val (text, barcode) = LabelReader.readPhoto(dataUrl)
+      a.runOnUiThread { a.js("dbFill", text, barcode) }
+    }
+  }
   @JavascriptInterface fun catalog(): String = LabelReader.catalog(a)
   @JavascriptInterface fun lookup(code: String) { thread { val body = LabelReader.lookup(a, code); a.runOnUiThread { a.js("looked", code, body) } } }
 

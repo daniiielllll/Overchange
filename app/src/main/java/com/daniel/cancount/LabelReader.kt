@@ -53,6 +53,21 @@ object LabelReader {
     barcodeVariants(code).any(codes::has)
   } catch (e: Exception) { false }
 
+  /** Text and barcode from a chosen photo (a data: URL). Nothing is written to disk. Call on worker. */
+  fun readPhoto(dataUrl: String): Pair<String, String> {
+    var text = ""; var barcode = ""
+    try {
+      val bytes = android.util.Base64.decode(dataUrl.substringAfter(','), android.util.Base64.DEFAULT)
+      val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)!!
+      for (turn in listOf(0, 90, 270)) {
+        try { text += Tasks.await(ocr.process(InputImage.fromBitmap(bmp, turn))).text + "\n" } catch (e: Exception) {}
+        if (barcode.isEmpty()) try { barcode = Tasks.await(barcodes.process(InputImage.fromBitmap(bmp, turn))).firstNotNullOfOrNull { it.rawValue } ?: "" } catch (e: Exception) {}
+      }
+      bmp.recycle()
+    } catch (e: Throwable) {}
+    return text to barcode
+  }
+
   /** Reads the label, then shrinks the file in place to a 640 px thumbnail. Call on worker. */
   fun read(c: Context, f: File, liveCode: String, gallery: Boolean, aspect: Float = 0f): Result {
     val extra = JSONObject()
