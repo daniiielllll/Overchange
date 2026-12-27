@@ -42,6 +42,7 @@ jobs:
           gradle :app:assembleRelease
           rm "$RELEASE_KEYSTORE"
           cp app/build/outputs/apk/release/app-release.apk Overcharge.apk
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs Overcharge.apk | grep 'SHA-1' | awk '{print $NF}' | sed 's/../&:/g;s/:$//' | tr a-f A-F
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with: {name: room-schemas, path: app/schemas}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
