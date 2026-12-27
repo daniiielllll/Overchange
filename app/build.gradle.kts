@@ -9,7 +9,7 @@ plugins {
 }
 
 // Paste the SHA-256 of a model file you trust (see the build log). Blank = not verified.
-val modelSha256 = ""
+val modelSha256 = "bbbb4c51a55a53905af1daec995ca1aae355046f8839bb8c9f5ce9271394bc40"
 fun sha256(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
 
 val fetchModel = tasks.register("fetchModel") {
