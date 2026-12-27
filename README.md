@@ -31,13 +31,12 @@
 
 <table>
   <tr>
-    <td align="center"><img src="screenshots/today.png" width="200" alt="Today screen with caffeine total and weekly chart" /><br><sub><b>Today</b></sub></td>
-    <td align="center"><img src="screenshots/calendar.png" width="200" alt="Calendar with monthly totals" /><br><sub><b>Calendar</b></sub></td>
-    <td align="center"><img src="screenshots/collection.png" width="200" alt="Collection of rated flavours" /><br><sub><b>Collection</b></sub></td>
-    <td align="center"><img src="screenshots/wrapped.png" width="200" alt="Monthly Wrapped recap" /><br><sub><b>Wrapped</b></sub></td>
+    <td align="center"><img src="screenshots/today.jpg" width="200" alt="Today screen with caffeine total and weekly chart" /><br><sub><b>Today</b></sub></td>
+    <td align="center"><img src="screenshots/calendar.jpg" width="200" alt="Calendar with monthly totals" /><br><sub><b>Calendar</b></sub></td>
+    <td align="center"><img src="screenshots/collection.jpg" width="200" alt="Collection of rated flavours" /><br><sub><b>Collection</b></sub></td>
+    <td align="center"><img src="screenshots/wrapped.jpg" width="200" alt="Monthly Wrapped recap" /><br><sub><b>Wrapped</b></sub></td>
   </tr>
 </table>
-
 </div>
 
 ---
