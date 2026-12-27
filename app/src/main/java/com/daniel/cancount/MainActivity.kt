@@ -147,6 +147,8 @@ class MainActivity : ComponentActivity() {
     super.onCreate(b)
     fetchPushToken()
     web = WebView(this)
+    web.isVerticalScrollBarEnabled = false
+    web.isHorizontalScrollBarEnabled = false
     web.settings.javaScriptEnabled = true
     web.settings.domStorageEnabled = true  // still needed to migrate data from 3.2 and earlier
     web.settings.allowFileAccess = true
