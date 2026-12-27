@@ -405,17 +405,49 @@ const ICON = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><pat
   MOON = ICON("M14 2a10 10 0 1 0 8 14A8 8 0 0 1 14 2z");
 const empty = () =>
   '<div class="card" style="text-align:center;padding:28px"><h2 style="border:0">Nothing logged yet</h2><button class="go" onclick="addMenu()">Add your first can</button></div>';
+/* Product photos for scanned cans, from Open Food Facts. Each barcode is asked once and remembered. */
+const PIC_HOST = "https://images.openfoodfacts.org/",
+  picAsked = new Set();
+let netPics;
+function netCover(code) {
+  code = String(code || "");
+  if (S.offline || !/^\d{8,14}$/.test(code)) return "";
+  try {
+    netPics ??= JSON.parse(localStorage.ocPics || "{}");
+  } catch (e) {
+    netPics = {};
+  }
+  if (netPics[code] !== undefined) return netPics[code].startsWith(PIC_HOST) ? netPics[code] : "";
+  if (!picAsked.has(code)) {
+    picAsked.add(code);
+    fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=image_front_url`)
+      .then((r) => (r.ok ? r.json() : r.status == 404 ? {} : null))
+      .then((j) => {
+        if (!j) return; // busy or down: try again next launch
+        netPics[code] = String(j.product?.image_front_url || "");
+        try {
+          localStorage.ocPics = JSON.stringify(netPics);
+        } catch (e) {}
+        if (netPics[code] && tab == "Collection" && !form && !$("sheet").innerHTML) view();
+      })
+      .catch(() => picAsked.delete(code));
+  }
+  return "";
+}
+/* The drawn can stands in if a product photo cannot be loaded, for example offline. */
+const artUrl = (e) => "data:image/svg+xml," + encodeURIComponent(canArt(e).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
 function card(l) {
   const e = l.at(-1),
     priced = l.filter((x) => x.price > 0),
     k = e.brand + " " + e.flavour,
     pic = coverOf(e) || shot([...l].reverse().find((x) => !x.code && shot(x.photo))?.photo),
+    web = pic ? "" : netCover([...l].reverse().find((x) => x.code)?.code),
     old = priced.slice(0, -1),
     last = priced.at(-1),
     usual = old.length ? sum(old, "price") / old.length : 0,
     diff = usual ? last.price - usual : 0;
   return (
-    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${hue(e.flavour)} 90% 62%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" src="${esc(pic)}">` : canArt(e)}<div class="cap"><b>${esc(k)}</b><br><small>${plural(sum(l, "cans"), "can")} · <span class="rt">${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"}</span></small></div></div><div class="face back">` +
+    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${hue(e.flavour)} 90% 62%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" src="${esc(pic)}">` : web ? `<img loading="lazy" alt="" style="object-fit:contain;background:#fff" src="${esc(web)}" data-alt="${esc(artUrl(e))}" onerror="this.onerror=null;this.style.background='none';this.src=this.dataset.alt">` : canArt(e)}<div class="cap"><b>${esc(k)}</b><br><small>${plural(sum(l, "cans"), "can")} · <span class="rt">${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"}</span></small></div></div><div class="face back">` +
     row("Cans", fmt(sum(l, "cans"))) +
     row("Per can", `${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}`) +
     row("Last had", nice(dayOf(l.at(-1)))) +
