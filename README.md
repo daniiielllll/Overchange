@@ -43,8 +43,13 @@
 
 ## 🎬 Watch the ad
 
-https://github.com/user-attachments/assets/c588b89c-2ce5-4f9a-8469-3405202933ee
-
+<div align="center">
+  <a href="https://daniiielllll.github.io/Overcharge/ad.html">
+    <img src="screenshots/ad-cover.png" width="300" alt="Watch the Overcharge ad" />
+  </a>
+  <br>
+  <sub><a href="https://daniiielllll.github.io/Overcharge/ad.html"><b>▶ Watch the ad (0:48, with sound)</b></a></sub>
+</div>
 ---
 
 ## ✨ Features
