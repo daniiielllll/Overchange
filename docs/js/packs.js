@@ -87,3 +87,56 @@ function applyPack() {
   view();
   note("Pack imported.");
 }
+/* Cans saved to the database only: barcode and photo, never counted as a drink. */
+let dbScan = false,
+  dbPic = "";
+const dbImg = (s) => (String(s || "").startsWith("data:image/") ? `<img alt="" src="${esc(s)}" style="width:44px;height:58px;object-fit:cover;border-radius:6px">` : "");
+function dbCard() {
+  const rows = Object.entries(S.customBarcodes || {}).filter(([, d]) => d.pic).map(([code, d]) => `<div class="item">${dbImg(d.pic)}<span style="flex:1">${esc(d.brand)} ${esc(d.flavour)}<br><small>${esc(code)}</small></span><button data-c="${esc(code)}" onclick="dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div>`).join("");
+  return `<div class="card"><h2>${L("Database only", "Doar în baza de date")}</h2><button class="wide" onclick="dbAdd()">${L("Save a can without logging", "Salvează o doză fără a o înregistra")}</button>${rows}</div>`;
+}
+function dbAdd() {
+  dbPic = "";
+  const field = (id, label, mode = "text") => `<label>${label}<input id="${id}" inputmode="${mode}"></label>`;
+  sheet(field("dbc", L("Barcode", "Cod de bare"), "numeric") + `<button onclick="dbScan=true;App.scan('can')">${L("Scan barcode", "Scanează codul")}</button>` +
+    field("dbb", L("Brand", "Marcă")) + field("dbf", L("Flavour", "Aromă")) + field("dbe", "ml", "numeric") + field("dbp", L("mg caffeine per can", "mg cofeină pe doză"), "numeric") +
+    `<button onclick="dbPhoto()">${L("Choose photo", "Alege poza")}</button><div id="dbv"></div><button class="go" onclick="dbSave()">${L("Save", "Salvează")}</button><button onclick="shut()">${L("Cancel", "Anulează")}</button>`);
+}
+function dbPhoto() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.onchange = () => {
+    const reader = new FileReader(),
+      img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas"),
+        k = Math.min(1, 500 / Math.max(img.width, img.height));
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      dbPic = c.toDataURL("image/jpeg", 0.8);
+      if ($("dbv")) $("dbv").innerHTML = dbImg(dbPic);
+    };
+    img.onerror = () => note(L("That picture could not be opened.", "Poza nu a putut fi deschisă."));
+    reader.onload = () => (img.src = reader.result);
+    if (input.files[0]) reader.readAsDataURL(input.files[0]);
+  };
+  input.click();
+}
+function dbSave() {
+  const [code, d] = cleanCode({ code: val("dbc"), brand: val("dbb"), flavour: val("dbf"), each: num("dbe"), per: num("dbp") }) || [];
+  if (!code || !dbPic) return note(L("Add a barcode, brand, ml and photo.", "Adaugă cod, marcă, ml și poză."));
+  (S.customBarcodes ??= {})[code] = { ...d, pic: dbPic };
+  keep();
+  shut();
+  view();
+  note(L("Saved to the database.", "Salvat în baza de date."));
+}
+function dbDel(code) {
+  ask(L("Delete from the database?", "Ștergi din baza de date?"), () => {
+    delete S.customBarcodes[code];
+    keep();
+    view();
+  }, L("Delete", "Șterge"));
+}

@@ -89,7 +89,7 @@ async function ensureProfile() {
   if (mine) return cloudPut({ code: mine.friend_code });
   const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
   for (let i = 0; i < 8; i++) {
-    const friend_code = "OVC-" + [...crypto.getRandomValues(new Uint8Array(4))].map((n) => abc[n % 36]).join("");
+    const friend_code = "OVC-" + [...crypto.getRandomValues(new Uint8Array(8))].map((n) => abc[n % 36]).join("");
     try {
       await rest("profiles", { method: "POST", body: { id: uid, friend_code, display_name: myProfile().name } });
       return cloudPut({ code: friend_code });

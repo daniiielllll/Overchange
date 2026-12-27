@@ -155,6 +155,10 @@ function scanned(text, photo, v, code, live, extra) {
   liveShot = !!live;
   shotExtra = extra ? JSON.parse(extra) : {};
   $("msg").textContent = "";
+  if (typeof dbScan != "undefined" && dbScan) {
+    dbScan = false;
+    if ($("dbc")) return void ($("dbc").value = code || "");
+  }
   S.codes ??= {};
   waiting = null;
   if (pending && pending.code != code) pending = null;

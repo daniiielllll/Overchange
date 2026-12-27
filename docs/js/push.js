@@ -13,6 +13,7 @@ async function syncPush() {
   const token = await pushAddress();
   if (!token) return;
   await rest("rpc/register_device", { method: "POST", keepalive: true, body: { p_token: token, p_kind: inApk() ? "fcm" : "web", p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone, p_last_day: lastDay(), p_remind: !!cloudState().remind, p_lang: lang() } });
+  localStorage.removeItem("oc-unreg");
 }
 async function enablePush(remind) {
   try {
@@ -36,12 +37,21 @@ async function enablePush(remind) {
 async function disablePush() {
   try {
     const token = await pushAddress();
-    if (token) await rest(`push_devices?token=eq.${encodeURIComponent(token)}`, { method: "DELETE" });
+    if (token) localStorage.setItem("oc-unreg", token); // kept until the server confirms
     cloudPut({ push: false, remind: false });
+    await flushUnreg();
   } catch (e) {
     fail(e);
   }
 }
+async function flushUnreg() {
+  const token = localStorage.getItem("oc-unreg");
+  if (!token || !cloudReady()) return;
+  await api("/rest/v1/rpc/unregister_device", { method: "POST", body: { p_token: token } });
+  localStorage.removeItem("oc-unreg");
+}
+addEventListener("load", () => flushUnreg().catch(() => {}));
+addEventListener("online", () => flushUnreg().catch(() => {}));
 const canPush = () => inApk() || "PushManager" in window;
 const choices = () => `<button class="go" onclick="enablePush(true)">${L("Pings + streak reminder", "Ping-uri + memento serie")}</button><button onclick="enablePush(false)">${L("Pings only", "Doar ping-uri")}</button>`;
 /* Settings > General */
