@@ -1,4 +1,4 @@
 <resources>
   <color name="volt_bg">#0C0E11</color><color name="volt_neon">#7DFF4F</color><color name="volt_scrim">#CC0C0E11</color>
-  <color name="icon_bg">#121214</color><color name="icon_red">#B00D18</color><color name="icon_blue">#0B2F8A</color><color name="icon_yellow">#D9A400</color><color name="icon_purple">#4A1D80</color><color name="icon_green">#2F6B12</color>
+  <color name="icon_bg">#E3111E</color><color name="icon_red">#B00D18</color><color name="icon_blue">#0B2F8A</color><color name="icon_yellow">#D9A400</color><color name="icon_purple">#4A1D80</color><color name="icon_green">#2F6B12</color>
 </resources>

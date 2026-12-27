@@ -194,7 +194,7 @@ const group_ = (name, body) => `<h4>${name}</h4><div class="card list">${body}</
 const openSet = (t) => `setTab='${t}';view();scrollTo(0,0)`;
 function settingsView() {
   const general = () =>
-    group_("Account", link(L("Account", "Cont"), "onlineSheet()") + link(L("Friends", "Prieteni"), "liveFriends()")) +
+    group_("Account", link(L("Account", "Cont"), "onlineSheet()")) +
     `<h4>${L("Preferences", "Preferințe")}</h4><div class="card"><label>Language<select onchange="setLanguage(this.value)">${[["","System"],["en","English"],["ro","Română"]].map(([v,n]) => `<option value="${v}" ${(S.lang||"")==v?"selected":""}>${n}</option>`).join("")}</select></label><label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}${sw("Online barcode lookup", !S.offline, "S.offline=!this.checked;keep()")}<p><small>${L("Only the barcode is sent to Open Food Facts.", "Se trimite doar codul de bare la Open Food Facts.")}</small></p></div>` +
     pushCard() +
     group_("Appearance", link("Theme", openSet("Themes"))) +
@@ -291,12 +291,13 @@ function view() {
     h = `<h2>Prediction for this year</h2><p>${p}</p>${gate ? `<div class="bar"><i style="width:${(gate[1] / 14) * 100}%"></i></div>` : ""}`;
     if (v) h += `<div class="card">${row("Best value", money(v.v * 100) + " per 100 mg") + row("Drink", esc(v.e.brand + " " + v.e.flavour))}</div>`;
     for (const [n, len] of [["Daily", 10], ["Monthly", 7], ["Yearly", 4]]) {
-      h += `<h2>${n} high scores</h2>`;
+      h += `<div class="card board ${n.toLowerCase()}"><h3>${n} high scores</h3>`;
       for (const [name, k] of [["Cans", "cans"], ["Quantity", "ml"], ["Caffeine", "mg"]]) {
         const [when, x] = best(len, k),
           text = k == "cans" ? plural(x, "can") : k == "ml" ? volume(x) : Math.round(x) + " mg";
         h += when ? `<div onclick="jump('${when}')">${row(name, text + " · " + nice(when) + " ›")}</div>` : row(name, "none yet");
       }
+      h += "</div>";
     }
   } else if (tab == "Wrapped") h = wrapped();
   else {

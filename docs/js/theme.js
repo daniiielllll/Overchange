@@ -95,9 +95,8 @@ function nightNow(now = new Date()) {
   const from = minutes(S.nightFrom || "22:00"), to = minutes(S.nightTo || "07:00"), t = now.getHours() * 60 + now.getMinutes();
   return from <= to ? t >= from && t < to : t >= from || t < to;
 }
-function colors() {
-  if (nightNow()) return { bg: "000000", card: "0c0707", fg: "d8b4b4", mute: "a67f7f", a: "e5484d", on: "000000", line: "2b1416", stripe: "e5484d" };
-  const name = themeName();
+function colors(name = themeName(), night = nightNow()) {
+  if (night) return { bg: "000000", card: "0c0707", fg: "d8b4b4", mute: "a67f7f", a: "e5484d", on: "000000", line: "2b1416", stripe: "e5484d" };
   let [bg, card, fg, mute, a, on, line, stripe] = palette(name);
   if (S.amoled) {
     [bg, card, fg, mute, line] = ["000000", "0e0e10", "f5f7fa", "b6bec9", "2c2f36"];
@@ -109,37 +108,47 @@ function colors() {
   if (ratio(on, a) < 4.5) on = ratio("0c0e11", a) > ratio("ffffff", a) ? "0c0e11" : "ffffff";
   return { bg, card, fg, mute, a, on, line, stripe: stripe || a };
 }
-function applyTheme() {
-  const root = document.documentElement,
-    c = colors();
-  for (const k in c) root.style.setProperty("--" + k, "#" + c[k]);
+/* Every CSS colour for one theme. The app and the previews both use this, so they always match. */
+function themeTokens(name = themeName(), c = colors(name, false)) {
   const light = lum(c.bg) > 0.4,
-    lime = !["Custom", ...Object.keys(THEMES).filter((k) => k != "Frost White" && k != "Black")].includes(themeName()),
+    lime = name == "Frost White" || name == "Black",
     pop = lime ? "c6f92b" : c.a,
     ink = light ? c.fg : c.card,
     inkfg = light ? c.card : c.fg;
-  const extra = { pop, popfg: lime ? "14171c" : c.on, ink, inkfg, poptext: readable(pop, [ink], 4.5, inkfg), edge: light ? c.fg : c.line };
-  for (const k in extra) root.style.setProperty("--" + k, "#" + extra[k]);
-  root.style.colorScheme = lum(c.bg) > 0.4 ? "light" : "dark";
+  return { ...c, pop, popfg: lime ? "14171c" : c.on, ink, inkfg, poptext: readable(pop, [ink], 4.5, inkfg), edge: light ? c.fg : c.line };
+}
+function applyTheme() {
+  const root = document.documentElement,
+    t = themeTokens(themeName(), colors());
+  for (const k in t) root.style.setProperty("--" + k, "#" + t[k]);
+  root.style.colorScheme = lum(t.bg) > 0.4 ? "light" : "dark";
 }
 function setTheme(n) {
   S.theme = n;
   keep();
   view();
 }
-/* A whole miniature Today screen in the preset's colours. */
-function previewCard(n, c) {
-  const [bg, , fg, mute, a, on] = c.map((x) => "#" + x),
-    bars = [8, 14, 4, 12, 20, 8, 13].map((h, i) => `<i style="height:${h * 2}px;background:${i == 6 ? a : mute}"></i>`).join("");
-  return `<button class="preset" aria-pressed="${S.theme == n}" onclick="setTheme('${n}')" style="background:${bg};color:${fg}"><b class="num">230 mg</b><span class="pbars">${bars}</span><span class="padd" style="background:${a};color:${on}">${L("Add can", "Adaugă doză")}</span><small style="color:inherit">${n}${S.theme == n ? " ✓" : ""}</small></button>`;
+/* A miniature Today screen: header, tabs, caffeine card, week chart and Add can. */
+const cssVars = (t) => Object.entries(t).map(([k, v]) => `--${k}:#${v}`).join(";");
+const miniScreen = (t) =>
+  `<span class="mini" style="${cssVars(t)}"><span class="mtabs"><i></i><i></i><i></i></span><span class="mhero"><small>${L("Caffeine today", "Cofeină azi")}</small><b>160<em>mg</em></b></span><span class="mbars">${[30, 55, 15, 70, 100, 40, 65].map((h, i) => `<i style="height:${h}%"${i == 6 ? ' class="now"' : ""}></i>`).join("")}</span><span class="mgo">${L("Add can", "Adaugă doză")}</span></span>`;
+function previewCard(n, look = n) {
+  const on = S.theme == n;
+  return `<button class="preset" aria-pressed="${on}" onclick="setTheme('${n}')">${miniScreen(themeTokens(look))}<small>${n}${on ? " ✓" : ""}</small></button>`;
 }
 function themeList() {
-  const auto = previewCard("Auto", palette(system().dark ? "Black" : "Frost White"));
-  const own = validTheme(S.custom) ? previewCard("Custom", customPalette(S.custom)) : "";
-  return builder() + `<div class="card"><h2>${L("Theme presets", "Teme predefinite")}</h2><div class="two">${auto + own + Object.entries(THEMES).map(([n, c]) => previewCard(n, c)).join("")}</div></div>`;
+  const auto = previewCard("Auto", system().dark ? "Black" : "Frost White");
+  const own = validTheme(S.custom) ? previewCard("Custom") : "";
+  return builder() + `<div class="card"><h2>${L("Theme presets", "Teme predefinite")}</h2><div class="two">${auto + own + Object.keys(THEMES).map((n) => previewCard(n)).join("")}</div></div>`;
 }
-/* One bar showing background, card, border and button together. */
-const themeBar = (t) => `<div style="background:#${t.bg};padding:8px;border-radius:12px"><div style="background:#${t.card};border:2px solid #${t.border};border-radius:10px;padding:8px;display:flex;justify-content:space-between;align-items:center;color:#${customPalette(t)[2]}">240 mg<span style="background:#${t.button};color:#${ratio("0c0e11", t.button) > ratio("ffffff", t.button) ? "0c0e11" : "ffffff"};border-radius:99px;padding:4px 12px">${L("Add can", "Adaugă doză")}</span></div></div>`;
+/* The same miniature, drawn from four hand-picked colours. */
+function themeBar(t) {
+  const [bg, card, fg, mute, a, on, line] = customPalette(t),
+    light = lum(bg) > 0.4,
+    ink = light ? fg : card,
+    inkfg = light ? card : fg;
+  return `<div class="preset solo">${miniScreen({ bg, card, fg, mute, a, on, line, pop: a, popfg: ratio("0c0e11", a) > ratio("ffffff", a) ? "0c0e11" : "ffffff", ink, inkfg, poptext: readable(a, [ink], 4.5, inkfg) })}</div>`;
+}
 /* Custom theme builder. */
 const draft = () => (validTheme(S.custom) ? S.custom : (({ bg, line, card, a }) => ({ bg, border: line, card, button: a }))(colors()));
 function builder() {
@@ -271,7 +280,7 @@ function pushLook() {
     sound: S.sound !== false,
     haptic: S.haptic !== false,
     strong: !!S.strong,
-    colors: colors(),
+    colors: themeTokens(themeName(), colors()),
     top: widgetTop(),
   });
   if (look != lastLook && window.App?.look) {
@@ -289,6 +298,58 @@ function widgetTop() {
     taken = chosen.filter(Boolean),
     spare = [...top3(), ...WIDGET_STARTERS].filter((d, i, all) => !taken.some((p) => sameCan(p, d)) && all.findIndex((x) => sameCan(x, d)) == i);
   return chosen.map((p) => p || spare.shift());
+}
+function widgetSettings() {
+  if (window.ocWeb) return "";
+  const now = widgetTop(),
+    chosen = pins();
+  return (
+    "<h2>Widget buttons</h2><p><small>Tap a button to choose its drink.</small></p>" +
+    now.map((d, i) => `<button class="pin" onclick="editPin(${i})">Button ${i + 1}: ${esc(d.brand + " " + d.flavour)}${chosen[i] ? "" : " (automatic)"}</button>`).join("") +
+    (chosen[2] ? "" : "<p><small>Automatic picks from your most-logged cans in the last 90 days, not simply the latest one.</small></p>")
+  );
+}
+/* Your own drinks first, then the built-in list; one entry per name and size. */
+let pinChoices = [];
+function editPin(i) {
+  const all = [...drinks().map(template).reverse(), ...Object.values(catalog()).map((d) => ({ ...d, price: 0 }))];
+  pinChoices = Object.values(Object.fromEntries(all.reverse().map((d) => [norm(d.brand) + "|" + norm(d.flavour) + "|" + d.each, d]))).sort((a, b) =>
+    (a.brand + a.flavour).localeCompare(b.brand + b.flavour),
+  );
+  const d = widgetTop()[i],
+    field = (id, label, value, mode = "text") => `<label>${label}<input id="${id}" inputmode="${mode}" value="${esc(value)}"></label>`;
+  sheet(
+    `<p><b>Button ${i + 1}</b></p><label>Pick a drink<select onchange="fillPin(this.value)"><option value="">Choose one, or type below</option>${pinChoices.map((c, n) => `<option value="${n}">${esc(`${c.brand} ${c.flavour} · ${c.each} ml`)}</option>`).join("")}</select></label>` +
+      field("pb", "Brand", d.brand) + field("pf", "Flavour", d.flavour) + field("pe", "ml per can", d.each, "numeric") + field("pm", "mg caffeine per can", d.per, "decimal") + field("pp", "Price per can", d.price || "", "decimal") +
+      `<button class="go" onclick="savePin(${i})">Save</button><button onclick="setPin(${i},null)">Use automatic</button><button onclick="shut()">Cancel</button>`,
+  );
+}
+function fillPin(n) {
+  const d = pinChoices[n];
+  if (n === "" || !d) return;
+  for (const [id, value] of [["pb", d.brand], ["pf", d.flavour], ["pe", d.each], ["pm", d.per], ["pp", d.price || ""]]) $(id).value = value;
+}
+function savePin(i) {
+  const brand = val("pb"),
+    flavour = val("pf"),
+    each = num("pe"),
+    per = num("pm");
+  if (!brand || !each || !per) return note("Add the brand, can size and caffeine.");
+  const known = pinChoices.find((c) => sameCan(c, { brand, flavour }) && c.each == each);
+  setPin(i, { brand, flavour, each, per, price: num("pp"), zero: known?.zero ?? (diet(flavour) ? true : null), code: known?.code });
+}
+function setPin(i, drink) {
+  S.pins = pins();
+  S.pins[i] = drink;
+  keep();
+  shut();
+  view();
+}
+
+/* The single widget preview: active theme plus widget style. */
+function widgetPreview() {
+  const style = S.wstyle || "Solid";
+  return `<div style="background:${style == "Clear" ? "transparent" : "var(--bg)"};border:1px solid var(--${style == "Outline" ? "pop" : "line"});border-radius:18px;padding:10px;display:flex;gap:6px">${widgetTop().map((d) => `<span style="flex:1;min-width:0;text-align:center;overflow:hidden;background:var(--card);border-radius:12px;box-shadow:3px 3px 0 var(--pop);padding:10px 2px;margin:0 3px 3px 0;font-size:12px;font-weight:700">${esc(d.flavour)}</span>`).join("")}<span style="background:var(--pop);color:var(--popfg);border-radius:12px;padding:6px 14px;box-shadow:3px 3px 0 var(--line);margin:0 3px 3px 0;font-size:20px">+</span></div>`;
 }
 function widgetSettings() {
   if (window.ocWeb) return "";
