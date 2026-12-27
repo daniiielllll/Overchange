@@ -4,6 +4,7 @@ const updates = () => {
     ver = (n, text) => `<div class="card ver"><b>Version ${n}</b>${n == APP_VERSION ? " <mark>Latest</mark>" : ""}<p>${text}</p></div>`;
   return (
     '<div class="timeline">' +
+    ver("5.9", "Shared drink list: switch it on in Account so barcodes you save show up for everyone. Move your drinks to another device with Send and Receive. Database only now lives under Barcode packs in Settings. Fixed a crash when closing the drink form while typing.") +
     ver("5.8", web ? "Version alignment with Android. No Wear OS app." : "New 1×1 widget with today’s caffeine and cans. Repeat last now offers Undo in a silent notification. No Wear OS app.") +
     ver("5.7", "Optional Online Friends on Supabase Free, with email or Google sign-in. Your drinks still work fully offline.") +
     ver("5.6", "Scheduled, verified backups with a warning when one fails. CSV date range and safer merging. Story and square recap cards, semester, 100th can and date ranges, and saved friends.") +
