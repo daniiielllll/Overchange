@@ -1,5 +1,5 @@
 /* Push notifications: FCM in the APK, Web Push in browsers. */
-const VAPID_PUBLIC = ""; // paste your public VAPID key
+const VAPID_PUBLIC = "BAmSD3fKAU82_d0yihSGX1QQWoSNM0RN9HowCYIm8ExhnVbcU2_ywvS-bP0n1fvb9ouAH__swWjDNE63WQcd5Rg"; // paste your public VAPID key
 const inApk = () => !!window.App?.pushToken;
 const lastDay = () => S.log.filter((e) => e.cans).map((e) => dayOf(e)).sort().pop() || null;
 async function pushAddress() {
