@@ -43,15 +43,7 @@
 
 ## 🎬 Watch the ad
 
-<div align="center">
-  <a href="https://raw.githack.com/daniiielllll/Overcharge/main/Overcharge-ad-v18-github.mp4">
-    <img src="screenshots/ad-cover.png" width="300" alt="Watch the Overcharge ad" />
-  </a>
-  <br><br>
-  <a href="https://raw.githack.com/daniiielllll/Overcharge/main/Overcharge-ad-v18-github.mp4">
-    <img src="https://img.shields.io/badge/Watch_the_ad-0%3A48_%C2%B7_with_sound-dc2626?style=for-the-badge&labelColor=18181b" alt="Watch the ad (0:48, with sound)" />
-  </a>
-</div>
+https://github.com/user-attachments/assets/c588b89c-2ce5-4f9a-8469-3405202933ee
 
 ## ✨ Features
 
