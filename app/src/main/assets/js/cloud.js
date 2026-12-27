@@ -293,6 +293,7 @@ function onlineSheet() {
         btn(L("Create account", "Creează cont"), "signIn(true)", "go wide") +
         btn(L("Sign in", "Conectare"), "signIn()", "wide") +
         btn(L("Continue with Google", "Continuă cu Google"), "googleSignIn()", "wide") +
+        `<p><small>${L("Barcodes you save are shared with all users, with or without an account: only brand, flavour, size and caffeine.", "Codurile salvate sunt partajate cu toți utilizatorii, cu sau fără cont: doar marca, aroma, mărimea și cofeina.")}</small></p>` +
         `</div>`,
     );
   const name = myProfile().name || "";
@@ -354,7 +355,7 @@ if (window.ocWeb) {
 
 /* ---- shared drink list ----
    Barcode facts only (brand, flavour, size, caffeine). No photos, prices or history.
-   Everyone receives the list; only signed-in users who switch sharing on add to it. */
+   Everyone receives the list; every user adds to it automatically. */
 const DRINKS_KEY = "oc-drinks";
 const drinkCache = () => {
   try {
@@ -383,7 +384,6 @@ async function pullDrinks() {
   localStorage.setItem(DRINKS_KEY, JSON.stringify(community));
 }
 async function shareDrinks() {
-  if (!S.shareDrinks || !cloudState().session) return;
   const known = catalog(),
     rows = Object.entries({ ...S.codes, ...S.customBarcodes })
       .map(([code, d]) => ({
@@ -397,7 +397,7 @@ async function shareDrinks() {
       .filter((r) => goodCode(r.code) && !known[r.code] && r.brand && r.ml >= 50 && r.ml <= 1000 && r.mg >= 1 && r.mg <= 500)
       .slice(0, 50);
   if (!rows.length) return;
-  await rest("shared_drinks?on_conflict=code", { method: "POST", prefer: "resolution=ignore-duplicates", body: rows });
+  await (cloudState().session ? rest : (path, opt) => api("/rest/v1/" + path, opt))("shared_drinks?on_conflict=code", { method: "POST", prefer: "resolution=ignore-duplicates", body: rows });
   for (const r of rows) community.codes[r.code] = { brand: r.brand, flavour: r.flavour, each: r.ml, per: r.mg, zero: r.zero };
   localStorage.setItem(DRINKS_KEY, JSON.stringify(community));
 }
@@ -423,7 +423,7 @@ onlineSheet = () => {
   if (!cloudState().session || !$("ocf")) return;
   $("ocf").insertAdjacentHTML(
     "beforeend",
-    `<hr><label><input type="checkbox" ${S.shareDrinks ? "checked" : ""} onchange="S.shareDrinks=this.checked;keep();syncDrinks()"> ${L("Share my barcodes with all users", "Partajează codurile mele cu toți utilizatorii")}</label><p><small>${L("Only brand, flavour, size and caffeine. No photos, prices or history.", "Doar marca, aroma, mărimea și cofeina. Fără poze, prețuri sau istoric.")}</small></p>`,
+    `<hr><p><small>${L("Barcodes you save are shared with all users: only brand, flavour, size and caffeine. No photos, prices or history.", "Codurile salvate sunt partajate cu toți utilizatorii: doar marca, aroma, mărimea și cofeina. Fără poze, prețuri sau istoric.")}</small></p>`,
   );
 };
 
