@@ -115,6 +115,8 @@ function edit() {
 const val = (id) => $(id)?.value.trim().replace(/\s+/g, " ") || "";
 const num = (id) => Math.max(0, parseFloat(val(id).replace(",", ".")) || 0);
 function fill() {
+  // Removing a focused field fires its change event after the form is already gone.
+  if (!form) return;
   if (form.r && !val("per") && num("each")) $("per").value = Math.round((form.r * num("each")) / 100);
   const m = [...S.log]
     .reverse()
