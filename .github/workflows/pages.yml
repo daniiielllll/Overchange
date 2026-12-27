@@ -18,6 +18,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: {node-version: '22'}
+      - run: node tests/smoke.mjs && node tests/regress.mjs
+      - name: Web and Android copies must match
+        run: |
+          for f in app/src/main/assets/js/*.js app/src/main/assets/app.css app/src/main/assets/catalog.json; do
+            cmp "$f" "docs/${f#app/src/main/assets/}"
+          done
       - name: Add Supabase config from secrets
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
