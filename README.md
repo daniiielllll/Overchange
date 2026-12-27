@@ -43,15 +43,7 @@
 
 ## 🎬 Watch the ad
 
-<table align="center">
-<tr>
-<td align="center">
-
-https://github.com/user-attachments/assets/3d6ee3a8-b17c-4257-9f23-17d052a48809
-
-</td>
-</tr>
-</table>
+https://github.com/user-attachments/assets/c588b89c-2ce5-4f9a-8469-3405202933ee
 
 ---
 
