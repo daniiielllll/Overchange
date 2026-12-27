@@ -868,3 +868,7 @@ label.sw input:checked{background:var(--pop)}label.sw input:checked::after{backg
 
 /* Database only: a short scrolling box, so a long collection doesn't stretch the screen. */
 .dblist{max-height:min(360px,50vh);overflow-y:auto;overscroll-behavior:contain;margin-top:10px}
+.dblist .item[hidden]{display:none}
+.dbopen{flex:1;display:flex;align-items:center;gap:8px;text-align:left;background:none;border:0;box-shadow:none;margin:0;padding:0;min-width:0}
+input.bad,button.bad{outline:2px solid #ff4d4f;outline-offset:1px}
+.card>.wide+input{margin-top:8px}

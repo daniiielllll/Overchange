@@ -96,17 +96,28 @@ let dbScan = false,
   dbPic = "",
   dbLook = null; // the chosen photo's fingerprint (Android only)
 const dbImg = (s) => (String(s || "").startsWith("data:image/") ? `<img alt="" src="${esc(s)}" style="width:44px;height:58px;object-fit:cover;border-radius:6px">` : "");
+let dbEdit = "", // barcode of the saved can being edited
+  dbQ = "";
 function dbCard() {
-  const rows = Object.entries(S.customBarcodes || {}).filter(([, d]) => d.pic).map(([code, d]) => `<div class="item">${dbImg(d.pic)}<span style="flex:1">${esc(d.brand)} ${esc(d.flavour)}<br><small>${esc(code)}</small></span><button data-c="${esc(code)}" onclick="dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div>`).join("");
-  return `<div class="card"><h2>${L("Database only", "Doar în baza de date")}</h2><button class="wide" onclick="dbAdd()">${L("Save a can without logging", "Salvează o doză fără a o înregistra")}</button>${rows && `<div id="dblist" class="dblist">${rows}</div>`}</div>`;
+  const all = Object.entries(S.customBarcodes || {}).filter(([, d]) => d.pic);
+  const rows = all.map(([code, d]) => `<div class="item" data-s="${esc(`${d.brand} ${d.flavour} ${code}`.toLowerCase())}"><button class="dbopen" data-c="${esc(code)}" onclick="dbAdd(this.dataset.c)">${dbImg(d.pic)}<span>${esc(d.brand)} ${esc(d.flavour)}<br><small>${esc(code)} · ${L("Edit", "Editează")}</small></span></button><button data-c="${esc(code)}" onclick="dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div>`).join("");
+  const find = rows && `<input style="width:100%" placeholder="${L("Search name or barcode", "Caută nume sau cod")}" value="${esc(dbQ)}" oninput="dbFind(this.value)">`;
+  setTimeout(() => dbFind(dbQ)); // keep the filter after the screen is redrawn
+  return `<div class="card"><h2>${L("Database only", "Doar în baza de date")} (${all.length})</h2><button class="wide" onclick="dbAdd()">${L("Save a can without logging", "Salvează o doză fără a o înregistra")}</button>${find}${rows && `<div id="dblist" class="dblist">${rows}</div>`}</div>`;
 }
-function dbAdd() {
-  dbPic = "";
-  dbLook = null;
-  const field = (id, label, mode = "text") => `<label>${label}<input id="${id}" inputmode="${mode}"></label>`;
-  sheet(field("dbc", L("Barcode", "Cod de bare"), "numeric") + `<button onclick="dbScan=true;App.scan('can')">${L("Scan barcode", "Scanează codul")}</button>` +
-    field("dbb", L("Brand", "Marcă")) + field("dbf", L("Flavour", "Aromă")) + field("dbe", "ml", "numeric") + field("dbp", L("mg caffeine per can", "mg cofeină pe doză"), "numeric") +
-    `<button onclick="dbPhoto()">${L("Choose photo", "Alege poza")}</button><div id="dbv"></div><button class="go" onclick="dbSave()">${L("Save", "Salvează")}</button><button onclick="shut()">${L("Cancel", "Anulează")}</button>`);
+function dbFind(q) {
+  dbQ = q;
+  $("dblist")?.querySelectorAll?.(".item").forEach((e) => (e.hidden = !e.dataset.s.includes(q.trim().toLowerCase())));
+}
+function dbAdd(old) {
+  const d = (old && S.customBarcodes?.[old]) || {};
+  dbEdit = d.pic ? old : "";
+  dbPic = d.pic || "";
+  dbLook = d.vec ? { vec: d.vec, h: d.h } : null;
+  const field = (id, label, value, mode = "text") => `<label>${label}<input id="${id}" inputmode="${mode}" value="${esc(value ?? "")}"></label>`;
+  sheet(field("dbc", L("Barcode", "Cod de bare"), dbEdit, "numeric") + `<button onclick="dbScan=true;App.scan('can')">${L("Scan barcode", "Scanează codul")}</button>` +
+    field("dbb", L("Brand", "Marcă"), d.brand) + field("dbf", L("Flavour", "Aromă"), d.flavour) + field("dbe", "ml", d.each, "numeric") + field("dbp", L("mg caffeine per can", "mg cofeină pe doză"), d.per, "numeric") +
+    `<button id="dbphoto" onclick="dbPhoto()">${L("Choose photo", "Alege poza")}</button><div id="dbv">${dbImg(dbPic)}</div><button class="go" onclick="dbSave()">${L("Save", "Salvează")}</button><button onclick="shut()">${L("Cancel", "Anulează")}</button>`);
 }
 function dbPhoto() {
   const input = document.createElement("input");
@@ -171,9 +182,21 @@ function dbFill(text, barcode, vector, extra) {
   put("dbp", can?.per || (per100 && each ? Math.round((per100 * each) / 100) : ""));
 }
 function dbSave() {
-  const [code, d] = cleanCode({ code: val("dbc"), brand: val("dbb"), flavour: val("dbf"), each: num("dbe"), per: num("dbp") }) || [];
-  if (!code || !dbPic) return note(L("Add a barcode, brand, ml and photo.", "Adaugă cod, marcă, ml și poză."));
-  (S.customBarcodes ??= {})[code] = { ...d, pic: dbPic, ...dbLook };
+  const code = val("dbc"), each = num("dbe"), per = num("dbp");
+  const checks = [
+    ["dbc", /^\d{6,14}$/.test(code), L("barcode (6–14 digits)", "cod de bare (6–14 cifre)")],
+    ["dbb", !!val("dbb"), L("brand", "marcă")],
+    ["dbe", each >= 50 && each <= 1000, L("ml (50–1000)", "ml (50–1000)")],
+    ["dbp", per <= 1000, L("caffeine (up to 1000 mg)", "cofeină (maxim 1000 mg)")],
+    ["dbphoto", !!dbPic, L("photo", "poză")],
+  ];
+  checks.forEach(([id, ok]) => $(id).classList?.toggle("bad", !ok));
+  const missing = checks.filter(([, ok]) => !ok).map((c) => c[2]);
+  if (missing.length) return note(L("Check: ", "Verifică: ") + missing.join(", "));
+  if (code != dbEdit && S.customBarcodes?.[code]?.pic) return note(L("That barcode is already saved.", "Codul este deja salvat."));
+  const [key, d] = cleanCode({ code, brand: val("dbb"), flavour: val("dbf"), each, per, zero: S.customBarcodes?.[dbEdit]?.zero });
+  if (dbEdit && dbEdit != key) delete S.customBarcodes[dbEdit];
+  (S.customBarcodes ??= {})[key] = { ...d, pic: dbPic, ...dbLook };
   keep();
   shut();
   view();

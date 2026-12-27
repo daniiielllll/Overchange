@@ -230,7 +230,7 @@ function view() {
     const mg = Math.round(sum(today, "mg"));
     const cans = sum(today, "cans");
     h =
-      `<div class="card hero"><small>Caffeine today</small><div><h1><span>${mg}</span><i>mg</i></h1><p><b>${fmt(cans)}</b> ${word(cans, "can")}<br><b>${volume(sum(today, "ml"))}</b></p></div></div>${recent()}` +
+      `<div class="card hero"><small>Caffeine today</small><div><h1><span>${mg}</span><i>mg</i></h1><p><b>${fmt(cans)}</b> ${word(cans, "can")}<br><b>${volume(sum(today, "ml"))}</b></p></div></div>${tipCard()}${recent()}` +
       repeatCard() +
       `<div class="card trio"><div><b>${run}</b><small>day streak · best ${max}</small></div><div><b>${daysOff()}</b><small>${word(daysOff(), "day")} off this month</small></div><div><b>${money(sum(today, "cost"))}</b><small>spent today</small></div></div>` +
       `<h2>Today’s log</h2>${items(today) || "<p>Nothing yet today.</p>"}`;
@@ -304,7 +304,7 @@ function view() {
   checkBadges();
   saveScreen();
   $("a").innerHTML =
-    !form && tab == "Today"
+    !form && tab == "Today" && S.log.length
       ? `<button class="go" onpointerdown="hold()" onpointerup="release()" onpointerleave="release()" onpointercancel="release()" oncontextmenu="return false" onclick="if(!held)addMenu()">Add can</button><button onclick="pwList()">Pre-workout</button>`
       : "";
   $("n").innerHTML = TABS.map((t) => `<button class="${t == tab ? "on" : ""}" onclick="go('${t}')">${t}</button>`).join(
@@ -387,7 +387,22 @@ const ICON = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><pat
   FLAME = ICON("M12 2c1 5 7 7 7 13a7 7 0 0 1-14 0c0-3 2-5 3-6 0 2 1 3 2 3 2-3 0-6 2-10z"),
   MOON = ICON("M14 2a10 10 0 1 0 8 14A8 8 0 0 1 14 2z");
 const empty = () =>
-  '<div class="card" style="text-align:center;padding:28px"><h2 style="border:0">Nothing logged yet</h2><button class="go" onclick="addMenu()">Add your first can</button></div>';
+  `<div class="card" style="text-align:center;padding:28px"><h2 style="border:0">${L("Scan your first can", "Scanează prima doză")}</h2><button class="go wide" onclick="App.scan('can')">${L("Scan", "Scanează")}</button><button class="wide" onclick="open_({})">${L("Type it in", "Scrie manual")}</button></div>`;
+/* One tip at a time, once there are a few logs. */
+const TIPS = [
+  ["widget", 3, "Tip: add the home screen widget to log faster.", "Sfat: adaugă widgetul pe ecranul principal."],
+  ["friends", 6, "Tip: add friends from the icon at the top.", "Sfat: adaugă prieteni din pictograma de sus."],
+  ["themes", 10, "Tip: change the colours under Settings, Themes.", "Sfat: schimbă culorile din Setări, Teme."],
+];
+function tipCard() {
+  const t = TIPS.find(([id, n]) => S.log.length >= n && !S.tips?.[id] && !(id == "widget" && window.ocWeb));
+  return t ? `<div class="card">${L(t[2], t[3])}<button onclick="tipDone('${t[0]}')">${L("Got it", "Am înțeles")}</button></div>` : "";
+}
+function tipDone(id) {
+  (S.tips ??= {})[id] = 1;
+  keep();
+  view();
+}
 /* Product photos for scanned cans, from Open Food Facts. Each barcode is asked once and remembered. */
 const PIC_HOST = "https://images.openfoodfacts.org/",
   picAsked = new Set();

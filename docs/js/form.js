@@ -76,7 +76,7 @@ function edit() {
   return (
     `<h2>${pw ? "Pre-workout" : "Check the drink"}</h2>${shot(f.photo) ? `<img class="preview" alt="" src="${esc(shot(f.photo))}">` : ""}` +
     (f.hit
-      ? "<p>Barcode recognised.</p>"
+      ? `<p>Barcode recognised.</p>${pw ? "" : `<button class="go wide" onclick="store()">Save</button>`}`
       : f.code && !f.t
         ? "<p>New barcode. It will be remembered when you save.</p>"
         : "") +
