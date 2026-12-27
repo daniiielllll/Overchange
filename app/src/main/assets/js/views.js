@@ -337,7 +337,7 @@ function countUp(to, moved) {
 }
 /* Web keeps photos in IndexedDB; Android paths pass through unchanged. */
 const shot = (s) => (window.ocPhoto ? ocPhoto(s) : s) || "";
-const APP_VERSION = "5.8";
+const APP_VERSION = "5.9";
 /* Android reports file sizes; the web adds its saved history and photo blobs. */
 function storageUsed() {
   const bytes = window.App?.storage
