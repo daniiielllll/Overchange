@@ -532,7 +532,7 @@ function badgeView() {
   return (
     backBtn("Today") +
     "<h2>Badges</h2>" +
-    `<div class="card tally"><b>${n}</b> of ${l.length} unlocked<div class="bar"><i style="width:${l.length ? (n / l.length) * 100 : 0}%"></i></div></div>` +
+    `<div class="card hero tally"><small>Badges unlocked</small><h1>${n} <i>of ${l.length}</i></h1><div class="bar"><i style="width:${l.length ? (n / l.length) * 100 : 0}%"></i></div></div>` +
     `<div class="chips">${["All", "Unlocked", "Locked"]
       .map(
         (f) =>

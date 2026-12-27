@@ -39,9 +39,19 @@ function wrapped() {
         "</div>";
   const field = (name, id, value) => `<label>${name}<button type="button" class="datef" onclick="openCal('${id}')"><span>${value ? value.split("-").reverse().join("/") : "dd/mm/yyyy"}</span>${CAL_ICON}</button></label>`;
   const mode = (on, v, n) => `<button class="${on ? "go" : ""}" onclick="setSpan('${v}')">${n}</button>`;
+  const cans = sum(l, "cans"),
+    flavours = Object.values(group(l.filter((e) => !e.pw), fkey)).sort((a, b) => sum(b, "cans") - sum(a, "cans")),
+    top = flavours[0],
+    title = span == "month" ? P.toLocaleString(locale(), { month: "long" }) : span == "year" ? P.getFullYear() : "range",
+    tile = (n, t) => `<div class="card"><b class="num">${n}</b><small>${t}</small></div>`;
+  const summary = !l.length
+    ? ""
+    : `<div class="card hero"><small>Your ${title}</small><h1>${fmt(cans)} <i>${word(cans, "can")}</i></h1></div><div class="quad">${tile(Math.round(sum(l, "mg")), "mg caffeine")}${tile(money(sum(l, "cost")), "spent")}${tile(volume(sum(l, "ml")), "drunk")}${tile(flavours.length, word(flavours.length, "flavour"))}</div>` +
+      (top ? `<div class="card"><mark>Top flavour</mark><br><b>${esc(top[0].brand + " " + top[0].flavour)}</b><br><small>${plural(sum(top, "cans"), "can")}</small></div>` : "");
   return (
     `<div class="two slim">${mode(span != "custom" && span != "century", "month", L("By month", "Pe luni"))}${mode(span == "custom", "custom", L("From–to", "De la–până la"))}</div>` +
     (span == "custom" ? `<div class="two">${field("From", "from", rangeFrom)}${field("To", "to", rangeTo)}</div>` : span == "century" ? "" : picker(span == "year")) +
+    summary +
     versus +
     (l.length
       ? `<div class="shapes">${[["story", "9:16 Story"], ["portrait", "4:5 Portrait"], ["square", "1:1 Square"]].map(([v, n]) => `<button class="${v == cardShape ? "go" : ""}" onclick="cardShape='${v}';view()">${n}</button>`).join("")}</div>` +
@@ -96,17 +106,11 @@ function jump(k) {
 function recent() {
   const mon = (new Date().getDay() + 6) % 7,
     v = weekMg(),
-    max = Math.max(1, ...v);
-  return (
-    '<div class="card">This week<div class="week">' +
-    v
-      .map(
-        (x, i) =>
-          `<div class="${x ? "has" : ""} ${i == mon ? "now" : ""}" onclick="this.parentNode.nextSibling.textContent='${(lang() == "ro" ? "Lun Mar Mie Joi Vin Sâm Dum" : "Mon Tue Wed Thu Fri Sat Sun").split(" ")[i]}: ${Math.round(x)} mg'"><i style="height:${(x / max) * 68}px"></i>${"MTWTFSS"[i]}</div>`,
-      )
-      .join("") +
-    `</div><small>mg per day, peak ${Math.round(Math.max(...v))} mg. Tap a bar.</small></div>`
-  );
+    max = Math.max(1, ...v),
+    avg = v.slice(0, mon + 1).reduce((a, b) => a + b, 0) / (mon + 1);
+  return `<div class="card"><b>This week</b><div class="chart">${avg ? `<hr title="Average ${Math.round(avg)} mg" style="bottom:${22 + (avg / max) * 110}px">` : ""}${v
+    .map((x, i) => `<div class="${i == mon ? "now" : ""}"><small>${x ? Math.round(x) : ""}</small><i style="height:${(x / max) * 110}px"></i><em>${"MTWTFSS"[i]}</em></div>`)
+    .join("")}</div><small>mg per day · dashed line is this week’s average</small></div>`;
 }
 const backBtn = (t) => `<button class="backbtn" aria-label="Back" onclick="go('${t}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>`;
 function offerUndo(m, prev) {
@@ -184,16 +188,28 @@ function segments() {
 }
 /* Settings, split into three tabs. */
 let setTab = "General";
+const link = (label, act, value = "") => `<button class="link" onclick="${act}"><span>${label}</span><small>${value} ›</small></button>`;
+const group_ = (name, body) => `<h4>${name}</h4><div class="card list">${body}</div>`;
+const openSet = (t) => `setTab='${t}';view();scrollTo(0,0)`;
 function settingsView() {
-  const tabs = `<div class="chips tabs">${["General", "Themes", "Updates"].map((t) => `<button class="${t == setTab ? "go" : ""}" onclick="setTab='${t}';view()">${t}</button>`).join("")}</div>`;
   const general = () =>
-    `<div class="card"><h2>${L("Preferences", "Preferințe")}</h2><label>Language<select onchange="setLanguage(this.value)">${[["","System"],["en","English"],["ro","Română"]].map(([v,n]) => `<option value="${v}" ${(S.lang||"")==v?"selected":""}>${n}</option>`).join("")}</select></label><label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}${sw("Online barcode lookup", !S.offline, "S.offline=!this.checked;keep()")}<p><small>${L("Only the barcode is sent to Open Food Facts.", "Se trimite doar codul de bare la Open Food Facts.")}</small></p></div><div class="card"><h2>${L("Data & Backup", "Date și copii de siguranță")}</h2><h2>Barcode packs</h2><div class="two"><button onclick="exportPack()">Export pack</button><button onclick="importPack()">Import pack</button></div><h2>Backup</h2>${autoPanel()}<div class="two"><button onclick="App.export(JSON.stringify(S))">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button><button onclick="App.restore()">Import</button></div><details><summary>${L("Date range", "Interval de date")}</summary>${csvPanel()}</details><button onclick="exportCsvRange()">Export CSV</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only; leave both dates empty for all of it.</small></p></div>` + pushCard();
+    group_("Account", link(L("Account", "Cont"), "onlineSheet()") + link(L("Friends", "Prieteni"), "liveFriends()")) +
+    `<h4>${L("Preferences", "Preferințe")}</h4><div class="card"><label>Language<select onchange="setLanguage(this.value)">${[["","System"],["en","English"],["ro","Română"]].map(([v,n]) => `<option value="${v}" ${(S.lang||"")==v?"selected":""}>${n}</option>`).join("")}</select></label><label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}${sw("Online barcode lookup", !S.offline, "S.offline=!this.checked;keep()")}<p><small>${L("Only the barcode is sent to Open Food Facts.", "Se trimite doar codul de bare la Open Food Facts.")}</small></p></div>` +
+    pushCard() +
+    group_("Appearance", link("Theme", openSet("Themes"))) +
+    group_("Data", link("Backup and restore", openSet("Backup")) + link("Barcode packs", openSet("Packs"))) +
+    group_("About", link("What’s new", openSet("Updates"))) +
+    `<p class="foot">Overcharge · v${APP_VERSION}<br>Made with AI by B.C. Daniel</p>`;
+  const backup = () =>
+    `<div class="card hero"><small>On this device</small><h1>${S.log.length}</h1><p class="sub">${word(S.log.length, "drink")} saved</p></div><div class="card"><h2>Back up</h2>${autoPanel()}<button class="go wide" onclick="App.export(JSON.stringify(S))">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button></div><div class="card"><h2>Restore</h2><button class="wide" onclick="App.restore()">Import</button></div><div class="card"><h2>Spreadsheet</h2><details><summary>${L("Date range", "Interval de date")}</summary>${csvPanel()}</details><button class="wide" onclick="exportCsvRange()">Export CSV</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only; leave both dates empty for all of it.</small></p></div>`;
+  const packs = () =>
+    `<div class="card hero"><small>Barcode packs</small><p class="sub">Share your saved barcodes with friends</p></div><div class="card"><h2>Export pack</h2><button class="go wide" onclick="exportPack()">Export pack</button></div><div class="card"><h2>Import pack</h2><button class="wide" onclick="importPack()">Import pack</button></div>`;
   const themes = () =>
     `<div class="card"><h2>${L("Display", "Afișaj")}</h2>${lookSettings("look")}</div>` + themeList() +
     (window.ocWeb ? "" : `<div class="card"><h2>${L("Widgets", "Widgeturi")}</h2>${lookSettings("widget")}${widgetPreview()}${widgetSettings()}</div>`);
   const updates = () => {
     const web = !!window.ocWeb,
-      ver = (n, text) => `<p><b>Version ${n}</b><br>${text}</p>`,
+      ver = (n, text) => `<div class="card ver"><b>Version ${n}</b>${n == APP_VERSION ? " <mark>Latest</mark>" : ""}<p>${text}</p></div>`,
       features = [
         "Live barcode scanner",
         !web && "Label matching",
@@ -217,7 +233,7 @@ function settingsView() {
       (web ? "" : `<h2>Quick Settings tiles</h2><p><small>Edit your Quick Settings and drag in Repeat last and Scan can.</small></p>`) +
       "<h2>Features</h2>" +
       features.map((x) => row(x, "")).join("") +
-      "<h2>What’s new</h2>" +
+      '<div class="timeline">' +
       ver("5.8", web ? "Version alignment with Android. No Wear OS app." : "New 1×1 widget with today’s caffeine and cans. Repeat last now offers Undo in a silent notification. No Wear OS app.") +
       ver("5.7", "Optional Online Friends on Supabase Free, with email or Google sign-in. Your drinks still work fully offline.") +
       ver("5.6", "Scheduled, verified backups with a warning when one fails. CSV date range and safer merging. Story and square recap cards, semester, 100th can and date ranges, and saved friends.") +
@@ -226,10 +242,13 @@ function settingsView() {
       ver("5.3", "Finish a shared can, log custom drinks in ml and mg, and fix or delete recent logs.") +
       ver("5.2", "Safer import that checks the file and asks first. Android ZIP backups open on web and iPhone, with photos. Online barcode lookup on web and iPhone, and more built-in barcodes.") +
       ver("5.1", "Different vibration patterns for different kinds of buttons.") +
-      `<details><summary>Older versions</summary>${ver("5.0", "Small fixes to the pop-up pickers.")}${ver("4.9", "Themed pop-up pickers, whole-year recap, new friend compare and recap cards.")}<p><b>Version 4.5</b><br>Settings are split into General, Themes and Updates.</p><p><b>Version 4.4</b><br>Two Quick Settings tiles: Repeat last and Scan can. Better scanning and friend codes on iPhone.</p><p><b>Version 4.3</b><br>Widgets always show three quick-log buttons, with a cleaner layout. A built-in barcode list works offline.</p><p><b>Version 4.2</b><br>Fresher look and widgets, widget previews, swipe to dismiss Undo, and fewer interruptions.</p><p><b>Version 4.1</b><br>Voltlog is now Overcharge. Fixes for scanning during a backup, haul mode, widget Undo and label reading.</p><p><b>Version 4.0</b><br>Barcode check digits, faster rescans of saved cans, compressed friend-compare codes that fit more flavours, ZIP backups with photos, Undo for widget and tile logs, app shortcuts, haul mode, pinch and auto zoom, and weekly auto-backup.</p><p><b>Version 3.3</b><br>Safer database storage, three widget sizes and styles that follow your theme, occasion tags, AMOLED black, accent colours, pop-fizz and haptics.<br><br><b>Version 3.2</b><br>Live scanner with barcode lookup, 25/50/100% logging, one-tap widget and tiles, badges, CSV, new recap card and friend compare.<br><br><b>Version 3.1</b><br>Themed widget and app icon, flip cards, Undo, hold Add can to repeat, history search, month comparison and price trend.<br><br><b>Version 3.0</b><br>Themes moved into Settings, calmer corners and cleaner Collection buttons.<br><br><b>Version 2.9</b><br>Barcode scanning, home screen widget, Wrapped images, days off, flavour details and monthly calendar totals.</p></details>`
+      `<details><summary>Older versions</summary>${ver("5.0", "Small fixes to the pop-up pickers.")}${ver("4.9", "Themed pop-up pickers, whole-year recap, new friend compare and recap cards.")}<p><b>Version 4.5</b><br>Settings are split into General, Themes and Updates.</p><p><b>Version 4.4</b><br>Two Quick Settings tiles: Repeat last and Scan can. Better scanning and friend codes on iPhone.</p><p><b>Version 4.3</b><br>Widgets always show three quick-log buttons, with a cleaner layout. A built-in barcode list works offline.</p><p><b>Version 4.2</b><br>Fresher look and widgets, widget previews, swipe to dismiss Undo, and fewer interruptions.</p><p><b>Version 4.1</b><br>Voltlog is now Overcharge. Fixes for scanning during a backup, haul mode, widget Undo and label reading.</p><p><b>Version 4.0</b><br>Barcode check digits, faster rescans of saved cans, compressed friend-compare codes that fit more flavours, ZIP backups with photos, Undo for widget and tile logs, app shortcuts, haul mode, pinch and auto zoom, and weekly auto-backup.</p><p><b>Version 3.3</b><br>Safer database storage, three widget sizes and styles that follow your theme, occasion tags, AMOLED black, accent colours, pop-fizz and haptics.<br><br><b>Version 3.2</b><br>Live scanner with barcode lookup, 25/50/100% logging, one-tap widget and tiles, badges, CSV, new recap card and friend compare.<br><br><b>Version 3.1</b><br>Themed widget and app icon, flip cards, Undo, hold Add can to repeat, history search, month comparison and price trend.<br><br><b>Version 3.0</b><br>Themes moved into Settings, calmer corners and cleaner Collection buttons.<br><br><b>Version 2.9</b><br>Barcode scanning, home screen widget, Wrapped images, days off, flavour details and monthly calendar totals.</p></details></div>`
     );
   };
-  return `<div class="sethead">${backBtn("Today")}<div><h2>Settings</h2><small>Made with AI by B.C. Daniel</small></div></div>` + backupBanner() + tabs + (setTab == "Themes" ? themes() : setTab == "Updates" ? updates() : general());
+  const pages = { Themes: ["Themes", themes], Updates: ["What’s new", updates], Backup: ["Backup and restore", backup], Packs: ["Barcode packs", packs] },
+    [title, body] = pages[setTab] || ["Settings", general],
+    up = pages[setTab] ? `<button class="backbtn" aria-label="Back" onclick="${openSet("General")}">←</button>` : backBtn("Today");
+  return `<div class="sethead">${up}<div><h2>${title}</h2></div></div>` + backupBanner() + body();
 }
 function view() {
   const screen = form ? "form" : tab,
@@ -246,9 +265,11 @@ function view() {
   else if (tab == "Today") {
     const [run, max] = streaks();
     const mg = Math.round(sum(today, "mg"));
+    const cans = sum(today, "cans");
     h =
-      `<div class="card hero"><small>Caffeine today</small><h1>${mg} mg</h1><div class="stats"><div><b>${fmt(sum(today, "cans"))}</b><small>${word(sum(today, "cans"), "can")}</small></div><div><b>${volume(sum(today, "ml"))}</b><small>quantity</small></div></div></div><div class="card">${FLAME} <b>${run} day streak</b> · best ${max}<br>${MOON} <b>${daysOff()}</b> ${word(daysOff(), "day")} off this month (since your first log)</div>${recent()}` +
-      `<div class="card">${row("Spent today", money(sum(today, "cost")))}</div><h2>Today’s log</h2>${items(today) || "<p>Nothing yet today.</p>"}`;
+      `<div class="card hero"><small>Caffeine today</small><div><h1><span>${mg}</span><i>mg</i></h1><p><b>${fmt(cans)}</b> ${word(cans, "can")}<br><b>${volume(sum(today, "ml"))}</b></p></div></div>${recent()}` +
+      `<div class="card trio"><div><b>${run}</b><small>day streak · best ${max}</small></div><div><b>${daysOff()}</b><small>${word(daysOff(), "day")} off this month</small></div><div><b>${money(sum(today, "cost"))}</b><small>spent today</small></div></div>` +
+      `<h2>Today’s log</h2>${items(today) || "<p>Nothing yet today.</p>"}`;
   } else if (tab == "Badges") h = badgeView();
   else if (tab == "Settings" || tab == "Themes") h = settingsView();
   else if (tab == "Calendar") {
@@ -286,15 +307,17 @@ function view() {
     const p = predict(),
       gate = p.match(/\((\d+) so far/),
       v = valueFinds().low;
-    h = `<h2>Prediction for this year</h2><p>${p}</p>${gate ? `<div class="bar"><i style="width:${(gate[1] / 14) * 100}%"></i></div>` : ""}`;
-    if (v) h += `<div class="card">${row("Best value", money(v.v * 100) + " per 100 mg") + row("Drink", esc(v.e.brand + " " + v.e.flavour))}</div>`;
+    const [big, range] = /^\d/.test(p) ? p.split(" (") : ["", ""];
+    h = `<div class="card hero"><small>Prediction for this year</small>${big ? `<h1>${big}</h1><p class="sub">at your current pace${range ? ` (${range}` : ""}</p>` : `<p class="sub">${p}</p>`}${gate ? `<div class="bar"><i style="width:${(gate[1] / 14) * 100}%"></i></div>` : ""}</div>`;
+    if (v) h += `<div class="card split"><span><mark>Best value</mark><br><b>${esc(v.e.brand + " " + v.e.flavour)}</b></span><span><b class="num">${money(v.v * 100)}</b><br><small>per 100 mg</small></span></div>`;
     for (const [n, len] of [["Daily", 10], ["Monthly", 7], ["Yearly", 4]]) {
-      h += `<h2>${n} high scores</h2>`;
+      h += `<div class="card board ${n.toLowerCase()}"><h3>${n} high scores</h3>`;
       for (const [name, k] of [["Cans", "cans"], ["Quantity", "ml"], ["Caffeine", "mg"]]) {
         const [when, x] = best(len, k),
-          text = k == "cans" ? plural(x, "can") : k == "ml" ? volume(x) : Math.round(x) + " mg";
-        h += when ? `<div onclick="jump('${when}')">${row(name, text + " · " + nice(when) + " ›")}</div>` : row(name, "none yet");
+          text = k == "cans" ? fmt(x) : k == "ml" ? volume(x) : Math.round(x) + " mg";
+        h += when ? `<div onclick="jump('${when}')">${row(name, `${text} <small>${nice(when)} ›</small>`)}</div>` : row(name, "none yet");
       }
+      h += "</div>";
     }
   } else if (tab == "Wrapped") h = wrapped();
   else {
@@ -307,7 +330,7 @@ function view() {
       c = all.filter((e) => brandF == "All" || brandName(e).toUpperCase() == brandF);
     if (byRate) c.sort((a, b) => rate(b) - rate(a));
     h =
-      colTab == "try" ? colTabs(c.length) + wishList() : `<h2>${plural(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}<div class="brandrow"><button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><div class="chips">${["All", ...brands].map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(names.get(b) || b)}</button>`).join("")}</div></div><div class="grid">` +
+      colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}<div class="brandrow"><button onclick="byRate=!byRate;view()">${byRate ? "Sorted by rating" : "Sort by rating"} ▾</button><div class="chips">${["All", ...brands].map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(names.get(b) || b)}</button>`).join("")}</div></div><div class="grid">` +
       c.map((e) => card(byFlavour[fkey(e)])).join("") +
       "</div>";
   }
@@ -337,14 +360,14 @@ function view() {
   if (screen == "Today") countUp(Math.round(sum(today, "mg")), moved);
 }
 function countUp(to, moved) {
-  const el = $("m").querySelector("h1"),
+  const el = $("m").querySelector(".hero h1 span"),
     from = moved ? 0 : mgShown,
     t0 = performance.now();
   mgShown = to;
   if (!el || from == to || S.still || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
   const step = (t) => {
     const k = Math.min(1, Math.max(0, (t - t0) / 600));
-    el.textContent = Math.round(from + (to - from) * (1 - (1 - k) ** 3)) + " mg";
+    el.textContent = Math.round(from + (to - from) * (1 - (1 - k) ** 3));
     if (k < 1) requestAnimationFrame(step);
   };
   step(t0);
@@ -370,7 +393,7 @@ function shut() {
 }
 function ask(m, fn, label = "Yes") {
   sheet(
-    `<p>${esc(m)}</p><button class="go" onclick="okay()">${label}</button><button onclick="shut()">Cancel</button>`,
+    `<h2>${esc(m)}</h2><div class="two"><button onclick="shut()">Cancel</button><button class="${/remove|delete|scoate/i.test(label) ? "danger" : "go"}" onclick="okay()">${label}</button></div>`,
   );
   yes = fn;
 }
@@ -379,11 +402,16 @@ function okay() {
   shut();
   f && f();
 }
+const opt = (act, title, sub, cls = "") => `<button class="opt ${cls}" onclick="${act}"><span><b>${title}</b><small>${sub}</small></span>›</button>`;
 function addMenu() {
   sheet(
     openCans().slice(-3).reverse().map((e) => `<button onclick="finishCan(${e.t})">Finish can: ${esc(e.brand)} ${esc(e.flavour)} (${Math.round(leftOf(e) * 100)}%)</button>`).join("") +
       quickRows() +
-      `<button class="go" onclick="shut();App.scan('can')">Scan barcode or label</button>${window.ocWeb ? `<button onclick="snapLabel()">Read label from photo</button>` : ""}<button onclick="shut();App.gallery()">Pick from gallery</button><button onclick="shut();open_({})">Type it in</button>`,
+      `<div class="shead"><h2>Add can</h2><button aria-label="Close" onclick="shut()">✕</button></div>` +
+      opt("shut();App.scan('can')", L("Scan", "Scanează"), L("Barcode or label", "Cod de bare sau etichetă"), "go") +
+      (window.ocWeb ? opt("snapLabel()", L("Read label", "Citește eticheta"), L("Take a photo", "Fă o poză")) : "") +
+      opt("shut();App.gallery()", L("Pick from gallery", "Alege din galerie"), L("Use a saved photo", "Folosește o poză salvată")) +
+      opt("shut();open_({})", L("Type it in", "Scrie manual"), L("Enter the details yourself", "Introdu detaliile")),
   );
 }
 let byRate = false,
@@ -403,12 +431,13 @@ function card(l) {
     usual = old.length ? sum(old, "price") / old.length : 0,
     diff = usual ? last.price - usual : 0;
   return (
-    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${hue(e.flavour)} 90% 62%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" src="${esc(pic)}">` : canArt(e)}<div class="cap"><b>${esc(k)}</b><br><small>${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"} · ⟲ tap to flip</small><br><small>×${fmt(sum(l, "cans"))} · ${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}</small></div></div><div class="face back">` +
+    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${hue(e.flavour)} 90% 62%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" src="${esc(pic)}">` : canArt(e)}<div class="cap"><b>${esc(k)}</b><br><small>${plural(sum(l, "cans"), "can")} · <span class="rt">${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"}</span></small></div></div><div class="face back">` +
     row("Cans", fmt(sum(l, "cans"))) +
+    row("Per can", `${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}`) +
     row("Last had", nice(dayOf(l.at(-1)))) +
     row("Price", last ? money(last.price) : "none") +
     row("Trend", Math.abs(diff) < 0.01 ? "steady" : money(Math.abs(diff)) + (diff > 0 ? " dearer" : " cheaper")) +
-    `<select data-k="${esc(k)}" onclick="event.stopPropagation()" onchange="S.rate[this.dataset.k]=this.value;keep();this.closest('.fc').querySelector('.cap small').textContent=(this.value?this.value+'/10':'not rated')+' · ⟲ tap to flip'"><option value="">Rate</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<option ${S.rate[k] == i ? "selected" : ""}>${i}</option>`).join("")}</select><button onclick="event.stopPropagation();renameCan(${e.t})">Rename / merge</button><button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();pickCover(this.dataset.k)">Set cover</button>${coverOf(e) ? `<button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();delete S.cover[this.dataset.k];keep();view()">Remove cover</button>` : ""}</div></div></div>`
+    `<select data-k="${esc(k)}" onclick="event.stopPropagation()" onchange="S.rate[this.dataset.k]=this.value;keep();this.closest('.fc').querySelector('.rt').textContent=this.value?this.value+'/10':'not rated'"><option value="">Rate</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<option ${S.rate[k] == i ? "selected" : ""}>${i}</option>`).join("")}</select><button onclick="event.stopPropagation();renameCan(${e.t})">Rename / merge</button><button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();pickCover(this.dataset.k)">Set cover</button>${coverOf(e) ? `<button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();delete S.cover[this.dataset.k];keep();view()">Remove cover</button>` : ""}</div></div></div>`
   );
 }
 function found() {
@@ -440,6 +469,11 @@ function back() {
   if (window.closePicker?.()) return true;
   if ($("sheet").innerHTML) {
     shut();
+    return true;
+  }
+  if (!form && tab == "Settings" && setTab != "General") {
+    setTab = "General";
+    view();
     return true;
   }
   if (form || tab != "Today") {

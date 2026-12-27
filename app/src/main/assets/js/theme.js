@@ -113,6 +113,13 @@ function applyTheme() {
   const root = document.documentElement,
     c = colors();
   for (const k in c) root.style.setProperty("--" + k, "#" + c[k]);
+  const light = lum(c.bg) > 0.4,
+    lime = ["Frost White", "Black"].includes(themeName()),
+    pop = lime ? "c6f92b" : c.a,
+    ink = light ? c.fg : c.card,
+    inkfg = light ? c.card : c.fg;
+  const extra = { pop, popfg: lime ? "14171c" : c.on, ink, inkfg, poptext: readable(pop, [ink], 4.5, inkfg), edge: light ? c.fg : c.line };
+  for (const k in extra) root.style.setProperty("--" + k, "#" + extra[k]);
   root.style.colorScheme = lum(c.bg) > 0.4 ? "light" : "dark";
 }
 function setTheme(n) {
@@ -122,19 +129,9 @@ function setTheme(n) {
 }
 /* A whole miniature Today screen in the preset's colours. */
 function previewCard(n, c) {
-  const [bg, card, fg, mute, a, on, line] = c.map((x) => "#" + x),
-    box = `background:${card};border:1px solid ${line};border-radius:8px;padding:5px`,
-    pill = `border-radius:99px;padding:2px 5px;border:1px solid ${line}`,
-    primary = `background:${a};color:${on};border-color:${a}`,
-    row = "display:flex;gap:3px;align-items:center;justify-content:space-between";
-  return `<button class="preset" onclick="setTheme('${n}')" style="background:${bg};color:${fg};border:2px solid ${S.theme == n ? a : line}">
-<div style="${row};font-size:9px"><b>● Overcharge</b><span style="font-size:6px">${L("Badges", "Insigne")} · ${L("Settings", "Setări")}</span></div>
-<div style="${row};${box};border-radius:99px;font-size:6px;padding:2px"><span style="${pill};${primary}">${L("Today", "Azi")}</span><span>Calendar</span><span>Wrapped</span></div>
-<div style="${box};text-align:center"><div style="font-size:7px;color:${mute}">${L("Caffeine today", "Cofeina de azi")}</div><b style="font-size:24px">160 mg</b><div style="${row};font-size:7px"><span style="${box};flex:1">2 ${L("cans", "doze")}</span><span style="${box};flex:1">500 ml</span></div></div>
-<div style="${box};font-size:7px;text-align:left">${L("3 day streak", "Serie de 3 zile")}</div>
-<div style="${box};font-size:7px;text-align:left">${L("This week", "Săptămâna asta")}<div style="display:flex;gap:3px;align-items:flex-end;height:24px">${[8, 14, 4, 20, 11, 24, 6].map((h) => `<i style="flex:1;height:${h}px;background:${a};border-radius:2px"></i>`).join("")}</div></div>
-<div style="${row};font-size:8px;text-align:center"><span style="${pill};${primary};flex:2;padding:4px">${L("Add can", "Adaugă doză")}</span><span style="${pill};flex:1;padding:4px">Pre</span></div>
-<small style="color:inherit;text-align:center">${n}${S.theme == n ? " ✓" : ""}</small></button>`;
+  const [bg, , fg, mute, a, on] = c.map((x) => "#" + x),
+    bars = [8, 14, 4, 12, 20, 8, 13].map((h, i) => `<i style="height:${h * 2}px;background:${i == 6 ? a : mute}"></i>`).join("");
+  return `<button class="preset" aria-pressed="${S.theme == n}" onclick="setTheme('${n}')" style="background:${bg};color:${fg}"><b class="num">230 mg</b><span class="pbars">${bars}</span><span class="padd" style="background:${a};color:${on}">${L("Add can", "Adaugă doză")}</span><small style="color:inherit">${n}${S.theme == n ? " ✓" : ""}</small></button>`;
 }
 function themeList() {
   const auto = previewCard("Auto", palette(system().dark ? "Black" : "Frost White"));
