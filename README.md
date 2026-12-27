@@ -43,11 +43,15 @@
 
 ## 🎬 Watch the ad
 
-<div align="center">
-  <a href="https://github.com/user-attachments/assets/3d6ee3a8-b17c-4257-9f23-17d052a48809">
-    <img src="screenshots/ad-cover.png" width="760" alt="Watch the Overcharge ad" />
-  </a>
-</div>
+<table align="center">
+  <tr>
+    <td align="center">
+
+https://github.com/user-attachments/assets/3d6ee3a8-b17c-4257-9f23-17d052a48809
+
+    </td>
+  </tr>
+</table>
 
 ---
 
