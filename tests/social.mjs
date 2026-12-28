@@ -9,7 +9,7 @@ const App = {
   compress: (t) => zlib.deflateSync(t, { level: 9 }).toString("base64url"),
   decompress: (t) => zlib.inflateSync(Buffer.from(t, "base64url")).toString(),
 };
-const c = { App, window: {}, localStorage: {}, btoa, atob, TextEncoder, document: { getElementById: (i) => (el[i] ??= { value: "", textContent: "", innerHTML: "" }) }, setTimeout: () => 0, clearTimeout() {} };
+const c = { App, L: (en) => en, window: {}, localStorage: {}, btoa, atob, TextEncoder, document: { getElementById: (i) => (el[i] ??= { value: "", textContent: "", innerHTML: "" }) }, setTimeout: () => 0, clearTimeout() {} };
 vm.createContext(c);
 for (const f of ["calc", "schema", "store", "views", "form", "scan", "recent", "habits", "backup", "social"]) vm.runInContext(fs.readFileSync(new URL(`../app/src/main/assets/js/${f}.js`, import.meta.url), "utf8"), c);
 const run = (s) => vm.runInContext(s, c);

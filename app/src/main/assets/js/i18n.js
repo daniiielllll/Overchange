@@ -27,11 +27,21 @@ const count = (n, noun) => {
   const i = ["one", "few", "other"].indexOf(RULES.select(Number(n)));
   return `${String(n).replace(".", ",")} ${NOUNS[noun][i]}`;
 };
+const RO_PATTERNS = [
+  [/^day streak · best (\d+)$/, "zile la rând · record $1"],
+  [/^Your (.+)$/, "Retrospectiva: $1"],
+  [/^You have spent the most on (.+)\.$/, "Cel mai mult ai cheltuit pe $1."],
+  [/^(\d+) mg cofeină by 31 December \(early estimate\)$/, "$1 mg cofeină până la 31 decembrie (estimare timpurie)"],
+  [/^Needs (\d+) zile of logs \((\d+) so far\)$/, "Necesită $1 zile de jurnal ($2 până acum)"],
+  [/^unique flavours? colecționate$/, "arome unice colecționate"],
+  [/^(Shared flavours|Only yours|Only theirs): (\d+)$/, (m, a, n) => `${{ "Shared flavours": "Arome comune", "Only yours": "Doar ale tale", "Only theirs": "Doar ale lor" }[a]}: ${n}`],
+];
 function tr(text) {
   if (lang() != "ro") return text;
   const key = text.trim();
   if (!key) return text;
   if (key.endsWith(" Save it?")) return key.slice(0, -9).split(/(?<=\.) (?=[A-Z0-9])/).map(tr).join(" ") + " Salvezi?";
+  for (const [re, to] of RO_PATTERNS) if (re.test(key)) return key.replace(re, to);
   const high = key.match(/^(.+) mg is unusually high\.$/);
   if (high) return `${high[1]} mg este neobișnuit de mult.`;
   const scoops = key.match(/^(.+) g is (.+) scoops, (\d+) mg caffeine\.$/);
@@ -100,3 +110,7 @@ function setLanguage(v) {
   window.App?.lang?.(v);
   location.reload();
 }
+
+Object.assign(DICT, {"Story formats": "Formate story", "New flavours this month": "Arome noi luna aceasta", "Saved friends": "Prieteni salvați", "No friends saved yet. Scan a friend’s card to add one.": "Niciun prieten salvat. Scanează cardul unui prieten.", "Scan friend's code": "Scanează codul prietenului", "Show my friend card": "Arată cardul meu", "Close": "Închide"});
+Object.assign(DICT, {"spent today": "cheltuit azi", "days off this month": "zile libere luna asta", "Smart insights": "Observații", "Daily high scores": "Recorduri zilnice", "Monthly high scores": "Recorduri lunare", "Yearly high scores": "Recorduri anuale", "Per can": "Pe doză", "none": "fără", "steady": "stabil", "Account": "Cont", "Appearance": "Aspect", "Theme": "Temă", "Data": "Date", "Backup and restore": "Copie și restaurare", "About": "Despre", "spent": "cheltuit", "flavour": "aromă", "flavours": "arome", "4:5 Portrait": "Portret 4:5", "1:1 Square": "Pătrat 1:1", "drunk": "băut", "mg caffeine": "mg cofeină", "Nickname": "Poreclă", "Remove friend": "Șterge prietenul", "Brand overlap": "Mărci în comun", "Brands you both had, out of all brands either of you had.": "Mărci avute de amândoi, din toate mărcile voastre.", "Last 30 days": "Ultimele 30 de zile", "All time": "Tot timpul", "Cans (you / friend)": "Doze (tu / prieten)", "Caffeine (you / friend)": "Cofeină (tu / prieten)", "Spent (you / friend)": "Cheltuit (tu / prieten)", "Your name": "Numele tău", "Set cover": "Pune copertă", "Remove cover": "Șterge coperta", "not rated": "fără notă", "Rate": "Notează"});
+RO_PATTERNS.push([/^unique flavour collected$/, "aromă unică colecționată"], [/^unique flavours collected$/, "arome unice colecționate"]);

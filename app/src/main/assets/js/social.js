@@ -120,15 +120,17 @@ function recap(range, shape = cardShape) {
     prev = Date.parse(d);
   }
   const top = pick(290, 220, 180),
-    boxH = H - top - 48,
+    avail = H - top - 48,
+    boxH = Math.min(avail, 960),
     tall = boxH - 440,
-    base = top + 170 + tall;
-  card(48, top, 984, boxH);
-  text(`${cans} ${cans == 1 ? "can" : "cans"} · ${L("best streak", "serie maximă")}: ${best}`, 100, top + 70, 36, t.mute, 880, "left", 400);
+    cardTop = top + (avail - boxH) / 2,
+    base = cardTop + 170 + tall;
+  card(48, cardTop, 984, boxH);
+  text(`${cans} ${cans == 1 ? "can" : "cans"} · ${L("best streak", "serie maximă")}: ${best}`, 100, cardTop + 70, 36, t.mute, 880, "left", 400);
   const chart = buckets(l, range.from, range.to),
     step = 880 / chart.values.length,
     max = Math.max(1, ...chart.values);
-  text("CAFFEINE BY " + chart.by, 100, top + 126, 26, t.mute);
+  text("CAFFEINE BY " + chart.by, 100, cardTop + 126, 26, t.mute);
   chart.values.forEach((v, i) => {
     const h = v ? Math.max(16, (v / max) * (tall - 40)) : 8;
     box(100 + i * step, base - h, step * 0.68, h, 8, hex(v ? t.a : t.line));
@@ -309,14 +311,11 @@ function showFriend(id) {
   const theirs = parseSnapshot(f.snapshotJson),
     mine = buildFriendSnapshot(),
     d = compareSnapshots(mine, theirs);
-  const gap = (a, b, show) => (Math.abs(a - b) < 0.005 ? "same" : `${show(Math.abs(a - b))} ${a > b ? "more" : "less"}`);
   const period = (title, a, b) =>
     `<h2>${title}</h2>` +
     row("Cans (you / friend)", `${fmt(a.cans)} / ${fmt(b.cans)}`) +
     row("Caffeine (you / friend)", `${caffeine(a.mg)} / ${caffeine(b.mg)}`) +
-    row("Spent (you / friend)", `${money(a.cost)} / ${money(b.cost, theirs.currency)}`) +
-    row("Your caffeine", gap(a.mg, b.mg, caffeine)) +
-    (mine.currency == theirs.currency ? row("Your spending", gap(a.cost, b.cost, money)) : "");
+    row("Spent (you / friend)", `${money(a.cost)} / ${money(b.cost, theirs.currency)}`);
   const list = (title, l) => `<details><summary>${title}: ${l.length}</summary><p>${l.map(esc).join(", ") || "none"}</p></details>`;
   sheet(
     `<h2>${esc(f.nickname)}</h2><small>Their numbers are from ${nice(day(theirs.lastUpdated))}.</small>` +
@@ -325,11 +324,32 @@ function showFriend(id) {
       list("Shared flavours", d.shared) +
       list("Only yours", d.onlyMine) +
       list("Only theirs", d.onlyTheirs) +
+      bothRated(mine, theirs) +
       (d.partial ? `<p><small>Their code held ${theirs.flavours.length} of ${theirs.flavourCount} flavours, so some listed as only yours may be shared.</small></p>` : "") +
       period("Last 30 days", mine.recent, theirs.recent) +
       period("All time", mine.all, theirs.all) +
       `<label>Nickname<input maxlength="30" value="${esc(f.nickname)}" onchange="renameFriend('${f.friendId}',this.value)"></label><button onclick="forgetFriend('${f.friendId}')">Remove friend</button><button onclick="friendsSheet()">Back</button>`,
   );
+}
+function bothRated(mine, theirs) {
+  const key = (f) => f[0] + "|" + f[1],
+    yours = new Map(theirs.flavours.map((f) => [key(f), f[4]]));
+  const both = mine.flavours.filter((f) => f[4] && yours.get(key(f))).map((f) => [f[2], f[4], yours.get(key(f))]);
+  both.sort((a, b) => Math.abs(b[1] - b[2]) - Math.abs(a[1] - a[2]));
+  const line = ([n, a, b]) => row(esc(n), `${L("you", "tu")} ★ ${a / 2} · ${L("friend", "prieten")} ★ ${b / 2}${a == b ? "" : ` · ${L("disagree", "diferit")}`}`);
+  return `<details><summary>${L("Rated by both", "Notate de amândoi")}: ${both.length}</summary>${both.map(line).join("") || `<p>${L("No cans rated by both yet.", "Încă nicio doză notată de amândoi.")}</p>`}</details>`;
+}
+/* Cans a friend rated S that are not in my log. */
+function friendPicks() {
+  const key = (f) => f[0] + "|" + f[1],
+    had = new Set(buildFriendSnapshot().flavours.map(key)),
+    wished = new Set((S.wish || []).map((w) => wishName(w).toLowerCase())),
+    picks = new Map();
+  for (const friend of savedFriends())
+    for (const f of parseSnapshot(friend.snapshotJson)?.flavours || [])
+      if (f[4] >= 9 && !had.has(key(f)) && !wished.has(f[2].toLowerCase())) picks.set(key(f), [f[2], friend.nickname]);
+  if (!picks.size) return "";
+  return `<div class="card"><h2>${L("Friends rated these S", "Prietenii le-au pus la S")}</h2>${[...picks.values()].slice(0, 5).map(([n, who]) => `<div class="item"><span style="flex:1">${esc(n)} <small>${esc(who)}</small></span><button data-n="${esc(n)}" onclick="(S.wish ??= []).push(this.dataset.n);keep();view()">${L("Add", "Adaugă")}</button></div>`).join("")}</div>`;
 }
 function renameFriend(id, name) {
   const f = savedFriends().find((x) => x.friendId === id);

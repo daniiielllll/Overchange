@@ -84,6 +84,9 @@ function patchFriends() {
   if (!document.hidden)
     for (const p of pings.filter((p) => p.sender_id == me && p.reply && !seenReplies.has(p.id))) {
       seenReplies.set(p.id, p);
+      try {
+        localStorage.setItem("oc-reply-" + p.recipient_id, `${replyWord(p.reply)} · ${what(p)}`);
+      } catch (e) {}
       // if this fails (offline), the reply shows again next time
       rest(`friend_pings?id=eq.${p.id}`, { method: "DELETE" }).catch(() => {});
     }
@@ -98,10 +101,10 @@ function patchFriends() {
     const actions = friend
       ? btn("Buzz", `pingPick('${id}')`) + btn(TRASH, `removeFriend('${pair}')`, "ib del", L("Remove", "Șterge"))
       : (f.mine ? "" : btn(L("Accept", "Acceptă"), `friendAct('${pair}',true)`)) + btn(f.mine ? L("Cancel", "Anulează") : L("Decline", "Refuză"), `friendAct('${pair}',false)`, "ib");
-    return `<div class="frow"><div class="who"${friend ? ` onclick="showFriend('${CLOUD_PRE + id}')"` : ""}><i>${initial(f.name)}</i><span>${name(f.id)}${!friend && f.mine ? `<small>${L("Request sent", "Cerere trimisă")}</small>` : ""}</span></div><div class="acts">${actions}</div></div>`;
+    return `<div class="frow"><div class="who"${friend ? ` onclick="showFriend('${CLOUD_PRE + id}')"` : ""}><i>${initial(f.name)}</i><span>${name(f.id)}${friend && localStorage.getItem("oc-reply-" + f.id) ? `<small>${esc(localStorage.getItem("oc-reply-" + f.id))}</small>` : ""}${!friend && f.mine ? `<small>${L("Request sent", "Cerere trimisă")}</small>` : ""}</span></div><div class="acts">${actions}</div></div>`;
   }).join("");
   patch("frin", inbox + sent);
-  patch("frlist", rows + challengeOnce(list.some((f) => f.status == "accepted")));
+  patch("frlist", (rows || `<p>${L("Add a friend with their code.", "Adaugă un prieten cu codul lui.")}</p><button class="wide" onclick="$('occ').focus()">${L("Add a friend", "Adaugă un prieten")}</button>`) + challengeOnce(list.some((f) => f.status == "accepted")));
 }
 const friendAct = (pair, ok) => answerFriend(pair, ok).then(liveFriends);
 function removeFriend(pair) {
