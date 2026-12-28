@@ -11,27 +11,40 @@ body { font: 16px/1.6 system-ui, sans-serif; max-width: 40rem; margin: 0 auto; p
 </head>
 <body>
 <h1>Overcharge – Privacy Policy</h1>
-<p>Last updated: 27 December 2026</p>
-<p>Overcharge works without an account. Your photos and location are never uploaded to the online service. Your drink log is uploaded only if you use device transfer.</p>
+<p>Last updated: 28 December 2026</p>
+<p>Overcharge works without an account. The app does not upload your camera images or your location. Your data is not sold or used for advertising.</p>
+
+<h2>What stays on your device</h2>
+<p>Your drink log, settings and photos are stored on your device. The camera is used to scan barcodes and labels and to take can photos.</p>
+
+<h2>Health Connect (optional, Android 14 and newer)</h2>
+<ul>
+<li>If you connect it, Overcharge reads nutrition entries from the last 24 hours to find ones with caffeine. With your permission it also checks in the background. It never writes to Health Connect.</li>
+<li>For each drink found, it keeps the name, caffeine amount and time on your device and asks whether to add it. It is added to your log only if you say yes.</li>
+<li>A drink you add is then treated like any other in your log. If you use Online Friends, it counts in your summary, and its name can appear in your brand list. If you use device transfer, it is included.</li>
+<li>To stop, remove Overcharge’s access in your phone’s Health Connect settings. Drinks you already added stay until you delete them.</li>
+</ul>
 
 <h2>Online Friends (optional)</h2>
 <p>If you sign up, this is stored online:</p>
 <ul>
 <li>Your email address. With Google sign-in, also the basic profile details Google provides, such as your name and picture link.</li>
-<li>Your friend code, display name and accent colour.</li>
+<li>Your friend code, display name, accent colour and friend requests.</li>
 <li>A summary: nickname, totals for cans, caffeine and spending (all time and last 30 days), currency, and your brand and flavour list with can counts.</li>
+<li>Pings and replies between friends, including any drink, price, rating or note attached. They expire after 48 hours and are removed when a later ping is sent.</li>
 <li>Themes or barcode packs that you choose to share.</li>
 </ul>
 
-<h2>Who can see it</h2>
+<h2>Notifications (optional)</h2>
+<p>If you turn on online notifications, we store a notification address for your device, its type, your time zone, language, last logged day and reminder choice. Messages are delivered through Google Firebase on Android, or your browser’s push service on the web.</p>
+
+<h2>Who can see your online data</h2>
 <ul>
-<li>Friends you accept can see your summary.</li>
+<li>Friends you accept can see your summary and the pings you send them.</li>
 <li>A signed-in user who enters your friend code can find your display name, friend code and accent colour. People with a pending request can see your profile.</li>
 <li>A signed-in user who has a share code can fetch that theme or barcode pack.</li>
-<li>The person who runs this app can access the stored data in order to maintain it.</li>
+<li>The person who runs this app can access the stored data to maintain it.</li>
 </ul>
-<p>The data is not sold or used for advertising. It is hosted by Supabase in the EU (Ireland).</p>
-
 <h2>Shared drink list</h2>
 <p>With or without an account, the barcode, brand, flavour, size and caffeine of drinks you saved, including later edits, are shared automatically. Accepted entries are visible to all users. Your name is not shown.</p>
 <p>To check contributions and limit abuse, the database also keeps the following, which other users cannot see:</p>
@@ -43,8 +56,16 @@ body { font: 16px/1.6 system-ui, sans-serif; max-width: 40rem; margin: 0 auto; p
 <p>Deleting your account does not remove shared entries or these records. Your account ID stays stored with entries you added or changes you suggested.</p>
 <h2>Device transfer (optional)</h2>
 <p>If you tap Send to other device, your drink log and settings, without photos, are stored online so your other signed-in device can receive them. The copy is deleted once received. After 15 minutes it can no longer be received, and it is removed the next time anyone sends a transfer.</p>
+<h2>Other services</h2>
+<ul>
+<li>Supabase hosts the online data in the EU (Ireland).</li>
+<li>Open Food Facts receives a barcode when the app looks up a drink or its picture. Like any website, it also sees your IP address. Turning off online barcode lookup in Settings stops these requests.</li>
+<li>GitHub hosts the web version and can see your IP address when you visit.</li>
+<li>The Android app includes Google’s Firebase and ML Kit components, which may send Google technical and usage data.</li>
+</ul>
+
 <h2>Deleting your data</h2>
-<p>Use <b>Settings → Online Friends → Delete Account</b>. This removes your account, profile, friendships, summary and shared packs from the live database. It does not remove your shared drink list entries or the records described under Shared drink list.</p>
+<p>Use <b>Settings → Online Friends → Delete Account</b>. This removes your account, profile, friendships, summary, pings, notification addresses and shared packs from the live database. It does not remove your shared drink list entries or the records described under Shared drink list. To erase data on your device, clear the app’s storage or your browser’s site data, or uninstall the app.</p>
 
 <h2>Contact</h2>
 <p>Open an issue at <a href="https://github.com/daniiielllll/Overcharge/issues">github.com/daniiielllll/Overcharge</a>. Issues are public, so do not include private details.</p>
