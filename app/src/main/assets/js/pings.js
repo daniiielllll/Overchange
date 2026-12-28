@@ -95,7 +95,7 @@ function patchFriends() {
   const rows = list.map((f) => {
     const id = esc(f.id), pair = esc(f.pair), friend = f.status == "accepted";
     const actions = friend
-      ? btn("Ping", `pingPick('${id}')`) + btn(TRASH, `removeFriend('${pair}')`, "ib del", L("Remove", "Șterge"))
+      ? btn("⚡ Buzz!", `pingPick('${id}')`) + btn(TRASH, `removeFriend('${pair}')`, "ib del", L("Remove", "Șterge"))
       : (f.mine ? "" : btn(L("Accept", "Acceptă"), `friendAct('${pair}',true)`)) + btn(f.mine ? L("Cancel", "Anulează") : L("Decline", "Refuză"), `friendAct('${pair}',false)`, "ib");
     return `<div class="frow"><div class="who"${friend ? ` onclick="showFriend('${CLOUD_PRE + id}')"` : ""}><i>${initial(f.name)}</i><span>${name(f.id)}${!friend && f.mine ? `<small>${L("Request sent", "Cerere trimisă")}</small>` : ""}</span></div><div class="acts">${actions}</div></div>`;
   }).join("");
@@ -115,7 +115,7 @@ async function addFromRow() {
   patchFriends();
 }
 function pingPick(to) {
-  sheet(`<h2>Ping</h2><label>${L("Note (optional)", "Notă (opțional)")}<input id="pn" maxlength="100"></label>` +
+  sheet(`<h2>${L("Send a Buzz!", "Trimite un Buzz!")}</h2><label>${L("Note (optional)", "Notă (opțional)")}<input id="pn" maxlength="100"></label>` +
     Object.keys(PING).map((k) => `<button onclick="pingFlavour('${esc(to)}','${k}')">${L(PING[k][0], PING[k][1])}</button>`).join(""));
 }
 function pingFlavour(to, kind) {
@@ -137,7 +137,7 @@ async function sendPing(body) {
   try {
     await rest("friend_pings", { method: "POST", body: { ...body, sender_id: (await session()).uid } });
     await liveFriends();
-    note(L("Ping sent.", "Ping trimis."));
+    note(L("Buzz sent.", "Buzz trimis."));
   } catch (e) {
     fail(e);
   }

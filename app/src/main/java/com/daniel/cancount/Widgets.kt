@@ -111,15 +111,15 @@ private fun drawWidgets(c: Context) {
     tint(R.id.border, if (style == "Outline") pop else line)
     // The border sits behind the card, so it would show through a translucent one.
     v.setViewVisibility(R.id.border, if (style == "Clear") View.GONE else View.VISIBLE)
-    tint(R.id.hero, ink); tint(R.id.heroShadow, pop); tint(R.id.logo, pop)
-    v.setTextColor(R.id.label, popText)
+    tint(R.id.hero, card); tint(R.id.heroShadow, line); tint(R.id.logo, pop)
+    v.setTextColor(R.id.label, mute)
     val mg = c.getString(R.string.widget_mg, Math.round(now?.mg ?: 0.0).toInt())
     v.setTextViewText(R.id.mg, SpannableString(mg).apply { setSpan(RelativeSizeSpan(.55f), mg.indexOf(' ').coerceAtLeast(0), mg.length, 0) })
-    v.setTextColor(R.id.mg, inkFg)
+    v.setTextColor(R.id.mg, fg)
     val cans = now?.cans ?: 0.0
     val quantity = if (cans % 1.0 == 0.0) cans.toInt() else 2
     v.setTextViewText(R.id.sub, c.resources.getQuantityString(R.plurals.widget_sub, quantity, amount(cans), Math.round(now?.ml ?: 0.0).toInt()))
-    v.setTextColor(R.id.sub, ColorUtils.blendARGB(ink, inkFg, .75f))
+    v.setTextColor(R.id.sub, mute)
     if (layout == R.layout.widget) {
       // A short widget has no room for the second line.
       val height = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
@@ -132,7 +132,7 @@ private fun drawWidgets(c: Context) {
     if (layout == R.layout.widget_tiny) {
       val count = c.resources.getQuantityString(R.plurals.widget_cans, quantity, amount(cans))
       v.setTextViewText(R.id.cans, count)
-      v.setTextColor(R.id.cans, ColorUtils.blendARGB(ink, inkFg, .75f))
+      v.setTextColor(R.id.cans, mute)
       v.setContentDescription(R.id.bg, "$mg, $count. ${c.getString(R.string.widget_add)}")
     }
     v.setOnClickPendingIntent(R.id.add, add)

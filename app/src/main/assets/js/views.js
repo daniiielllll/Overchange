@@ -103,6 +103,46 @@ function jump(k) {
   sel = k.length == 10 ? k : "";
   view();
 }
+/* A rough year-end figure while there are fewer than 14 days of logs. */
+function earlyGuess() {
+  const now = new Date(),
+    y = now.getFullYear(),
+    l = S.log.filter((e) => new Date(e.t).getFullYear() == y);
+  if (!l.length) return "";
+  const first = new Date(Math.min(...l.map((e) => e.t))).setHours(0, 0, 0, 0),
+    passed = Math.max(1, Math.ceil((now - first) / 864e5)),
+    left = Math.max(0, Math.ceil((new Date(y + 1, 0, 1) - now) / 864e5)),
+    at = (k) => Math.round(sum(l, k) * (1 + left / passed));
+  return `<h3>≈ ${at("cans")} ${word(at("cans"), "can")}</h3><p>${at("mg")} mg caffeine by 31 December (early estimate)</p>`;
+}
+/* Short sentences worked out from the log. Each appears only when there is enough data. */
+function insights() {
+  const now = new Date(),
+    back = (n) => day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n)),
+    between = (from, to) => S.log.filter((e) => dayOf(e) >= back(from) && dayOf(e) <= back(to)),
+    change = (a, b) => Math.round((Math.abs(a - b) / b) * 100),
+    out = [];
+  const mon = (now.getDay() + 6) % 7,
+    week = sum(between(mon, 0), "mg"),
+    last = sum(between(mon + 7, 7), "mg");
+  if (last) out.push(week == last ? "Your caffeine this week matches last week." : `You consumed ${change(week, last)}% ${week > last ? "more" : "less"} caffeine this week than by this day last week.`);
+  const spent = {};
+  for (const e of S.log) if (e.cost > 0 && !e.pw) spent[e.brand] = (spent[e.brand] || 0) + e.cost;
+  const dear = Object.entries(spent).sort((a, b) => b[1] - a[1])[0];
+  if (dear) out.push(`You have spent the most on ${esc(dear[0])}.`);
+  const hours = (l) => l.reduce((a, e) => a + new Date(e.t).getHours() + new Date(e.t).getMinutes() / 60, 0) / l.length;
+  const late = Object.values(group(S.log, (e) => new Date(e.t).getDay()))
+    .filter((l) => l.length >= 3)
+    .sort((a, b) => hours(b) - hours(a))[0];
+  if (late && hours(late) - hours(S.log) >= 1) out.push(`You usually drink caffeine later on ${new Date(late[0].t).toLocaleDateString("en", { weekday: "long" })}s.`);
+  // two full 14-day halves, not counting today
+  if (S.log.some((e) => dayOf(e) <= back(28))) {
+    const a = sum(between(14, 1), "mg"),
+      b = sum(between(28, 15), "mg");
+    if (b && a != b) out.push(`Your average daily caffeine intake is ${a < b ? "decreasing" : "increasing"}.`);
+  }
+  return `<div class="card"><b>Smart insights</b>${out.length ? out.map((t) => `<p>${t}</p>`).join("") : "<p><small>Log more drinks to see insights.</small></p>"}</div>`;
+}
 /* Home stats for this week, this month or everything. Tapping a bar opens that day or month. */
 let range = "W";
 function setRange(r) {
@@ -252,7 +292,7 @@ function settingsView() {
     group_("About", link("What’s new", openSet("Updates"))) +
     `<p class="foot">Overcharge · v${APP_VERSION}<br>Made with AI by B.C. Daniel</p>`;
   const account = () =>
-    accountCard() + (window.App?.hasHealth?.() ? `<div class="card md" id="hc">${healthCard()}</div>` : "");
+    accountCard() + (window.App?.hasHealth?.() ? `<div class="card md" id="hc">${healthCard()}</div>` : window.ocWeb ? `<div class="card"><h2>Health Connect</h2><p><small>${L("Health Connect sync only works in the Android app. A browser cannot access it.", "Sincronizarea Health Connect merge doar în aplicația Android. Un browser nu o poate accesa.")}</small></p></div>` : "");
   const backup = () =>
     `<div class="card hero"><small>On this device</small><h1>${S.log.length}</h1><p class="sub">${word(S.log.length, "drink")} saved</p></div><div class="card"><h2>Back up</h2>${autoPanel()}<button class="go wide" onclick="App.export(backupJson())">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button></div><div class="card"><h2>Restore</h2><button class="wide" onclick="App.restore()">Import</button></div><div class="card"><h2>Spreadsheet</h2><details><summary>${L("Date range", "Interval de date")}</summary>${csvPanel()}</details><button class="wide" onclick="exportCsvRange()">Export CSV</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only; leave both dates empty for all of it.</small></p></div>` + row("Drinks and photos stored", storageUsed());
   const packs = () =>
@@ -275,12 +315,10 @@ function healthRefresh() {
 }
 /* Page titles: [title, subtitle, Romanian title, Romanian subtitle]. */
 const PAGES = {
-  Today: ["Today", "Your caffeine and cans so far", "Azi", "Cofeina și dozele de până acum"],
-  Calendar: ["Calendar", "Every day you logged", "Calendar", "Fiecare zi înregistrată"],
+  Today: ["Stats", "Your caffeine and cans so far", "Statistici", "Cofeina și dozele de până acum"],
   Records: ["Records", "Personal bests and predictions", "Recorduri", "Recorduri personale și estimări"],
   Wrapped: ["Wrapped", "Monthly and yearly recaps", "Wrapped", "Rezumate lunare și anuale"],
   Collection: ["Collection", "Your logged drinks and flavours", "Colecție", "Băuturile și aromele tale"],
-  Badges: ["Badges", "Milestones you have unlocked", "Insigne", "Reușitele deblocate"],
 };
 const svg = (d) => `<svg class="hi" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 function navBar() {
@@ -288,7 +326,7 @@ function navBar() {
   return (
     item("Today", L("Home", "Acasă"), "M13 2 4 14h6l-1 8 10-13h-7z") +
     item("Records", L("Records", "Recorduri"), "M6 3h12v18H6zM9 8h6M9 12h6M9 16h3") +
-    `<button class="scan" aria-label="${L("Scan", "Scanează")}" onclick="App.scan('can')">${svg("M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8v8M11 8v8M14 8v8M17 8v8")}</button>` +
+    `<button class="scan" aria-label="${L("Add", "Adaugă")}" onpointerdown="hold()" onpointerup="release()" onpointerleave="release()" onpointercancel="release()" oncontextmenu="return false" onclick="if(!held)addMenu();held=false">${svg("M12 5v14M5 12h14")}</button>` +
     item("Wrapped", "Wrapped", "M12 3a6 6 0 1 1 0 12 6 6 0 0 1 0-12M9 14l-2 7 5-3 5 3-2-7") +
     item("Collection", L("Collection", "Colecție"), "M8 3h8l1 3v12l-1 3H8l-1-3V6zM7 6h10M7 18h10")
   );
@@ -304,7 +342,7 @@ function view() {
   const today = S.log.filter((e) => dayOf(e) == day(Date.now()));
   applyTheme();
   document.body.classList?.toggle("still", !!S.still);
-  document.body.classList?.toggle("sub", tab == "Settings" || tab == "Themes" || tab == "Badges");
+  document.body.classList?.toggle("sub", tab == "Settings" || tab == "Themes" || tab == "Badges" || tab == "Calendar");
   let h = "";
   if (form) h = form.list ? pwView() : edit();
   else if (tab == "Today") {
@@ -312,7 +350,7 @@ function view() {
     const mg = Math.round(sum(today, "mg"));
     const cans = sum(today, "cans");
     h =
-      `<div class="card hero"><small>Caffeine today</small><div><h1><span>${mg}</span><i>mg</i></h1><p><b>${fmt(cans)}</b> ${word(cans, "can")}<br><b>${volume(sum(today, "ml"))}</b></p></div></div>${tipCard()}${recent()}` +
+      `<div class="card hero"><small>Caffeine today</small><div><h1><span>${mg}</span><i>mg</i></h1><p><b>${fmt(cans)}</b> ${word(cans, "can")}<br><b>${volume(sum(today, "ml"))}</b></p></div></div>${tipCard()}${recent()}${insights()}` +
       repeatCard() +
       `<div class="card trio"><div><b>${run}</b><small>day streak · best ${max}</small></div><div><b>${daysOff()}</b><small>${word(daysOff(), "day")} off this month</small></div><div><b>${money(sum(today, "cost"))}</b><small>spent today</small></div></div>` +
       `<h2>Today’s log</h2>${items(today) || "<p>Nothing yet today. Tap Add can to start.</p>"}`;
@@ -325,6 +363,7 @@ function view() {
       n = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(),
       max = Math.max(1, ...Object.values(g).map((l) => sum(l, "mg")));
     h =
+      `<div class="sethead">${backBtn("Today")}<div><h2>${L("Calendar", "Calendar")}</h2><p>${L("Every day you logged", "Fiecare zi înregistrată")}</p></div></div>` +
       `<input style="width:100%" placeholder="Search brand or flavour" value="${esc(query)}" oninput="find(this.value)"><div id="found">${found()}</div>` +
       picker() +
       (() => {
@@ -353,7 +392,7 @@ function view() {
     const p = predict(),
       gate = p.match(/\((\d+) so far/),
       v = valueFinds().low;
-    h = `<h2>Prediction for this year</h2><p>${p}</p>${gate ? `<div class="bar"><i style="width:${(gate[1] / 14) * 100}%"></i></div>` : ""}`;
+    h = `<div class="card"><h2>Prediction for this year</h2>${gate ? earlyGuess() + `<div class="bar"><i style="width:${(gate[1] / 14) * 100}%"></i></div>` : ""}${gate ? `<p><small>${p}</small></p>` : `<h3>${p}</h3><p><small>${L("Estimated total by 31 December", "Total estimat până la 31 decembrie")}</small></p>`}</div>`;
     if (v) h += `<div class="card">${row("Best value", money(v.v * 100) + " per 100 mg") + row("Drink", esc(v.e.brand + " " + v.e.flavour))}</div>`;
     for (const [n, len] of [["Daily", 10], ["Monthly", 7], ["Yearly", 4]]) {
       h += `<div class="card board ${n.toLowerCase()}"><h3>${n} high scores</h3>`;
@@ -385,10 +424,7 @@ function view() {
   pushLook();
   checkBadges();
   saveScreen();
-  $("a").innerHTML =
-    !form && tab == "Today" && S.log.length
-      ? `<button class="go" onpointerdown="hold()" onpointerup="release()" onpointerleave="release()" onpointercancel="release()" oncontextmenu="return false" onclick="if(!held)addMenu()">Add can</button><button onclick="pwList()">Pre-workout</button>`
-      : "";
+  $("a").innerHTML = "";
   $("n").innerHTML = navBar();
   if (!form && PAGES[tab]) {
     const [title, text, titleRo, textRo] = PAGES[tab];
@@ -461,6 +497,7 @@ function addMenu() {
       opt("shut();App.scan('can')", L("Scan", "Scanează"), L("Barcode or label", "Cod de bare sau etichetă"), "go") +
       (window.ocWeb ? opt("snapLabel()", L("Read label", "Citește eticheta"), L("Take a photo", "Fă o poză")) : "") +
       opt("shut();App.gallery()", L("Pick from gallery", "Alege din galerie"), L("Use a saved photo", "Folosește o poză salvată")) +
+      opt("shut();pwList()", "Pre-workout", L("Scoops and caffeine", "Măsuri și cofeină")) +
       opt("shut();open_({})", L("Type it in", "Scrie manual"), L("Enter the details yourself", "Introdu detaliile")),
   );
 }

@@ -53,14 +53,14 @@ async function flushUnreg() {
 addEventListener("load", () => flushUnreg().catch(() => {}));
 addEventListener("online", () => flushUnreg().catch(() => {}));
 const canPush = () => inApk() || "PushManager" in window;
-const choices = () => `<button class="go" onclick="enablePush(true)">${L("Pings + streak reminder", "Ping-uri + memento serie")}</button><button onclick="enablePush(false)">${L("Pings only", "Doar ping-uri")}</button>`;
+const choices = () => `<button class="go" onclick="enablePush(true)">${L("Buzzes + streak reminder", "Buzz-uri + memento serie")}</button><button onclick="enablePush(false)">${L("Buzzes only", "Doar buzz-uri")}</button>`;
 /* Settings > General */
 function pushCard() {
   const s = cloudState(),
     title = `<h2>${L("Notifications", "Notificări")}</h2>`;
   if (!s.session) return `<div class="card">${title}<p><small>${L("Sign in to turn on notifications.", "Conectează-te ca să activezi notificările.")}</small></p></div>`;
   if (!canPush()) return `<div class="card">${title}<p><small>${L("Not supported here. On iPhone, add the app to the Home Screen.", "Indisponibil aici. Pe iPhone, adaugă aplicația pe ecranul principal.")}</small></p></div>`;
-  const now = !s.push ? L("Off", "Oprit") : s.remind ? L("Pings + streak reminder", "Ping-uri + memento serie") : L("Pings only", "Doar ping-uri");
+  const now = !s.push ? L("Off", "Oprit") : s.remind ? L("Buzzes + streak reminder", "Buzz-uri + memento serie") : L("Buzzes only", "Doar buzz-uri");
   return `<div class="card">${title}<p>${now}</p>${choices()}<button onclick="disablePush().then(view)">${L("Off", "Oprit")}</button></div>`;
 }
 /* Asked once after sign-in. The browser's own dialog needs a tap, so this comes first. */

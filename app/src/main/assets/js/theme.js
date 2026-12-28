@@ -134,7 +134,7 @@ function setTheme(n) {
 /* A miniature Today screen: header, tabs, caffeine card, week chart and Add can. */
 const cssVars = (t) => Object.entries(t).map(([k, v]) => `--${k}:#${v}`).join(";");
 const miniScreen = (t) =>
-  `<span class="mini" style="${cssVars(t)}"><span class="mtabs"><i></i><i></i><i></i></span><span class="mhero"><small>${L("Caffeine today", "Cofeină azi")}</small><b>160<em>mg</em></b></span><span class="mbars">${[30, 55, 15, 70, 100, 40, 65].map((h, i) => `<i style="height:${h}%"${i == 6 ? ' class="now"' : ""}></i>`).join("")}</span><span class="mgo">${L("Add can", "Adaugă doză")}</span></span>`;
+  `<span class="mini" style="${cssVars(t)}"><span class="mtop">⚡ Overcharge</span><span class="mhero"><small>${L("Caffeine today", "Cofeină azi")}</small><b>160<em>mg</em></b></span><span class="mcard"><span class="mseg"><i></i><i></i><i></i></span><span class="mbars">${[30, 55, 15, 70, 100, 40, 65].map((h) => `<i style="height:${h}%"></i>`).join("")}</span></span><span class="mnav"><i></i><i></i><b>+</b><i></i><i></i></span></span>`;
 function previewCard(n, look = n) {
   const on = S.theme == n;
   return `<button class="preset" aria-pressed="${on}" onclick="setTheme('${n}')">${miniScreen(themeTokens(look))}<small>${n}${on ? " ✓" : ""}</small></button>`;
