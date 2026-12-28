@@ -53,7 +53,7 @@ function buckets(l, from, to) {
   return { by, values, ticks: at.map((i) => ({ i, label: label(i) })) };
 }
 /* The share card, drawn in the colours of the active theme. shape: "story" (9:16), "portrait" (4:5) or "square" (1:1). */
-function recap(range, shape = cardShape) {
+function recap(range, shape = cardShape, preview = false) {
   const l = range.list,
     story = shape == "story",
     tallCard = shape == "portrait",
@@ -161,6 +161,15 @@ function recap(range, shape = cardShape) {
       text(`${f[0].brand} ${f[0].flavour}`.trim(), 100, y + 138 + i * 90, 40, t.fg, 700);
       text(`${fmt(sum(f, "cans"))}×`, 980, y + 138 + i * 90, 40, t.a, 150, "right", 800);
     });
+  }
+  // on screen, end right under the last card so the buttons follow it; the shared image keeps its ratio
+  const end = Math.min(H, Math.ceil(cardTop + boxH + (favH ? favH + 24 : 0) + 32));
+  if (preview && end < H) {
+    const cut = document.createElement("canvas");
+    cut.width = W;
+    cut.height = end;
+    cut.getContext("2d").drawImage(c, 0, 0);
+    return cut.toDataURL("image/png");
   }
   return c.toDataURL("image/png");
 }

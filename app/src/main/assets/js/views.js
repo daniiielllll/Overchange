@@ -55,7 +55,7 @@ function wrapped() {
     versus +
     (l.length
       ? `<small class="label">Story formats</small><div class="shapes">${[["story", "9:16 Story"], ["portrait", "4:5 Portrait"], ["square", "1:1 Square"]].map(([v, n]) => `<button class="${v == cardShape ? "go" : ""}" onclick="cardShape='${v}';view()">${n}</button>`).join("")}</div>` +
-        `<img class="recap" alt="Recap card" src="${recap(range)}">`
+        `<img class="recap" alt="Recap card" src="${recap(range, cardShape, true)}">`
       : "") +
     `<div class="two slim">${l.length ? `<button onclick="shareWrapped()">Share card</button>` : ""}<button onclick="friendsSheet()">${L("Offline Compare", "Compară offline")}</button></div>` +
     (l.length ? "" : `<p>${range.hint || "Nothing logged here. Pick another month."}</p>`)
