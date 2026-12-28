@@ -43,7 +43,7 @@
 
 ## 🎬 Watch the ad
 
-https://github.com/user-attachments/assets/c588b89c-2ce5-4f9a-8469-3405202933ee
+https://github.com/user-attachments/assets/d65a20a9-916e-42d7-94b5-08afec90d849
 
 ## ✨ Features
 
