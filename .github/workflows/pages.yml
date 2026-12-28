@@ -4,9 +4,9 @@ on:
   push:
     branches: [main] # change if your default branch differs
     paths:
-- "app/src/main/assets/**"
-- "docs/**"
-- ".github/workflows/pages.yml"
+      - "app/src/main/assets/**"
+      - "docs/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -25,9 +25,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-- uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-- name: Assemble site from app assets and web-only files
+      - name: Assemble site from app assets and web-only files
         run: |
           rm -rf _site
           mkdir -p _site
@@ -35,7 +35,7 @@ jobs:
           cp -a docs/. _site/
           touch _site/.nojekyll
 
-- name: Inject web tags into _site/index.html and stamp sw.js
+      - name: Inject web tags into _site/index.html and stamp sw.js
         env:
           BUILD_ID: ${{ github.sha }}
         run: |
@@ -102,9 +102,9 @@ jobs:
               sw.write_text(sw_text, encoding="utf-8")
           EOF
 
-- uses: actions/configure-pages@v5
-- uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-- id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
