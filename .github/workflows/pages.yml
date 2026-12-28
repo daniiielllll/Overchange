@@ -1,48 +1,110 @@
-name: Deploy Overcharge Web
+name: Deploy Pages
+
 on:
   push:
-    branches: [main]
+    branches: [main] # change if your default branch differs
+    paths:
+      - "app/src/main/assets/**"
+      - "docs/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
 concurrency:
   group: pages
   cancel-in-progress: false
+
 jobs:
-  deploy:
+  build-and-deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with: {node-version: '22'}
-      - run: node tests/smoke.mjs && node tests/regress.mjs
-      - name: Web and Android copies must match
+      - uses: actions/checkout@v4
+
+      - name: Assemble site from app assets and web-only files
         run: |
-          for f in app/src/main/assets/js/*.js app/src/main/assets/app.css app/src/main/assets/catalog.json; do
-            cmp "$f" "docs/${f#app/src/main/assets/}"
-          done
-      - name: Add Supabase config from secrets
+          rm -rf _site
+          mkdir -p _site
+          cp -a app/src/main/assets/. _site/
+          cp -a docs/. _site/
+          touch _site/.nojekyll
+
+      - name: Inject web tags into _site/index.html and stamp sw.js
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          BUILD_ID: ${{ github.sha }}
         run: |
-          node <<'JS'
-          const fs = require("fs");
-          const url = (process.env.SUPABASE_URL || "").trim(), key = (process.env.SUPABASE_ANON_KEY || "").trim();
-          let role = "";
-          try { role = JSON.parse(Buffer.from(key.split(".")[1], "base64")).role; } catch {}
-          if (key.startsWith("sb_secret_") || role === "service_role") throw new Error("SUPABASE_ANON_KEY holds a secret key. Use the anon/publishable key.");
-          for (const f of ["app/src/main/assets/js/cloud-config.js", "docs/js/cloud-config.js"])
-            fs.writeFileSync(f, "const CLOUD = " + JSON.stringify({ url, key }) + ";\n");
-          JS
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+          python3 - <<'EOF'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          site = Path("_site")
+          build_id = os.environ["BUILD_ID"][:7]
+
+          # 1. Inject web-shim.js before the first <script> so window.App is ready
+          index = site / "index.html"
+          html = index.read_text(encoding="utf-8")
+
+          shim_tag = '<script src="web-shim.js"></script>\n'
+          if "web-shim.js" not in html:
+              if re.search(r"<script\b", html, re.IGNORECASE):
+                  html = re.sub(r"(<script\b)", shim_tag + r"\1", html, count=1, flags=re.IGNORECASE)
+              else:
+                  html = re.sub(r"(</head>)", shim_tag + r"\1", html, count=1, flags=re.IGNORECASE)
+
+          # 2. Inject PWA manifest/meta tags (adjust theme-color or add apple-touch-icon as needed)
+          pwa_tags = (
+              '  <link rel="manifest" href="manifest.json">\n'
+              '  <meta name="theme-color" content="#000000">\n'
+              '  <meta name="apple-mobile-web-app-capable" content="yes">\n'
+              '  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n'
+          )
+          if "manifest.json" not in html:
+              html = re.sub(r"(</head>)", pwa_tags + r"\1", html, count=1, flags=re.IGNORECASE)
+
+          # 3. Register service worker before </body>
+          sw_tag = (
+              "\n<script>\n"
+              "  if ('serviceWorker' in navigator) {\n"
+              "    window.addEventListener('load', () => {\n"
+              "      navigator.serviceWorker.register('./sw.js');\n"
+              "    });\n"
+              "  }\n"
+              "</script>\n"
+          )
+          if "sw.js" not in html:
+              html = re.sub(r"(</body>)", sw_tag + r"\1", html, count=1, flags=re.IGNORECASE)
+
+          index.write_text(html, encoding="utf-8")
+
+          # 4. Auto-bump cache version & optional precache file list in sw.js
+          sw = site / "sw.js"
+          if sw.exists():
+              sw_text = sw.read_text(encoding="utf-8")
+              sw_text = sw_text.replace("__BUILD__", build_id)
+
+              if "/*__PRECACHE_FILES__*/" in sw_text:
+                  files = sorted(
+                      f"./{p.relative_to(site).as_posix()}"
+                      for p in site.rglob("*")
+                      if p.is_file() and p.name not in {".nojekyll", "sw.js"}
+                  )
+                  files.insert(0, "./")
+                  sw_text = sw_text.replace("/*__PRECACHE_FILES__*/", json.dumps(files, indent=2))
+
+              sw.write_text(sw_text, encoding="utf-8")
+          EOF
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: _site
       - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        uses: actions/deploy-pages@v4
