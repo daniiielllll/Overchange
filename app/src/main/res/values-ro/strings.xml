@@ -49,4 +49,9 @@
     <item quantity="other">%1$s de doze · %2$d ml</item>
   </plurals>
   <string name="widget_label">Cofeină azi</string>
+  <string name="health_channel">Băuturi din Health Connect</string>
+  <string name="health_found">Am găsit o băutură. O adaugi?</string>
+  <string name="health_yes">Da</string>
+  <string name="health_no">Nu</string>
+  <string name="health_drink">Băutură cu cofeină</string>
 </resources>

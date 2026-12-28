@@ -29,6 +29,8 @@ class Bridge(private val a: MainActivity, private val vm: MainViewModel) {
         }
     }
 
+  @JavascriptInterface fun hasHealth(): Boolean = android.os.Build.VERSION.SDK_INT >= 34
+  @JavascriptInterface fun healthConnect() = a.runOnUiThread { HealthDrinks.connect(a) }
   @JavascriptInterface fun pushToken(): String = a.getSharedPreferences("w", 0).getString("fcm", "") ?: ""
   @JavascriptInterface fun askPush() { a.runOnUiThread { a.askPush() } }
   @JavascriptInterface fun load(): String = try { vm.load() } catch (e: Exception) { "" }

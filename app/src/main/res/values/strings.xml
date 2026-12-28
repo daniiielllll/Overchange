@@ -49,4 +49,9 @@
     <item quantity="other">%1$s cans · %2$d ml</item>
   </plurals>
   <string name="widget_label">Caffeine today</string>
+  <string name="health_channel">Health Connect drinks</string>
+  <string name="health_found">Found 1 drink, add it?</string>
+  <string name="health_yes">Yes</string>
+  <string name="health_no">No</string>
+  <string name="health_drink">Caffeine drink</string>
 </resources>

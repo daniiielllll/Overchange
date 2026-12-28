@@ -182,6 +182,19 @@ object Repo {
     return true
   }
 
+  /** True if a drink with about the same caffeine is logged within 30 minutes. Must run on io. */
+  fun alreadyLogged(c: Context, mg: Double, at: Long): Boolean = open(c).dao().drinks().any { r ->
+    val e = try { JSONObject(r.body) } catch (x: JSONException) { return@any false }
+    Math.abs(r.t - at) <= 30 * 60_000L && Math.abs(e.optDouble("mg", 0.0) - mg) <= 5
+  }
+
+  /** A drink confirmed from Health Connect. Must run on io. */
+  fun logHealth(c: Context, name: String, mg: Double, at: Long) {
+    insert(open(c).dao(), JSONObject().put("brand", name).put("flavour", "").put("each", 0).put("per", mg), at)
+    revision++
+    onExternalChange?.invoke()
+  }
+
   /** Returns the logged drink's name. */
   fun logSlot(c: Context, slot: Int): String? {
     val drink = slots(look(c)).getOrNull(slot) ?: return null

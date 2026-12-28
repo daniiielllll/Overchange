@@ -195,7 +195,7 @@ const openSet = (t) => `setTab='${t}';view();scrollTo(0,0)`;
 function settingsView() {
   const general = () =>
     group_("Account", link(L("Account", "Cont"), "onlineSheet()")) +
-    `<h4>${L("Preferences", "Preferințe")}</h4><div class="card"><label>Language<select onchange="setLanguage(this.value)">${[["","System"],["en","English"],["ro","Română"]].map(([v,n]) => `<option value="${v}" ${(S.lang||"")==v?"selected":""}>${n}</option>`).join("")}</select></label><label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}${sw("Online barcode lookup", !S.offline, "S.offline=!this.checked;keep()")}<p><small>${L("Only the barcode is sent to Open Food Facts.", "Se trimite doar codul de bare la Open Food Facts.")}</small></p></div>` +
+    `<h4>${L("Preferences", "Preferințe")}</h4><div class="card"><label>Language<select onchange="setLanguage(this.value)">${[["","System"],["en","English"],["ro","Română"]].map(([v,n]) => `<option value="${v}" ${(S.lang||"")==v?"selected":""}>${n}</option>`).join("")}</select></label><label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}${window.App?.hasHealth?.() ? `<button class="wide" onclick="App.healthConnect()">${L("Connect Health Connect", "Conectează Health Connect")}</button>` : ""}${sw("Online barcode lookup", !S.offline, "S.offline=!this.checked;keep()")}<p><small>${L("Only the barcode is sent to Open Food Facts.", "Se trimite doar codul de bare la Open Food Facts.")}</small></p></div>` +
     pushCard() +
     group_("Appearance", link("Theme", openSet("Themes"))) +
     group_("Data", link("Backup and restore", openSet("Backup")) + link("Barcode packs", openSet("Packs"))) +
@@ -293,11 +293,11 @@ function view() {
       c = all.filter((e) => brandF == "All" || brandName(e).toUpperCase() == brandF);
     if (byRate) c.sort((a, b) => rate(b) - rate(a));
     h =
-      colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}${filterBar(brands, names)}<div class="grid">` +
+      colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><button class="wide" onclick="dbAdd()">${L("Add to collection", "Adaugă în colecție")}</button><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}${filterBar(brands, names)}<div class="grid">` +
       c.map((e) => (byFlavour[fkey(e)] ? card(byFlavour[fkey(e)]) : savedCard(e))).join("") +
       "</div>";
   }
-  if (!form && !S.log.length && (tab == "Today" || tab == "Records" || (tab == "Collection" && !dbCans().length))) h = empty();
+  if (!form && !S.log.length && (tab == "Today" || tab == "Records" || (tab == "Collection" && !dbCans().length))) h = empty() + (tab == "Collection" ? `<button class="wide" onclick="dbAdd()">${L("Add to collection", "Adaugă în colecție")}</button>` : "");
   $("m").innerHTML = h;
   if (!form && (tab == "Settings" || tab == "Themes")) segments();
   pushLook();

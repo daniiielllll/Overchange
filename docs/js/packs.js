@@ -118,6 +118,7 @@ function dbAdd(old) {
   sheet(field("dbc", L("Barcode", "Cod de bare"), dbEdit, "numeric") + `<button onclick="dbScan=true;App.scan('can')">${L("Scan barcode", "Scanează codul")}</button>` +
     field("dbb", L("Brand", "Marcă"), d.brand) + field("dbf", L("Flavour", "Aromă"), d.flavour) + field("dbe", "ml", d.each, "numeric") + field("dbp", L("mg caffeine per can", "mg cofeină pe doză"), d.per, "numeric") +
     `<button id="dbphoto" onclick="dbPhoto()">${L("Choose photo", "Alege poza")}</button><div id="dbv">${dbImg(dbPic)}</div><button class="go" onclick="dbSave()">${L("Save", "Salvează")}</button><button onclick="shut()">${L("Cancel", "Anulează")}</button>`);
+  if ($("dbc")) $("dbc").onchange = () => dbFill("", ""); // a listed barcode fills the empty fields
 }
 function dbPhoto() {
   const input = document.createElement("input");

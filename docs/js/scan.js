@@ -175,7 +175,10 @@ function scanned(text, photo, v, code, live, extra) {
   $("msg").textContent = "";
   if (typeof dbScan != "undefined" && dbScan) {
     dbScan = false;
-    if ($("dbc")) return void ($("dbc").value = code || "");
+    if ($("dbc")) {
+      $("dbc").value = code || "";
+      return dbFill("", "");
+    }
   }
   S.codes ??= {};
   waiting = null;
