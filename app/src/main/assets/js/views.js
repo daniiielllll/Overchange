@@ -46,15 +46,15 @@ function wrapped() {
     tile = (n, t) => `<div class="card"><b class="num">${n}</b><small>${t}</small></div>`;
   const summary = !l.length
     ? ""
-    : `<div class="card hero"><small>Your ${title}</small><h1>${fmt(cans)} <i>${word(cans, "can")}</i></h1></div><div class="quad">${tile(Math.round(sum(l, "mg")), "mg caffeine")}${tile(money(sum(l, "cost")), "spent")}${tile(volume(sum(l, "ml")), "drunk")}${tile(flavours.length, word(flavours.length, "flavour"))}</div>` +
-      (top ? `<div class="card"><mark>Top flavour</mark><br><b>${esc(shortName(top.concat(dbCans().filter((d) => fkey(d) == fkey(top[0])))))}</b><br><small>${plural(sum(top, "cans"), "can")}</small></div>` : "");
+    : `<div class="card hero wr"><div><small>Your ${title}</small><h1>${fmt(cans)} <i>${word(cans, "can")}</i></h1></div><div class="quad">${tile(Math.round(sum(l, "mg")), "mg caffeine")}${tile(money(sum(l, "cost")), "spent")}${tile(volume(sum(l, "ml")), "drunk")}${tile(flavours.length, word(flavours.length, "flavour"))}</div></div>` +
+      (top ? `<div class="card topf">${coverOf(top[0]) ? `<img alt="" src="${esc(coverOf(top[0]))}">` : ""}<mark>Top flavour</mark><br><b>${esc(shortName(top.concat(dbCans().filter((d) => fkey(d) == fkey(top[0])))))}</b><br><small>${plural(sum(top, "cans"), "can")} <span>${"★".repeat(Math.min(5, Math.floor(+S.rate[`${top[0].brand} ${top[0].flavour}`] || 0)))}</span></small></div>` : "");
   return (
     `<div class="two slim">${mode(span != "custom" && span != "century", "month", L("By month", "Pe luni"))}${mode(span == "custom", "custom", L("From–to", "De la–până la"))}</div>` +
     (span == "custom" ? `<div class="two">${field("From", "from", rangeFrom)}${field("To", "to", rangeTo)}</div>` : span == "century" ? "" : picker(span == "year")) +
     summary +
     versus +
     (l.length
-      ? `<div class="shapes">${[["story", "9:16 Story"], ["portrait", "4:5 Portrait"], ["square", "1:1 Square"]].map(([v, n]) => `<button class="${v == cardShape ? "go" : ""}" onclick="cardShape='${v}';view()">${n}</button>`).join("")}</div>` +
+      ? `<small class="label">Story formats</small><div class="shapes">${[["story", "9:16 Story"], ["portrait", "4:5 Portrait"], ["square", "1:1 Square"]].map(([v, n]) => `<button class="${v == cardShape ? "go" : ""}" onclick="cardShape='${v}';view()">${n}</button>`).join("")}</div>` +
         `<img class="recap" alt="Recap card" src="${recap(range)}">`
       : "") +
     `<div class="two slim">${l.length ? `<button class="go" onclick="shareWrapped()">Share card</button>` : ""}<button onclick="friendsSheet()">${L("Offline Compare", "Compară offline")}</button></div>` +
@@ -197,9 +197,7 @@ function recent() {
     `<h3>${Math.round(total)} <small>mg</small></h3><small>${fmt(cans)} ${word(cans, "can")} · ${volume(sum(l, "ml"))}</small>` +
     `<div class="chart${range == "M" ? " dense" : ""}">${line ? `<hr style="bottom:${22 + (line / max) * 110}px">` : ""}${bars}</div>` +
     `<div class="r"><span>${L("Daily average", "Medie zilnică")}</span><b>${Math.round(avg)} mg</b></div></div>` +
-    (top.length
-      ? `<div class="card"><div class="shead"><b>${L("Most tracked", "Cele mai băute")}</b><small>${money(sum(l, "cost"))} ${L("spent", "cheltuiți")}</small></div>${top.map((t) => `<div class="r"><span>${esc(t.name)}</span><b>${fmt(t.cans)} ${word(t.cans, "can")}</b></div>`).join("")}</div>`
-      : "")
+    ""
   );
 }
 const backBtn = (t) => `<button class="backbtn" aria-label="Back" onclick="go('${t}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>`;
@@ -338,6 +336,8 @@ function view() {
     moved = screen != shown,
     dir = TABS.indexOf(screen) < TABS.indexOf(shown) ? "rev" : "fwd";
   shown = screen;
+  document.body.dataset.tab = tab;
+  if (tab != "Today") window.repeatSeen = true; // shown only until you first leave Home
   $("n").style.display = form ? "none" : ""; // no tabs while adding
   const today = S.log.filter((e) => dayOf(e) == day(Date.now()));
   applyTheme();
@@ -350,7 +350,7 @@ function view() {
     const mg = Math.round(sum(today, "mg"));
     const cans = sum(today, "cans");
     h =
-      `<div class="card hero"><small>Caffeine today</small><div><h1><span>${mg}</span><i>mg</i></h1><p><b>${fmt(cans)}</b> ${word(cans, "can")}<br><b>${volume(sum(today, "ml"))}</b></p></div></div>${tipCard()}${recent()}${insights()}` +
+      `<div class="card hero"><small>Caffeine today</small><div><h1><span>${mg}</span><i>mg</i></h1><p><b>${fmt(cans)}</b> ${word(cans, "can")}<br><b>${volume(sum(today, "ml"))}</b></p></div></div>${tipCard()}${recent()}` +
       repeatCard() +
       `<div class="card trio"><div><b>${run}</b><small>day streak · best ${max}</small></div><div><b>${daysOff()}</b><small>${word(daysOff(), "day")} off this month</small></div><div><b>${money(sum(today, "cost"))}</b><small>spent today</small></div></div>` +
       `<h2>Today’s log</h2>${items(today) || "<p>Nothing yet today. Tap Add can to start.</p>"}`;
@@ -392,8 +392,7 @@ function view() {
     const p = predict(),
       gate = p.match(/\((\d+) so far/),
       v = valueFinds().low;
-    h = `<div class="card"><h2>Prediction for this year</h2>${gate ? earlyGuess() + `<div class="bar"><i style="width:${(gate[1] / 14) * 100}%"></i></div>` : ""}${gate ? `<p><small>${p}</small></p>` : `<h3>${p}</h3><p><small>${L("Estimated total by 31 December", "Total estimat până la 31 decembrie")}</small></p>`}</div>`;
-    if (v) h += `<div class="card">${row("Best value", money(v.v * 100) + " per 100 mg") + row("Drink", esc(v.e.brand + " " + v.e.flavour))}</div>`;
+    h = `<div class="card"><h2>Prediction for this year</h2>${gate ? earlyGuess() + `<div class="bar"><i style="width:${(gate[1] / 14) * 100}%"></i></div>` : ""}${gate ? `<p><small>${p}</small></p>` : `<h3>${p}</h3><p><small>${L("Estimated total by 31 December", "Total estimat până la 31 decembrie")}</small></p>`}` + (v ? row("Best value", money(v.v * 100) + " per 100 mg") + row("Drink", esc(v.e.brand + " " + v.e.flavour)) : "") + "</div>" + insights();
     for (const [n, len] of [["Daily", 10], ["Monthly", 7], ["Yearly", 4]]) {
       h += `<div class="card board ${n.toLowerCase()}"><h3>${n} high scores</h3>`;
       for (const [name, k] of [["Cans", "cans"], ["Quantity", "ml"], ["Caffeine", "mg"]]) {
@@ -486,7 +485,7 @@ function okay() {
 }
 function repeatCard() {
   const l = [...S.log].reverse().find((e) => !e.pw);
-  return l ? `<button class="repeat" onclick="quickAdd()"><span><small>${L("Repeat last", "Repetă ultima")}</small><b>${esc(l.brand)} ${esc(l.flavour)}</b></span><mark style="white-space:nowrap;flex:none">+ 1</mark></button>` : "";
+  return l && !window.repeatSeen ? `<button class="repeat" onclick="quickAdd()"><span><small>${L("Repeat last", "Repetă ultima")}</small><b>${esc(l.brand)} ${esc(l.flavour)}</b></span><mark style="white-space:nowrap;flex:none">+ 1</mark></button>` : "";
 }
 const opt = (act, title, sub, cls = "") => `<button class="opt ${cls}" onclick="${act}"><span><b>${title}</b><small>${sub}</small></span>›</button>`;
 function addMenu() {

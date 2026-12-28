@@ -531,7 +531,7 @@ function badgeView() {
     : `<div class="card tally"><small>${badgeFilter == "Unlocked" ? "No unlocked badges yet." : "No locked badges."}</small></div>`;
   return (
     `<div class="sethead">${backBtn("Today")}<div><h2>Badges</h2><p>${L("Milestones you have unlocked", "Reușitele deblocate")}</p></div></div>` +
-    `<div class="card hero tally"><small>Badges unlocked</small><h1>${n} <i>of ${l.length}</i></h1><div class="bar"><i style="width:${l.length ? (n / l.length) * 100 : 0}%"></i></div></div>` +
+    `<div class="card hero tally"><span class="trophy">🏆</span><small>Badges unlocked</small><h1>${n} <i>of ${l.length}</i></h1><div class="bar"><i style="width:${l.length ? (n / l.length) * 100 : 0}%"></i></div></div>` +
     `<div class="chips">${["All", "Unlocked", "Locked"]
       .map(
         (f) =>

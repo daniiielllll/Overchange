@@ -948,3 +948,61 @@ body{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 /* Records headings match the flat cards */
 .card.board{border:1px solid var(--line);box-shadow:none;border-radius:20px}
 .card.board h3{background:none;color:var(--fg);border-bottom:1px solid var(--line)}
+
+/* Card back: same size as the front, everything fits, no scrolling */
+.fc.on{grid-column:auto;height:auto}
+.face.back{overflow:hidden;padding:6px 8px;font-size:11px}
+.back .r{padding:1px 0}
+.back label{margin:2px 0}
+.back .rate button{font-size:19px;padding:0;min-height:26px;min-width:0;margin:0;flex:1}
+.back button{font-size:11px;padding:4px 6px;min-height:26px;margin:3px 2px 0 0}
+/* Smaller headline numbers */
+body[data-tab="Today"] .hero h1{font-size:46px}
+body[data-tab="Wrapped"] .hero h1{font-size:48px;margin:2px 0}
+body[data-tab="Wrapped"] .hero,body[data-tab="Wrapped"] .quad .card{padding:12px}
+body[data-tab="Wrapped"] .quad{gap:8px;margin:8px 0}
+body[data-tab="Wrapped"] .quad b{font-size:20px}
+/* Settings */
+body[data-tab="Settings"] #m{font-size:14px}
+body[data-tab="Settings"] #m h2{font-size:17px;margin:4px 0}
+body[data-tab="Settings"] #m button{font-size:13px;min-height:38px;padding:8px 12px}
+/* Records: tighter prediction card */
+body[data-tab="Records"] .card h2{font-size:18px;margin:0 0 4px}
+body[data-tab="Records"] .card h3,body[data-tab="Records"] .card p{margin:4px 0}
+body[data-tab="Records"] .card .bar{margin:4px 0}
+/* Friends: same cards as the rest of the app */
+.md .addrow,.md .frow,.md .ping{border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:none}
+.md .addrow{padding:8px}
+.md .frow{padding:10px 12px}
+.md .frow button{min-height:36px;padding:6px 14px;margin:0;box-shadow:none}
+.md h2{font-size:30px;border:0}
+/* Badge icons: rounded squares */
+/* Add button: smaller, with depth */
+nav button.scan{width:56px;height:56px;transform:translateY(-10px);background:linear-gradient(160deg,var(--fg),color-mix(in srgb,var(--fg) 70%,var(--bg)));box-shadow:0 6px 14px #0009,inset 0 2px 1px #fff8,inset 0 -3px 5px #0004}
+nav button.scan .hi{width:24px;height:24px}
+
+/* Mockups */
+.badge{padding:12px 14px;border:1px solid var(--line);border-radius:20px}
+.badge .icon{width:50px;height:50px;border-radius:50%;overflow:hidden;font-size:22px;line-height:1;border:3px solid color-mix(in srgb,var(--fg) 30%,transparent);background:color-mix(in srgb,var(--fg) 18%,var(--card))}
+.badge.got .icon{border-color:color-mix(in srgb,var(--a) 70%,#fff);background:var(--a);box-shadow:0 0 14px color-mix(in srgb,var(--a) 55%,transparent)}
+.badge button,.badge .state{border-radius:99px}
+.tally{position:relative;text-align:left}
+.tally h1{font-size:52px;margin:2px 0}
+.trophy{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#f5b301;box-shadow:0 0 16px #f5b30188;font-size:22px}
+.tally .bar,body[data-tab="Records"] .card .bar{-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(100%/14 - 3px),transparent 0 calc(100%/14));mask:repeating-linear-gradient(90deg,#000 0 calc(100%/14 - 3px),transparent 0 calc(100%/14))}
+.hero.wr{display:grid;grid-template-columns:1fr 1.3fr;gap:8px;align-items:center}
+.wr .quad{margin:0;gap:6px}
+body[data-tab="Wrapped"] .wr .quad .card{padding:8px;border-radius:14px}
+body[data-tab="Wrapped"] .wr .quad b{font-size:15px}
+.wr .quad small{font-size:11px;text-transform:none;font-weight:400}
+.topf{position:relative;padding-right:70px}
+.topf img{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:44px;height:60px;object-fit:cover;border-radius:8px}
+.topf span{color:#f5b301}
+.label{display:block;margin:12px 0 6px;color:var(--mute);font-weight:700;text-transform:uppercase}
+.shapes{display:flex;gap:0;padding:3px;border-radius:16px;background:var(--card)}
+.shapes button{flex:1;margin:0;border:0;background:none;box-shadow:none}
+.shapes button.go{background:var(--line);color:var(--fg)}
+.md .sub2{margin:0 0 12px;color:var(--mute);font-size:14px}
+.md .frow .who{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.md .frow button:not(.ib){background:var(--a);color:var(--on);border:0;border-radius:12px;white-space:nowrap}
+.md .frow button.ib{border:1px solid var(--line);border-radius:12px;background:none}

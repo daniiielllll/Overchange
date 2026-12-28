@@ -457,3 +457,15 @@ function challengeSheet() {
     (players.length < 2 ? `<p>${L("Add a friend from the friends button to compete.", "Adaugă un prieten ca să concurați.")}</p>` : "") +
     `<button onclick="shut()">${L("Close", "Închide")}</button>`);
 }
+function challengeCard() {
+  const now = new Date(),
+    month = day(now).slice(0, 7),
+    start = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const mine = Object.values(group(drinks(), fkey)).filter((l) => Math.min(...l.map((e) => e.t)) >= start).length;
+  const players = [{ name: L("You", "Tu"), n: mine }, ...savedFriends().map((f) => {
+    const s = parseSnapshot(f.snapshotJson);
+    return { name: f.nickname, n: s.month == month ? s.fresh || 0 : 0 };
+  })].sort((a, b) => b.n - a.n);
+  return `<div class="card"><b>${L("New flavours this month", "Arome noi luna aceasta")}</b>` +
+    players.map((p, i) => `<div class="r"><span>${i + 1}. ${esc(p.name)}</span><b>${p.n}</b></div>`).join("") + "</div>";
+}
