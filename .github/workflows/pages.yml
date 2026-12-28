@@ -35,6 +35,35 @@ jobs:
           cp -a docs/. _site/
           touch _site/.nojekyll
 
+      - name: Inject Supabase config into _site/js/cloud-config.js
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          python3 - <<'EOF'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          url = os.environ.get("SUPABASE_URL", "").strip()
+          key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
+
+          if not url or not key:
+              print("::error::SUPABASE_URL or SUPABASE_ANON_KEY secret is missing", file=sys.stderr)
+              sys.exit(1)
+
+          out = Path("_site/js/cloud-config.js")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(
+              "const CLOUD = {\n"
+              f"  url: {json.dumps(url)},\n"
+              f"  key: {json.dumps(key)},\n"
+              "};\n",
+              encoding="utf-8",
+          )
+          EOF
+
       - name: Inject web tags into _site/index.html and stamp sw.js
         env:
           BUILD_ID: ${{ github.sha }}
@@ -48,18 +77,28 @@ jobs:
           site = Path("_site")
           build_id = os.environ["BUILD_ID"][:7]
 
-          # 1. Inject web-shim.js before the first <script> so window.App is ready
           index = site / "index.html"
           html = index.read_text(encoding="utf-8")
 
-          shim_tag = '<script src="web-shim.js"></script>\n'
+          # 1. Inject idb.js, js/web-shim.js, and js/web-backup.js after vendor/ and before js/
+          web_tags = ""
+          if "idb.js" not in html:
+              web_tags += '<script src="idb.js"></script>\n'
           if "web-shim.js" not in html:
-              if re.search(r"<script\b", html, re.IGNORECASE):
-                  html = re.sub(r"(<script\b)", shim_tag + r"\1", html, count=1, flags=re.IGNORECASE)
-              else:
-                  html = re.sub(r"(</head>)", shim_tag + r"\1", html, count=1, flags=re.IGNORECASE)
+              web_tags += '<script src="js/web-shim.js"></script>\n'
+          if "web-backup.js" not in html:
+              web_tags += '<script src="js/web-backup.js"></script>\n'
 
-          # 2. Inject PWA manifest/meta tags (adjust theme-color or add apple-touch-icon as needed)
+          if web_tags:
+              m = re.search(r'<script\b[^>]*src=["\'](?:\./)?js/', html, re.IGNORECASE)
+              if m:
+                  html = html[:m.start()] + web_tags + html[m.start():]
+              elif re.search(r"<script\b", html, re.IGNORECASE):
+                  html = re.sub(r"(<script\b)", web_tags + r"\1", html, count=1, flags=re.IGNORECASE)
+              else:
+                  html = re.sub(r"(</body>)", web_tags + r"\1", html, count=1, flags=re.IGNORECASE)
+
+          # 2. Inject PWA manifest/meta tags
           pwa_tags = (
               '  <link rel="manifest" href="manifest.json">\n'
               '  <meta name="theme-color" content="#000000">\n'
