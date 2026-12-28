@@ -105,7 +105,6 @@ function recap(range, shape = cardShape) {
   g.fillRect(0, 0, W, H);
   box(0, 0, W, 14, 0, hex(t.stripe));
 
-  g.translate(0, Math.max(0, (H - pick(290, 220, 180) - 48 - 960) / 2));
   const head = pick(130, 90, 72);
   text("Overcharge", 64, head, 34, t.mute);
   text("WRAPPED", W - 64, head, 34, t.a, 300, "right", 800);
@@ -122,9 +121,14 @@ function recap(range, shape = cardShape) {
   }
   const top = pick(290, 220, 180),
     avail = H - top - 48,
-    boxH = Math.min(avail, 960),
+    favs = Object.values(group(l.filter((e) => !e.pw), fkey))
+      .sort((a, b) => sum(b, "cans") - sum(a, "cans"))
+      .slice(0, pick(3, 1, 0)),
+    favH = favs.length ? 100 + favs.length * 90 : 0,
+    boxH = Math.min(avail - (favH ? favH + 24 : 0), 1000),
     tall = boxH - 440,
-    cardTop = top,
+    spare = avail - boxH - (favH ? favH + 24 : 0),
+    cardTop = top + spare / 2,
     base = cardTop + 170 + tall;
   card(48, cardTop, 984, boxH);
   text(`${cans} ${cans == 1 ? "can" : "cans"} · ${L("best streak", "serie maximă")}: ${best}`, 100, cardTop + 70, 36, t.mute, 880, "left", 400);
@@ -149,6 +153,15 @@ function recap(range, shape = cardShape) {
     text(v, x + 141, base + 162, 48, t.fg, 250, "center", 800);
     text(name, x + 141, base + 208, 28, t.mute, 250, "center", 400);
   });
+  if (favH) {
+    const y = cardTop + boxH + 24;
+    card(48, y, 984, favH);
+    text(L("TOP FLAVOURS", "AROME DE TOP"), 100, y + 64, 26, t.mute);
+    favs.forEach((f, i) => {
+      text(`${f[0].brand} ${f[0].flavour}`.trim(), 100, y + 138 + i * 90, 40, t.fg, 700);
+      text(`${fmt(sum(f, "cans"))}×`, 980, y + 138 + i * 90, 40, t.a, 150, "right", 800);
+    });
+  }
   return c.toDataURL("image/png");
 }
 function shareWrapped() {
@@ -319,7 +332,7 @@ function showFriend(id) {
     row("Spent (you / friend)", `${money(a.cost)} / ${money(b.cost, theirs.currency)}`);
   const list = (title, l) => `<details><summary>${title}: ${l.length}</summary><p>${l.map(esc).join(", ") || "none"}</p></details>`;
   sheet(
-    `<div class="sethead"><button class="backbtn" aria-label="${L("Back", "Înapoi")}" onclick="${typeof CLOUD_PRE != "undefined" && id.startsWith(CLOUD_PRE) ? "shut()" : "friendsSheet()"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><h2>${esc(f.nickname)}</h2></div><small>Their numbers are from ${nice(day(theirs.lastUpdated))}.</small>` +
+    `<div id="fd" class="md"><button class="backbtn" aria-label="${L("Back", "Înapoi")}" onclick="${typeof CLOUD_PRE != "undefined" && id.startsWith(CLOUD_PRE) ? "liveFriends()" : "friendsSheet()"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><div class="mhead"><h2>${esc(f.nickname)}</h2></div><small>Their numbers are from ${nice(day(theirs.lastUpdated))}.</small>` +
       row("Brand overlap", d.brandPct + "%") +
       `<small>Brands you both had, out of all brands either of you had.</small>` +
       list("Shared flavours", d.shared) +
@@ -329,7 +342,7 @@ function showFriend(id) {
       (d.partial ? `<p><small>Their code held ${theirs.flavours.length} of ${theirs.flavourCount} flavours, so some listed as only yours may be shared.</small></p>` : "") +
       period("Last 30 days", mine.recent, theirs.recent) +
       period("All time", mine.all, theirs.all) +
-      `<label>Nickname<input maxlength="30" value="${esc(f.nickname)}" onchange="renameFriend('${f.friendId}',this.value)"></label><button onclick="forgetFriend('${f.friendId}')">Remove friend</button>`,
+      `<label>Nickname<input maxlength="30" value="${esc(f.nickname)}" onchange="renameFriend('${f.friendId}',this.value)"></label><button onclick="forgetFriend('${f.friendId}')">Remove friend</button></div>`,
   );
 }
 function bothRated(mine, theirs) {
