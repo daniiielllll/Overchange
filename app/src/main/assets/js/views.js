@@ -293,11 +293,11 @@ function view() {
       c = all.filter((e) => brandF == "All" || brandName(e).toUpperCase() == brandF);
     if (byRate) c.sort((a, b) => rate(b) - rate(a));
     h =
-      colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}${filterBar(brands, names)}<div class="grid">` +
+      colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><button class="wide" onclick="dbAdd()">${L("Add to collection", "Adaugă în colecție")}</button><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}${filterBar(brands, names)}<div class="grid">` +
       c.map((e) => (byFlavour[fkey(e)] ? card(byFlavour[fkey(e)]) : savedCard(e))).join("") +
       "</div>";
   }
-  if (!form && !S.log.length && (tab == "Today" || tab == "Records" || (tab == "Collection" && !dbCans().length))) h = empty();
+  if (!form && !S.log.length && (tab == "Today" || tab == "Records" || (tab == "Collection" && !dbCans().length))) h = empty() + (tab == "Collection" ? `<button class="wide" onclick="dbAdd()">${L("Add to collection", "Adaugă în colecție")}</button>` : "");
   $("m").innerHTML = h;
   if (!form && (tab == "Settings" || tab == "Themes")) segments();
   pushLook();
