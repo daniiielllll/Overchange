@@ -876,3 +876,12 @@ input.bad,button.bad{outline:2px solid #ff4d4f;outline-offset:1px}
 .face.back{overflow-y:auto}
 .back label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
 .back label .picked{width:auto;min-width:64px;margin:0;text-align:center}
+/* Star ratings, and room between the Add button and the collection search. */
+#m > .wide + input { margin-top: 8px; }
+.stars { position: relative; display: inline-block; white-space: nowrap; color: color-mix(in srgb, var(--fg) 25%, transparent); }
+.stars i { position: absolute; left: 0; top: 0; overflow: hidden; font-style: normal; color: #f5b301; }
+.back .rate { margin: 8px 0; }
+.rate > div { display: flex; }
+.back .rate button { flex: 1; min-width: 0; min-height: 40px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font-size: 24px; color: color-mix(in srgb, var(--fg) 25%, transparent); }
+.back .rate button.full { color: #f5b301; }
+.back .rate button.half { background: linear-gradient(90deg, #f5b301 50%, color-mix(in srgb, var(--fg) 25%, transparent) 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }

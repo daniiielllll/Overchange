@@ -79,7 +79,7 @@ function patchFriends() {
     name = (id) => esc(list.find((f) => f.id == id)?.name || "Friend"),
     btn = (t, fn, cls = "", label = "") => `<button class="${cls}"${label ? ` aria-label="${label}"` : ""} onclick="${fn}">${t}</button>`;
   const look = (r) => (r == "no" ? "ib" : r == "later" || r == "want_to_try" ? "" : "go");
-  const inbox = incoming().map((p) => `<div class="ping">${btn("✕", `answerPing('${p.id}')`, "ib x", L("Dismiss", "Ascunde"))}${p.flavour_name ? pingArt(p) : ""}<p><b>${name(p.sender_id)}</b>: ${esc(what(p))}${p.rating ? ` · ★ ${esc(p.rating)}` : ""}${p.price ? ` · ${esc(p.price)} ${esc(p.currency)}` : ""}${p.note ? `<br><small>${esc(p.note)}</small>` : ""}</p><div class="replies">${PING[p.kind][2].map((r) => btn(replyWord(r), `answerPing('${p.id}','${r}')`, look(r))).join("")}${p.flavour_name ? btn(L("Add to To try", "Adaugă la De încercat"), `tryPing('${p.id}')`) : ""}</div></div>`).join("");
+  const inbox = incoming().map((p) => `<div class="ping">${btn("✕", `answerPing('${p.id}')`, "ib x", L("Dismiss", "Ascunde"))}${p.flavour_name ? pingArt(p) : ""}<p><b>${name(p.sender_id)}</b>: ${esc(what(p))}${p.rating ? ` · ★ ${esc(p.rating / 2)}` : ""}${p.price ? ` · ${esc(p.price)} ${esc(p.currency)}` : ""}${p.note ? `<br><small>${esc(p.note)}</small>` : ""}</p><div class="replies">${PING[p.kind][2].map((r) => btn(replyWord(r), `answerPing('${p.id}','${r}')`, look(r))).join("")}${p.flavour_name ? btn(L("Add to To try", "Adaugă la De încercat"), `tryPing('${p.id}')`) : ""}</div></div>`).join("");
   if (!document.hidden)
     for (const p of pings.filter((p) => p.sender_id == me && p.reply && !seenReplies.has(p.id))) {
       seenReplies.set(p.id, p);
@@ -122,7 +122,7 @@ function pingFlavour(to, kind) {
   const text = $("pn").value.trim();
   if (kind == "get_drink") return sendPing({ recipient_id: to, kind, note: text || null });
   const cans = [...new Map(S.log.filter((e) => !e.pw && e.flavour).map((e) => [fkey(e), e])).values()];
-  window.pingCan = (i) => sendPing({ recipient_id: to, kind, note: text || null, flavour_key: fkey(cans[i]), brand_key: keysOf(cans[i].brand, cans[i].flavour).brandKey, brand_name: String(cans[i].brand).slice(0, 60), flavour_name: String(cans[i].flavour).slice(0, 60), ...(kind == "want_one" ? (cans[i].price > 0 ? { price: cans[i].price, currency: cur() } : {}) : { rating: +S.rate?.[cans[i].brand + " " + cans[i].flavour] || null }) });
+  window.pingCan = (i) => sendPing({ recipient_id: to, kind, note: text || null, flavour_key: fkey(cans[i]), brand_key: keysOf(cans[i].brand, cans[i].flavour).brandKey, brand_name: String(cans[i].brand).slice(0, 60), flavour_name: String(cans[i].flavour).slice(0, 60), ...(kind == "want_one" ? (cans[i].price > 0 ? { price: cans[i].price, currency: cur() } : {}) : { rating: rateOf(cans[i]) || null }) });
   sheet(`<h2>${L("Pick a flavour", "Alege o aromă")}</h2>` + (cans.map((e, i) => `<button onclick="pingCan(${i})">${esc(e.brand)} ${esc(e.flavour)}</button>`).join("") || `<p>${L("Your Collection is empty.", "Colecția ta e goală.")}</p>`));
 }
 function tryPing(id) {
