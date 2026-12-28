@@ -81,7 +81,7 @@ object HealthDrinks {
   }
 
   /* The same question inside the app, one drink at a time. */
-  fun ask(a: Activity) = check(a.applicationContext) {
+  fun ask(a: Activity): Unit = check(a.applicationContext) {
     a.runOnUiThread {
       val waiting = pending(a)
       val id = waiting.keys().asSequence().firstOrNull()
