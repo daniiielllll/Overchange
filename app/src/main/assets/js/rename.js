@@ -32,8 +32,9 @@ function applyRename(t, sure) {
   const rating = S.rate[name] || [...old].map((k) => S.rate[k]).find(Boolean);
   for (const k of old) delete S.rate[k];
   if (rating) S.rate[name] = rating;
-  const cover = S.cover?.[b] || S.cover?.[a];
+  const cover = coverOf(to) || S.log.filter(hit).map(coverOf).find(Boolean);
   if (cover) {
+    for (const e of S.log.filter(hit)) delete S.cover[oldKey(e)];
     delete S.cover[a];
     S.cover[b] = cover;
   }

@@ -260,7 +260,7 @@ function buildFriendSnapshot(now = Date.now()) {
   const byFlavour = Object.values(group(drinks(), (e) => keys(e).brandKey + "|" + keys(e).flavourKey))
     .map((l) => {
       const e = l.at(-1);
-      return [keys(e).brandKey, keys(e).flavourKey, `${e.brand} ${e.flavour}`.trim().slice(0, 50), fmt(sum(l, "cans")), +S.rate[`${e.brand} ${e.flavour}`] || 0];
+      return [keys(e).brandKey, keys(e).flavourKey, `${e.brand} ${e.flavour}`.trim().slice(0, 50), fmt(sum(l, "cans")), rateOf(e)];
     })
     .sort((a, b) => b[3] - a[3]);
   const brands = new Map(drinks().map((e) => [keys(e).brandKey, e.brand.trim().slice(0, 30)]));
@@ -431,20 +431,20 @@ function tierSheet(id = "") {
     friend = friends.find((f) => f.friendId == id);
   const mine = Object.values(group(drinks(), fkey)).map((l) => {
     const name = `${l.at(-1).brand} ${l.at(-1).flavour}`;
-    return { name: name.trim().slice(0, 50), r: +S.rate[name] || 0 };
+    return { name: name.trim().slice(0, 50), r: rateOf(l.at(-1)) };
   });
   const own = new Map(mine.map((x) => [x.name.toLowerCase(), x.r]));
   const list = friend ? parseSnapshot(friend.snapshotJson).flavours.map((f) => ({ name: f[2], r: f[4] })) : mine;
   const rows = ["S", "A", "B", "C"].map((t) => {
     const items = list.filter((x) => x.r && tierOf(x.r) == t).sort((a, b) => b.r - a.r).map((x) => {
       const me = friend && own.get(x.name.toLowerCase());
-      return `<div>${esc(x.name)} <small>${x.r}/10${me ? ` · ${L("you", "tu")}: ${tierOf(me)}` : ""}</small></div>`;
+      return `<div>${esc(x.name)} <small>★ ${x.r / 2}${me ? ` · ${L("you", "tu")}: ${tierOf(me)}` : ""}</small></div>`;
     });
     return `<div class="card"><h2>${t}</h2>${items.join("") || "<small>–</small>"}</div>`;
   });
   const options = friends.map((f) => `<option value="${esc(f.friendId)}" ${f.friendId == id ? "selected" : ""}>${esc(f.nickname)}</option>`).join("");
   sheet(`<select onchange="tierSheet(this.value)"><option value="">${L("My list", "Lista mea")}</option>${options}</select>` + rows.join("") +
-    `<p><small>S 9–10 · A 7–8 · B 5–6 · C 1–4. ${L("Rate a can in Collection to place it.", "Notează o doză în Colecție ca să apară.")}</small></p><button onclick="shut()">${L("Close", "Închide")}</button>`);
+    `<p><small>S 4.5–5 ★ · A 3.5–4 ★ · B 2.5–3 ★ · C 0.5–2 ★. ${L("Rate a can in Collection to place it.", "Notează o doză în Colecție ca să apară.")}</small></p><button onclick="shut()">${L("Close", "Închide")}</button>`);
 }
 function challengeSheet() {
   const month = day(new Date()).slice(0, 7);

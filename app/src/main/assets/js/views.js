@@ -47,7 +47,7 @@ function wrapped() {
   const summary = !l.length
     ? ""
     : `<div class="card hero"><small>Your ${title}</small><h1>${fmt(cans)} <i>${word(cans, "can")}</i></h1></div><div class="quad">${tile(Math.round(sum(l, "mg")), "mg caffeine")}${tile(money(sum(l, "cost")), "spent")}${tile(volume(sum(l, "ml")), "drunk")}${tile(flavours.length, word(flavours.length, "flavour"))}</div>` +
-      (top ? `<div class="card"><mark>Top flavour</mark><br><b>${esc(top[0].brand + " " + top[0].flavour)}</b><br><small>${plural(sum(top, "cans"), "can")}</small></div>` : "");
+      (top ? `<div class="card"><mark>Top flavour</mark><br><b>${esc(shortName(top.concat(dbCans().filter((d) => fkey(d) == fkey(top[0])))))}</b><br><small>${plural(sum(top, "cans"), "can")}</small></div>` : "");
   return (
     `<div class="two slim">${mode(span != "custom" && span != "century", "month", L("By month", "Pe luni"))}${mode(span == "custom", "custom", L("From–to", "De la–până la"))}</div>` +
     (span == "custom" ? `<div class="two">${field("From", "from", rangeFrom)}${field("To", "to", rangeTo)}</div>` : span == "century" ? "" : picker(span == "year")) +
@@ -301,16 +301,16 @@ function view() {
       names = new Map(all.map((e) => [brandName(e).toUpperCase(), brandName(e)])),
       brands = [...names.keys()].sort();
     if (!brands.includes(brandF)) brandF = "All";
-    const rate = (e) => +S.rate[e.brand + " " + e.flavour] || 0,
-      c = all.filter((e) => brandF == "All" || brandName(e).toUpperCase() == brandF);
-    if (byRate) c.sort((a, b) => rate(b) - rate(a));
+    const c = all.filter((e) => brandF == "All" || brandName(e).toUpperCase() == brandF);
+    if (byRate) c.sort((a, b) => rateOf(b) - rateOf(a));
     h =
-      colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><button class="wide" onclick="dbAdd()">${L("Add to collection", "Adaugă în colecție")}</button><input style="width:100%" placeholder="Search collection" oninput="sift(this.value)">${colTabs(c.length)}${filterBar(brands, names)}<div class="grid">` +
+      colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><button class="wide" onclick="dbAdd()">${L("Add to collection", "Adaugă în colecție")}</button><input style="width:100%" placeholder="Search collection" value="${esc(colQuery)}" oninput="sift(this.value)">${colTabs(c.length)}${filterBar(brands, names)}<div class="grid">` +
       c.map((e) => (byFlavour[fkey(e)] ? card(byFlavour[fkey(e)]) : savedCard(e))).join("") +
       "</div>";
   }
   if (!form && !S.log.length && (tab == "Today" || tab == "Records" || (tab == "Collection" && !dbCans().length))) h = empty() + (tab == "Collection" ? `<button class="wide" onclick="dbAdd()">${L("Add to collection", "Adaugă în colecție")}</button>` : "");
   $("m").innerHTML = h;
+  if (!form && tab == "Collection" && colTab == "got") sift(colQuery); // a redraw must not drop the search
   if (!form && (tab == "Settings" || tab == "Themes")) segments();
   pushLook();
   checkBadges();
@@ -447,35 +447,45 @@ function netCover(code) {
 }
 /* The drawn can stands in if a product photo cannot be loaded, for example offline. */
 const artUrl = (e) => "data:image/svg+xml," + encodeURIComponent(canArt(e).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
-const rating = (k) => (S.rate[k] ? "★ " + esc(S.rate[k]) : "★ –");
-const starRow = (k) =>
-  `<label onclick="event.stopPropagation()">${L("Rate", "Notează")}<select data-k="${esc(k)}" onchange="setRate(this)"><option value="">–</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option ${+S.rate[k] == n ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
-/* Only the card's own line is updated, so it stays flipped. */
-function setRate(s) {
-  const k = s.dataset.k;
-  if (s.value) S.rate[k] = +s.value;
-  else delete S.rate[k];
+const stars = (v) => `<span class="stars" role="img" aria-label="${v / 2} / 5"><i style="width:${v * 10}%">★★★★★</i>★★★★★</span>`;
+/* Five buttons. Tap a star for a full one, again for a half, a third time to clear. */
+const starRow = (e) => {
+  const v = rateOf(e);
+  return `<div class="rate" onclick="event.stopPropagation()" data-n="${esc(nameOf(e))}" data-k="${esc(fkey(e))}"><span>${L("Rate", "Notează")}</span><div>${[1, 2, 3, 4, 5].map((n) => `<button class="${v >= n * 2 ? "full" : v == n * 2 - 1 ? "half" : ""}" aria-label="${n} / 5" onclick="setRate(this,${n})">★</button>`).join("")}</div></div>`;
+};
+/* Only the card's own stars are updated, so it stays flipped. */
+function setRate(button, n) {
+  const box = button.closest(".rate"),
+    e = [...drinks(), ...dbCans()].reverse().find((x) => fkey(x) == box.dataset.k);
+  if (!e) return;
+  const was = rateOf(e),
+    v = was == n * 2 ? n * 2 - 1 : was == n * 2 - 1 ? 0 : n * 2;
+  for (const name of spellings(e)) delete S.rate[name];
+  if (v) S.rate[box.dataset.n] = v;
   keep();
-  s.closest(".fc").querySelector(".rt").textContent = rating(k).replace(/&[^;]+;/g, "");
+  box.querySelectorAll("button").forEach((b, i) => (b.className = v >= (i + 1) * 2 ? "full" : v == i * 2 + 1 ? "half" : ""));
+  button.closest(".fc").querySelector(".rt").innerHTML = stars(v);
 }
 function card(l) {
   const e = l.at(-1),
     priced = l.filter((x) => x.price > 0),
-    k = e.brand + " " + e.flavour,
-    pic = coverOf(e) || shot([...l].reverse().find((x) => !x.code && shot(x.photo))?.photo) || dbCans().find((d) => fkey(d) == fkey(e))?.pic,
+    k = shortName(l.concat(dbCans().filter((d) => fkey(d) == fkey(e)))),
+    q = spellings(e).join(" ").toLowerCase(),
+    cover = l.map(coverOf).find(Boolean) || "",
+    pic = cover || shot([...l].reverse().find((x) => !x.code && shot(x.photo))?.photo) || dbCans().find((d) => fkey(d) == fkey(e))?.pic,
     web = pic ? "" : netCover([...l].reverse().find((x) => x.code)?.code),
     old = priced.slice(0, -1),
     last = priced.at(-1),
     usual = old.length ? sum(old, "price") / old.length : 0,
     diff = usual ? last.price - usual : 0;
   return (
-    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${canHue(e)} 85% 55%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" onload="tint(this)" src="${esc(pic)}">` : web ? `<img loading="lazy" alt="" style="object-fit:contain;background:#fff" src="${esc(web)}" data-alt="${esc(artUrl(e))}" onerror="this.onerror=null;this.style.background='none';this.src=this.dataset.alt">` : canArt(e)}<div class="cap"><b>${esc(k)}</b><br><small>${plural(sum(l, "cans"), "can")} · <span class="rt">${rating(k)}</span></small></div></div><div class="face back">` +
+    `<div class="fc" data-q="${esc(q)}" style="--hue:hsl(${canHue(e)} 85% 55%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" onload="tint(this)" src="${esc(pic)}">` : web ? `<img loading="lazy" alt="" style="object-fit:contain;background:var(--card)" src="${esc(web)}" data-alt="${esc(artUrl(e))}" onerror="this.onerror=null;this.style.background='none';this.src=this.dataset.alt">` : canArt(e)}<div class="cap"><b>${esc(k)}</b><br><small>${plural(sum(l, "cans"), "can")} · <span class="rt">${stars(rateOf(e))}</span></small></div></div><div class="face back">` +
     row("Cans", fmt(sum(l, "cans"))) +
     row("Per can", `${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}`) +
     row("Last had", nice(dayOf(l.at(-1)))) +
     row("Price", last ? money(last.price) : "none") +
     row("Trend", Math.abs(diff) < 0.01 ? "steady" : money(Math.abs(diff)) + (diff > 0 ? " dearer" : " cheaper")) +
-    `${starRow(k)}<button onclick="event.stopPropagation();renameCan(${e.t})">Rename / merge</button><button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();pickCover(this.dataset.k)">Set cover</button>${coverOf(e) ? `<button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();delete S.cover[this.dataset.k];keep();view()">Remove cover</button>` : ""}</div></div></div>`
+    `${starRow(e)}<button onclick="event.stopPropagation();renameCan(${e.t})">Rename / merge</button><button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();pickCover(this.dataset.k)">Set cover</button>${cover ? `<button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();removeCover(this.dataset.k)">Remove cover</button>` : ""}</div></div></div>`
   );
 }
 /* Cans saved to the database only also belong to the collection, with no drink logged. */
@@ -536,9 +546,11 @@ function saveEdit(code) {
     S.rate[now] ||= S.rate[was];
     delete S.rate[was];
   }
-  if (a != b && S.cover?.[a]) {
-    S.cover[b] ||= S.cover[a];
+  const cover = coverOf(d);
+  if (a != b && cover) {
+    S.cover[b] ||= cover;
     delete S.cover[a];
+    delete S.cover[oldKey(d)];
   }
   Object.assign(d, to);
   if (S.codes?.[code]) Object.assign(S.codes[code], to);
@@ -549,9 +561,9 @@ function saveEdit(code) {
 function savedCard(e) {
   const k = e.brand + " " + e.flavour;
   return (
-    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${canHue(e)} 85% 55%)" onclick="this.classList.toggle('on')"><div><div class="face"><img loading="lazy" decoding="async" alt="" onload="tint(this)" src="${esc(coverOf(e) || e.pic)}"><div class="cap"><b>${esc(k)}</b><br><small>${L("Not had yet", "Încă nebăută")} · <span class="rt">${rating(k)}</span></small></div></div><div class="face back">` +
+    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${canHue(e)} 85% 55%)" onclick="this.classList.toggle('on')"><div><div class="face"><img loading="lazy" decoding="async" alt="" onload="tint(this)" src="${esc(coverOf(e) || e.pic)}"><div class="cap"><b>${esc(k)}</b><br><small>${L("Not had yet", "Încă nebăută")} · <span class="rt">${stars(rateOf(e))}</span></small></div></div><div class="face back">` +
     row("Per can", `${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}`) +
-    `${starRow(k)}<button data-c="${esc(e.code)}" onclick="event.stopPropagation();editSaved(this.dataset.c)">${L("Edit", "Editează")}</button><button data-c="${esc(e.code)}" onclick="event.stopPropagation();dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div></div></div>`
+    `${starRow(e)}<button data-c="${esc(e.code)}" onclick="event.stopPropagation();editSaved(this.dataset.c)">${L("Edit", "Editează")}</button><button data-c="${esc(e.code)}" onclick="event.stopPropagation();dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div></div></div>`
   );
 }
 function found() {
@@ -641,7 +653,9 @@ function drop(id) {
     document.querySelector(`[data-drop="${name}"]`).setAttribute("aria-expanded", open);
   }
 }
+let colQuery = "";
 function sift(v) {
+  colQuery = v;
   const q = v.trim().toLowerCase();
   document.querySelectorAll(".fc").forEach((c) => (c.hidden = !c.dataset.q.includes(q)));
 }
@@ -669,7 +683,13 @@ function gotWish(i) {
   }, L("Remove", "Scoate"));
 }
 /* Cover photos: chosen by hand, cropped to the card, kept apart from scan photos. */
-const coverOf = (e) => (!e.pw && S.cover?.[fkey(e)]) || "";
+const coverOf = (e) => (!e.pw && (S.cover?.[fkey(e)] || S.cover?.[oldKey(e)])) || "";
+function removeCover(k) {
+  for (const e of [...drinks(), ...dbCans()]) if (fkey(e) == k) delete S.cover[oldKey(e)];
+  delete S.cover[k];
+  keep();
+  view();
+}
 let crop;
 function pickCover(k) {
   const input = document.createElement("input");

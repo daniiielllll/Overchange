@@ -98,7 +98,26 @@ function daysOff() {
   return n;
 }
 const fmt = (n) => +(+n).toFixed(2);
-const fkey = (e) => norm(e.brand) + "|" + norm(e.flavour);
+/* One key per flavour, however the barcode database spelled it: "Monster, Juiced Energy Drink, Bad Apple"
+   is "Monster Bad Apple". Only filler words are ignored, so editions and zero sugar stay separate. */
+const nameWords = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const useful = (w, monster) => w.filter((x) => x != "energy" && x != "drink" && !(monster && x == "juiced"));
+function fkey(e) {
+  const b = nameWords(e.brand),
+    monster = b[0] == "monster",
+    all = useful(b.concat(nameWords(e.flavour)), monster),
+    two = (all[0] || "") + (all[1] || ""),
+    cut = two == "redbull" || two == "kongstrong" ? 2 : ["monster", "hell", "burn", "rockstar"].includes(all[0]) ? 1 : useful(b, monster).length;
+  return all.slice(0, cut).join("") + "|" + all.slice(cut).join("");
+}
+/* The key used up to v5.9, still needed to find covers saved under it. */
+const oldKey = (e) => norm(e.brand) + "|" + norm(e.flavour);
+const nameOf = (e) => e.brand + " " + e.flavour;
+/* The shortest spelling of a flavour is the one shown. */
+const shortName = (l) => l.map(nameOf).reduce((a, b) => (b.length < a.length ? b : a));
+/* Every saved spelling of this flavour. Ratings are stored by name, 1 to 10: one point is half a star. */
+const spellings = (e) => [...new Set([e, ...drinks(), ...Object.values(S.customBarcodes || {})].filter((x) => x === e || fkey(x) == fkey(e)).map(nameOf))];
+const rateOf = (e) => spellings(e).map((n) => +S.rate?.[n]).find(Boolean) || 0;
 const zeroOf = (e) => e.zero ?? (diet(e.flavour) ? true : null);
 const drinks = () => S.log.filter((e) => !e.pw);
 const flavourCount = () => new Set(drinks().map(fkey)).size;
