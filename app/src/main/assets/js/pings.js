@@ -64,7 +64,7 @@ const TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" strok
 function drawFriends() {
   seenReplies.clear();
   sheet(
-    `<div id="fr" class="md">${modalHead(L("Friends", "Prieteni"), `<button id="frr" class="ib" aria-label="${L("Refresh", "Reîmprospătează")}" onclick="refreshFriends(true)"><span>↻</span></button>`)}` +
+    `<div id="fr" class="md"><button class="backbtn2" onclick="shut()">← ${L("Back", "Înapoi")}</button>${modalHead(L("Friends", "Prieteni"), `<button id="frr" class="ib" aria-label="${L("Refresh", "Reîmprospătează")}" onclick="refreshFriends(true)"><span>↻</span></button>`)}` +
       `<p class="sub2">${L("Connect and buzz friends", "Conectează-te și dă un buzz")}</p><div id="frin"></div><div class="addrow"><input id="occ" placeholder="OVC-XXXXXXXX" aria-label="${L("Add friend by code", "Adaugă prieten după cod")}" autocapitalize="characters"><button class="go" onclick="addFromRow()">${L("Add", "Adaugă")}</button></div><div id="frlist"></div></div>`,
   );
   patchFriends();

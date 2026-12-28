@@ -177,11 +177,17 @@ class ScanActivity : ComponentActivity() {
 
   private fun dress(b: Button, look: Look) {
     val shape = GradientDrawable().apply {
-      cornerRadius = px(100).toFloat()
+      cornerRadius = px(16).toFloat()
       setColor(when (look) { Look.MAIN -> accent; Look.PLAIN -> faded(ink, 0x1F); Look.ON -> faded(accent, 0x33); Look.QUIET -> Color.TRANSPARENT })
       if (look == Look.ON) setStroke(px(1), accent)
     }
-    val mask = GradientDrawable().apply { cornerRadius = px(100).toFloat(); setColor(Color.WHITE) }
+    if (look == Look.MAIN) {
+      shape.orientation = GradientDrawable.Orientation.TOP_BOTTOM
+      shape.colors = intArrayOf(Color.rgb((Color.red(accent) + 255) / 2, (Color.green(accent) + 255) / 2, (Color.blue(accent) + 255) / 2), accent)
+      b.elevation = px(6).toFloat()
+    }
+    if (look == Look.PLAIN || look == Look.ON) shape.setStroke(px(1), if (look == Look.ON) accent else faded(ink, 0x55))
+    val mask = GradientDrawable().apply { cornerRadius = px(16).toFloat(); setColor(Color.WHITE) }
     b.background = RippleDrawable(ColorStateList.valueOf(faded(ink, 0x40)), shape, mask)
     b.setTextColor(when (look) { Look.MAIN -> onAccent; Look.ON -> accent; Look.QUIET -> muted; Look.PLAIN -> ink })
   }

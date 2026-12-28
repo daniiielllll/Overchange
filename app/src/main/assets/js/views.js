@@ -336,6 +336,7 @@ function view() {
     moved = screen != shown,
     dir = TABS.indexOf(screen) < TABS.indexOf(shown) ? "rev" : "fwd";
   shown = screen;
+  queueMicrotask(() => form && !$("bk") && $("m").insertAdjacentHTML("afterbegin", `<button id="bk" class="backbtn2" onclick="back()">← ${L("Back", "Înapoi")}</button>`));
   document.body.dataset.tab = tab;
   if (tab != "Today") window.repeatSeen = true; // shown only until you first leave Home
   $("n").style.display = form ? "none" : ""; // no tabs while adding
@@ -485,7 +486,7 @@ function okay() {
 }
 function repeatCard() {
   const l = [...S.log].reverse().find((e) => !e.pw);
-  return l && !window.repeatSeen ? `<button class="repeat" onclick="quickAdd()"><span><small>${L("Repeat last", "Repetă ultima")}</small><b>${esc(l.brand)} ${esc(l.flavour)}</b></span><mark style="white-space:nowrap;flex:none">+ 1</mark></button>` : "";
+  return l ? `<button class="repeat" onclick="quickAdd()"><span><small>${L("Repeat last", "Repetă ultima")}</small><b>${esc(l.brand)} ${esc(l.flavour)}</b></span><mark style="white-space:nowrap;flex:none">+ 1</mark></button>` : "";
 }
 const opt = (act, title, sub, cls = "") => `<button class="opt ${cls}" onclick="${act}"><span><b>${title}</b><small>${sub}</small></span>›</button>`;
 function addMenu() {
@@ -732,7 +733,7 @@ function quickRows() {
   return menu
     .map(
       (d, i) =>
-        (i == 0 ? "<small>Repeat last:</small>" : i == 1 ? "<small>Favourites:</small>" : "") +
+        i == 0 ? "" : (i == 1 ? "<small>Favourites:</small>" : "") +
         `<div class="quick"><span>${esc(d.brand)} ${esc(d.flavour)}<br><small>${esc(d.each)} ml</small></span>${[0.25, 0.5, 1].map((p) => `<button onclick="shut();logPart(menu[${i}],${p})">${p * 100}%</button>`).join("")}</div>`,
     )
     .join("");

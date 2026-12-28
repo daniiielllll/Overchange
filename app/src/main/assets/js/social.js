@@ -110,11 +110,7 @@ function recap(range, shape = cardShape) {
   text("WRAPPED", W - 64, head, 34, t.a, 300, "right", 800);
   text(range.title, 64, pick(240, 180, 146), pick(76, 66, 58), t.fg, 950, "left", 800);
 
-  // total cans, with the caffeine chart below (story) or beside it (square)
-  const cans = fmt(sum(l, "cans")),
-    unit = cans == 1 ? "can" : "cans";
-  card(48, pick(300, 216, 174), 984, pick(730, 560, 390));
-  text(cans, 100, pick(560, 420, 390), pick(260, 200, 170), t.a, stack ? 880 : 340, "left", 800);
+  const cans = fmt(sum(l, "cans"));
   let run = 0,
     best = 0,
     prev = 0;
@@ -123,76 +119,33 @@ function recap(range, shape = cardShape) {
     best = Math.max(best, run);
     prev = Date.parse(d);
   }
-  text(`${unit} · ${L("best streak", "serie maximă")}: ${best}`, 108, pick(630, 478, 460), 44, t.mute, stack ? 880 : 340);
+  const top = pick(520, 300, 200),
+    tall = pick(520, 420, 340),
+    base = top + 230 + tall;
+  card(48, top, 984, tall + 500);
+  text(range.title, 100, top + 90, 60, t.fg, 880, "left", 800);
+  text(`${cans} ${cans == 1 ? "can" : "cans"} · ${L("best streak", "serie maximă")}: ${best}`, 100, top + 146, 36, t.mute, 880, "left", 400);
   const chart = buckets(l, range.from, range.to),
-    x0 = stack ? 100 : 480,
-    width = stack ? 880 : 504,
-    base = pick(956, 716, 494),
-    tall = pick(240, 150, 220),
-    step = width / chart.values.length,
-    top = Math.max(1, ...chart.values);
-  text("CAFFEINE BY " + chart.by, x0, base - tall - 30, 24, t.mute);
+    step = 880 / chart.values.length,
+    max = Math.max(1, ...chart.values);
+  text("CAFFEINE BY " + chart.by, 100, top + 220, 26, t.mute);
   chart.values.forEach((v, i) => {
-    const h = v ? Math.max(14, (v / top) * tall) : 8;
-    box(x0 + i * step, base - h, step * 0.68, h, 8, hex(v ? t.a : t.line));
+    const h = v ? Math.max(16, (v / max) * (tall - 40)) : 8;
+    box(100 + i * step, base - h, step * 0.68, h, 8, hex(v ? t.a : t.line));
   });
-  // dated ticks need room: the first and last stay, any others too close to them are left out
-  const last = chart.values.length - 1,
-    spread = chart.ticks.length < chart.values.length;
-  let shownAt = 0;
-  const ticks = chart.ticks.filter(({ i }) => {
-    if (!spread || i == 0 || i == last) return true;
-    if ((i - shownAt) * step < 150 || (last - i) * step < 150) return false;
-    shownAt = i;
-    return true;
-  });
-  ticks.forEach(({ i, label }) => {
-    const x = x0 + i * step + step * 0.34;
-    box(x - 1, base + 8, 2, 10, 0, hex(t.mute));
-    // the first and last dates stay inside the chart
-    const al = spread && i == 0 ? "left" : spread && i == last ? "right" : "center";
-    text(label, al == "left" ? x0 : al == "right" ? x0 + width : x, base + 48, 24, t.mute, 120, al);
-  });
-
+  const ends = [chart.ticks[0], chart.ticks.at(-1)];
+  text(ends[0].label, 100, base + 46, 26, t.mute, 200);
+  text(ends[1].label, 980, base + 46, 26, t.mute, 200, "right");
   [
     [volume(sum(l, "ml")), "quantity"],
     [caffeine(sum(l, "mg")), "caffeine"],
     [money(sum(l, "cost")), "spent"],
   ].forEach(([v, name], i) => {
-    const x = 48 + i * 336,
-      y = pick(1054, 800, 584);
-    card(x, y, 312, pick(210, 170, 160));
-    text(v, x + 156, y + pick(112, 90, 84), 62, t.fg, 270, "center", 800);
-    text(name, x + 156, y + pick(164, 138, 130), 30, t.mute, 270, "center");
+    const x = 100 + i * 298;
+    box(x, base + 90, 282, 150, 24, hex(t.bg), hex(t.line));
+    text(v, x + 141, base + 162, 48, t.fg, 250, "center", 800);
+    text(name, x + 141, base + 208, 28, t.mute, 250, "center", 400);
   });
-
-  const mine = l.filter((e) => !e.pw),
-    flavours = new Set(mine.map(fkey)).size,
-    fav = Object.values(group(mine, fkey)).sort((a, b) => sum(b, "cans") - sum(a, "cans"))[0],
-    peak = peakDay(l),
-    when = peak && new Date(peak[0] + "T12:00").toLocaleDateString(locale(), { weekday: story ? "long" : "short", day: "numeric", month: story ? "long" : "short" });
-  // two cards, stacked in a story and side by side in a square
-  const panel = (i, label, big, small, extra) => {
-    const x = stack || !i ? 48 : 552,
-      y = pick(1288 + i * 304, 994 + i * 172, 768),
-      w = stack ? 984 : 480,
-      h = pick(280, 156, 264),
-      inner = w - 104;
-    card(x, y, w, h);
-    box(x + 30, y + pick(34, 24, 34), 12, h - pick(68, 48, 68), 6, hex(t.stripe));
-    text(label, x + 70, y + pick(72, 44, 62), 28, t.a, inner);
-    // a long name takes two lines in the narrow square card
-    g.font = "800 50px system-ui, sans-serif";
-    const words = String(big).split(" "),
-      half = Math.ceil(words.length / 2);
-    if (!stack && words.length > 1 && g.measureText(String(big)).width > inner * 1.15)
-      [words.slice(0, half), words.slice(half)].forEach((w, n) => text(w.join(" "), x + 70, y + 114 + n * 42, 38, t.fg, inner, "left", 800));
-    else text(big, x + 70, y + pick(168, 100, 146), pick(68, 52, 50), t.fg, inner, "left", 800);
-    if (small) text(small, x + 70, y + pick(230, 138, 196), pick(30, 26, 30), t.mute, inner);
-    if (extra) text(extra, stack ? x + w - 40 : x + 70, y + pick(72, 44, 236), 26, t.mute, inner, stack ? "right" : "left");
-  };
-  panel(0, "#1 FLAVOUR", fav ? fav[0].flavour || fav[0].brand : "None yet", fav ? `${fav[0].brand} · ${plural(sum(fav, "cans"), "can")}` : "", `${flavours} different ${word(flavours, "flavour")}`);
-  panel(1, "PEAK DAY", peak ? when : "None yet", peak ? `${plural(sum(peak[1], "cans"), "can")} · ${caffeine(sum(peak[1], "mg"))} caffeine` : "");
   return c.toDataURL("image/png");
 }
 function shareWrapped() {
