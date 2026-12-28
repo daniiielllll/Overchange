@@ -4,7 +4,7 @@ function closePicker() {
   if (p) p.remove();
   return !!p;
 }
-function openPicker(select) {
+function openPicker(select, anchor) {
   closePicker();
   const shade = document.createElement("div"),
     frame = document.createElement("div"),
@@ -28,6 +28,13 @@ function openPicker(select) {
   frame.appendChild(list);
   shade.appendChild(frame);
   document.body.appendChild(shade);
+  if (anchor?.closest?.("#m")) {
+    const r = anchor.getBoundingClientRect(),
+      top = r.bottom + 6;
+    shade.className = "under";
+    frame.style.cssText = `position:fixed;left:${r.left}px;width:${r.width}px;top:${top}px`;
+    list.style.maxHeight = Math.max(140, innerHeight - top - 110) + "px";
+  }
   list.querySelector(".go")?.scrollIntoView({ block: "center" });
 }
 function dressSelects() {
@@ -39,7 +46,7 @@ function dressSelects() {
     b.onclick = (e) => {
       e.preventDefault();
       e.stopPropagation(); // rating sits on a card that flips when tapped
-      openPicker(s);
+      openPicker(s, b);
     };
     s.hidden = true;
     s.after(b);

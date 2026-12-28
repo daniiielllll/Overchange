@@ -49,8 +49,8 @@ function wrapped() {
     : `<div class="card hero wr"><div><small>Your ${title}</small><h1>${fmt(cans)} <i>${word(cans, "can")}</i></h1></div><div class="quad">${tile(Math.round(sum(l, "mg")), "mg caffeine")}${tile(money(sum(l, "cost")), "spent")}${tile(volume(sum(l, "ml")), "drunk")}${tile(flavours.length, word(flavours.length, "flavour"))}</div></div>` +
       (top ? `<div class="card topf">${coverOf(top[0]) ? `<img alt="" src="${esc(coverOf(top[0]))}">` : ""}<mark>Top flavour</mark><br><b>${esc(shortName(top.concat(dbCans().filter((d) => fkey(d) == fkey(top[0])))))}</b><br><small>${plural(sum(top, "cans"), "can")} <span>${"★".repeat(Math.min(5, Math.floor(+S.rate[`${top[0].brand} ${top[0].flavour}`] || 0)))}</span></small></div>` : "");
   return (
-    (span == "custom" ? `<div class="two">${field("From", "from", rangeFrom)}${field("To", "to", rangeTo)}</div>` : span == "century" ? "" : picker(span == "year")) +
     `<div class="two slim">${mode(span != "custom" && span != "century", "month", L("By month", "Pe luni"))}${mode(span == "custom", "custom", L("From–to", "De la–până la"))}</div>` +
+    (span == "custom" ? `<div class="two">${field("From", "from", rangeFrom)}${field("To", "to", rangeTo)}</div>` : span == "century" ? "" : picker(span == "year")) +
     summary +
     versus +
     (l.length
@@ -746,8 +746,8 @@ function filterBar(brands, names) {
     `<div class="brandrow">${head("sort", false, byRate ? L("Sorted by rating", "Sortat după notă") : L("Sorted by", "Sortat după"))}` +
     item(brandF == "All", "brandF='All';view()", L("All", "Toate")) +
     head("brand", brandF != "All", brandF == "All" ? L("Brand", "Marcă") : esc(names.get(brandF) || brandF)) +
-    `</div><div class="drop" id="drop-sort" hidden>${item(!byRate, "byRate=false;view()", L("Date added", "Data adăugării"))}${item(byRate, "byRate=true;view()", L("Rating", "Notă"))}</div>` +
-    `<div class="drop" id="drop-brand" hidden>${brands.map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(names.get(b) || b)}</button>`).join("")}</div>`
+    `</div><div class="dropwrap"><div class="drop" id="drop-sort" hidden>${item(!byRate, "byRate=false;view()", L("Date added", "Data adăugării"))}${item(byRate, "byRate=true;view()", L("Rating", "Notă"))}</div>` +
+    `<div class="drop" id="drop-brand" hidden>${brands.map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(names.get(b) || b)}</button>`).join("")}</div></div>`
   );
 }
 function drop(id) {

@@ -119,16 +119,16 @@ function recap(range, shape = cardShape) {
     best = Math.max(best, run);
     prev = Date.parse(d);
   }
-  const top = pick(520, 300, 200),
-    tall = pick(520, 420, 340),
-    base = top + 230 + tall;
-  card(48, top, 984, tall + 500);
-  text(range.title, 100, top + 90, 60, t.fg, 880, "left", 800);
-  text(`${cans} ${cans == 1 ? "can" : "cans"} · ${L("best streak", "serie maximă")}: ${best}`, 100, top + 146, 36, t.mute, 880, "left", 400);
+  const top = pick(290, 220, 180),
+    boxH = H - top - 48,
+    tall = boxH - 440,
+    base = top + 170 + tall;
+  card(48, top, 984, boxH);
+  text(`${cans} ${cans == 1 ? "can" : "cans"} · ${L("best streak", "serie maximă")}: ${best}`, 100, top + 70, 36, t.mute, 880, "left", 400);
   const chart = buckets(l, range.from, range.to),
     step = 880 / chart.values.length,
     max = Math.max(1, ...chart.values);
-  text("CAFFEINE BY " + chart.by, 100, top + 220, 26, t.mute);
+  text("CAFFEINE BY " + chart.by, 100, top + 126, 26, t.mute);
   chart.values.forEach((v, i) => {
     const h = v ? Math.max(16, (v / max) * (tall - 40)) : 8;
     box(100 + i * step, base - h, step * 0.68, h, 8, hex(v ? t.a : t.line));
