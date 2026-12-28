@@ -62,6 +62,7 @@ async function liveFriends() {
 }
 const TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
 function drawFriends() {
+  window.challengeOpen = false;
   seenReplies.clear();
   sheet(
     `<div id="fr" class="md">${backBtn("Today").replace(/onclick="[^"]*"/, 'onclick="shut()"')}${modalHead(L("Friends", "Prieteni"), "")}` +
@@ -100,7 +101,7 @@ function patchFriends() {
     return `<div class="frow"><div class="who"${friend ? ` onclick="showFriend('${CLOUD_PRE + id}')"` : ""}><i>${initial(f.name)}</i><span>${name(f.id)}${!friend && f.mine ? `<small>${L("Request sent", "Cerere trimisă")}</small>` : ""}</span></div><div class="acts">${actions}</div></div>`;
   }).join("");
   patch("frin", inbox + sent);
-  patch("frlist", rows + challengeCard());
+  patch("frlist", rows + challengeOnce(list.some((f) => f.status == "accepted")));
 }
 const friendAct = (pair, ok) => answerFriend(pair, ok).then(liveFriends);
 function removeFriend(pair) {

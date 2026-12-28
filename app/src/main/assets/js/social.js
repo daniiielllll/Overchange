@@ -422,3 +422,11 @@ function challengeCard() {
   return `<div class="card"><b>${L("New flavours this month", "Arome noi luna aceasta")}</b>` +
     players.map((p, i) => `<div class="r"><span>${i + 1}. ${esc(p.name)}</span><b>${p.n}</b></div>`).join("") + "</div>";
 }
+/* The challenge shows on the first visit to Friends each day, and only when there is someone to compete with. */
+function challengeOnce(hasFriends) {
+  const today = day(new Date());
+  if (!hasFriends || (!window.challengeOpen && localStorage.getItem("oc-challenge") == today)) return "";
+  window.challengeOpen = true;
+  localStorage.setItem("oc-challenge", today);
+  return challengeCard();
+}
