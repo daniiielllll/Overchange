@@ -105,6 +105,7 @@ function recap(range, shape = cardShape) {
   g.fillRect(0, 0, W, H);
   box(0, 0, W, 14, 0, hex(t.stripe));
 
+  g.translate(0, Math.max(0, (H - pick(290, 220, 180) - 48 - 960) / 2));
   const head = pick(130, 90, 72);
   text("Overcharge", 64, head, 34, t.mute);
   text("WRAPPED", W - 64, head, 34, t.a, 300, "right", 800);
@@ -123,7 +124,7 @@ function recap(range, shape = cardShape) {
     avail = H - top - 48,
     boxH = Math.min(avail, 960),
     tall = boxH - 440,
-    cardTop = top + (avail - boxH) / 2,
+    cardTop = top,
     base = cardTop + 170 + tall;
   card(48, cardTop, 984, boxH);
   text(`${cans} ${cans == 1 ? "can" : "cans"} · ${L("best streak", "serie maximă")}: ${best}`, 100, cardTop + 70, 36, t.mute, 880, "left", 400);
@@ -318,7 +319,7 @@ function showFriend(id) {
     row("Spent (you / friend)", `${money(a.cost)} / ${money(b.cost, theirs.currency)}`);
   const list = (title, l) => `<details><summary>${title}: ${l.length}</summary><p>${l.map(esc).join(", ") || "none"}</p></details>`;
   sheet(
-    `<h2>${esc(f.nickname)}</h2><small>Their numbers are from ${nice(day(theirs.lastUpdated))}.</small>` +
+    `<div class="sethead"><button class="backbtn" aria-label="${L("Back", "Înapoi")}" onclick="${typeof CLOUD_PRE != "undefined" && id.startsWith(CLOUD_PRE) ? "shut()" : "friendsSheet()"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><h2>${esc(f.nickname)}</h2></div><small>Their numbers are from ${nice(day(theirs.lastUpdated))}.</small>` +
       row("Brand overlap", d.brandPct + "%") +
       `<small>Brands you both had, out of all brands either of you had.</small>` +
       list("Shared flavours", d.shared) +
@@ -328,7 +329,7 @@ function showFriend(id) {
       (d.partial ? `<p><small>Their code held ${theirs.flavours.length} of ${theirs.flavourCount} flavours, so some listed as only yours may be shared.</small></p>` : "") +
       period("Last 30 days", mine.recent, theirs.recent) +
       period("All time", mine.all, theirs.all) +
-      `<label>Nickname<input maxlength="30" value="${esc(f.nickname)}" onchange="renameFriend('${f.friendId}',this.value)"></label><button onclick="forgetFriend('${f.friendId}')">Remove friend</button><button onclick="friendsSheet()">Back</button>`,
+      `<label>Nickname<input maxlength="30" value="${esc(f.nickname)}" onchange="renameFriend('${f.friendId}',this.value)"></label><button onclick="forgetFriend('${f.friendId}')">Remove friend</button>`,
   );
 }
 function bothRated(mine, theirs) {

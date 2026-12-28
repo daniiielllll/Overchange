@@ -410,7 +410,7 @@ function view() {
       names = new Map(all.map((e) => [brandName(e).toUpperCase(), brandName(e)])),
       brands = [...names.keys()].sort();
     if (!brands.includes(brandF)) brandF = "All";
-    const c = all.filter((e) => (brandF == "All" || brandName(e).toUpperCase() == brandF) && (tierF == "All" || (rateOf(e) && tierOf(rateOf(e)) == tierF)));
+    const c = all.filter((e) => (brandF == "All" || brandName(e).toUpperCase() == brandF));
     if (byRate) c.sort((a, b) => rateOf(b) - rateOf(a));
     h =
       colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><button class="wide" onclick="dbAdd()">${L("Add to collection", "Adaugă în colecție")}</button><input style="width:100%" placeholder="Search collection" value="${esc(colQuery)}" oninput="sift(this.value)">${colTabs(c.length)}${filterBar(brands, names)}<div class="grid">` +
@@ -739,7 +739,6 @@ function quickRows() {
 const canArt = (e) =>
   `<svg viewBox="0 0 100 150" aria-hidden="true" style="display:block;width:100%;height:100%;color:hsl(${hue(e.flavour)} 80% 52%)"><rect x="28" y="12" width="44" height="8" rx="3" fill="#bbb"/><rect x="22" y="18" width="56" height="114" rx="12" fill="currentColor"/><rect x="28" y="24" width="7" height="102" rx="3" fill="#fff" opacity=".3"/><path d="M55 40 40 76h11l-6 30 18-40H52z" fill="#fff"/></svg>`;
 /* Sort and brand lists slide down under their buttons. No redraw, so the search text stays. */
-let tierF = "All";
 function filterBar(brands, names) {
   const item = (on, action, text) => `<button class="${on ? "go" : ""}" onclick="${action}">${text}</button>`,
     head = (id, on, text) => `<button class="${on ? "go" : ""}" data-drop="${id}" aria-expanded="false" onclick="drop('${id}')">${text} ▾</button>`;
@@ -747,14 +746,12 @@ function filterBar(brands, names) {
     `<div class="brandrow">${head("sort", false, byRate ? L("Sorted by rating", "Sortat după notă") : L("Sorted by", "Sortat după"))}` +
     item(brandF == "All", "brandF='All';view()", L("All", "Toate")) +
     head("brand", brandF != "All", brandF == "All" ? L("Brand", "Marcă") : esc(names.get(brandF) || brandF)) +
-    head("tier", tierF != "All", tierF == "All" ? L("Tier", "Nivel") : tierF) +
     `</div><div class="dropwrap"><div class="drop" id="drop-sort" hidden>${item(!byRate, "byRate=false;view()", L("Date added", "Data adăugării"))}${item(byRate, "byRate=true;view()", L("Rating", "Notă"))}</div>` +
-    `<div class="drop" id="drop-tier" hidden>${["All", "S", "A", "B", "C"].map((x) => item(x == tierF, `tierF='${x}';view()`, x == "All" ? L("All", "Toate") : x)).join("")}</div>` +
     `<div class="drop" id="drop-brand" hidden>${brands.map((b) => `<button class="${b == brandF ? "go" : ""}" data-b="${esc(b)}" onclick="brandF=this.dataset.b;view()">${esc(names.get(b) || b)}</button>`).join("")}</div></div>`
   );
 }
 function drop(id) {
-  for (const name of ["sort", "brand", "tier"]) {
+  for (const name of ["sort", "brand"]) {
     const list = $("drop-" + name),
       open = name == id && list.hidden;
     list.hidden = !open;
