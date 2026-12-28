@@ -1,5 +1,6 @@
 /* The one place colours are defined: themes, accents, AMOLED, and the contrast rules. */
 const THEMES = {
+  Overcharge: ["09090b", "131317", "f4f4f6", "9a9aa6", "ff5000", "ffffff", "26262e", "ff5000"],
   "Anderei Special": ["5c0f3f", "7d1a55", "ffffff", "f6cbe0", "ff7ac3", "2a0419", "a8457f", "7fd0f0"],
   "Owner’s fav": ["eef0f2", "ffffff", "1b1e22", "5a616a", "4b5866", "ffffff", "c6ccd3", "9fc3dc"],
   "Frost White": ["f4f6f8", "ffffff", "14171c", "59616d", "14171c", "ffffff", "c9d1da"],

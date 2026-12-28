@@ -103,14 +103,64 @@ function jump(k) {
   sel = k.length == 10 ? k : "";
   view();
 }
+/* Home stats for this week, this month or everything. Tapping a bar opens that day or month. */
+let range = "W";
+function setRange(r) {
+  range = r;
+  view();
+}
 function recent() {
-  const mon = (new Date().getDay() + 6) % 7,
-    v = weekMg(),
+  const now = new Date(),
+    y = now.getFullYear(),
+    mo = now.getMonth(),
+    mon = (now.getDay() + 6) % 7;
+  let keys, labels;
+  if (range == "W") {
+    keys = [0, 1, 2, 3, 4, 5, 6].map((i) => day(new Date(y, mo, now.getDate() - mon + i)));
+    labels = [..."MTWTFSS"];
+  } else if (range == "M") {
+    keys = Array.from({ length: new Date(y, mo + 1, 0).getDate() }, (_, i) => day(new Date(y, mo, i + 1)));
+    labels = keys.map((_, i) => (i % 5 ? "" : i + 1));
+  } else {
+    const d = Array.from({ length: 12 }, (_, i) => new Date(y, mo - 11 + i, 1));
+    keys = d.map((x) => day(x).slice(0, 7));
+    labels = d.map((x) => x.toLocaleDateString(locale(), { month: "narrow" }));
+  }
+  const l = range == "All" ? S.log : S.log.filter((e) => keys.includes(dayOf(e))),
+    v = keys.map((k) => sum(S.log.filter((e) => dayOf(e).startsWith(k)), "mg")),
+    today = day(now),
     max = Math.max(1, ...v),
-    avg = v.slice(0, mon + 1).reduce((a, b) => a + b, 0) / (mon + 1);
-  return `<div class="card"><b>This week</b><div class="chart">${avg ? `<hr title="Average ${Math.round(avg)} mg" style="bottom:${22 + (avg / max) * 110}px">` : ""}${v
-    .map((x, i) => `<div class="${i == mon ? "now" : ""}"><small>${x ? Math.round(x) : ""}</small><i style="height:${(x / max) * 110}px"></i><em>${"MTWTFSS"[i]}</em></div>`)
-    .join("")}</div><small>mg per day · dashed line is this week’s average</small></div>`;
+    total = sum(l, "mg"),
+    cans = sum(l, "cans");
+  // days that have passed in the range, so the average is per day
+  const first = l.length ? new Date(Math.min(...l.map((e) => e.t))) : now;
+  const days = range == "W" ? mon + 1 : range == "M" ? now.getDate() : Math.round((new Date(today) - new Date(day(first))) / 864e5) + 1;
+  const avg = total / Math.max(1, days),
+    line = range == "All" ? 0 : avg;
+  const title = range == "W" ? L("This week", "Săptămâna asta") : range == "M" ? L("This month", "Luna asta") : L("All time", "Total");
+  const toggle = ["W", "M", "All"].map((r) => `<button class="${r == range ? "on" : ""}" onclick="setRange('${r}')">${r}</button>`).join("");
+  const bars = keys
+    .map((k, i) => `<div class="${today.startsWith(k) ? "now" : ""}" onclick="jump('${k}')"><i style="height:${(v[i] / max) * 110}px"></i><em>${labels[i]}</em></div>`)
+    .join("");
+  const top = Object.values(
+    l.filter((e) => !e.pw).reduce((o, e) => {
+      const name = e.brand + " " + e.flavour;
+      o[name] ??= { name, cans: 0 };
+      o[name].cans += e.cans;
+      return o;
+    }, {}),
+  )
+    .sort((a, b) => b.cans - a.cans)
+    .slice(0, 3);
+  return (
+    `<div class="card homestats"><div class="shead"><b>${L("Caffeine", "Cofeină")} · ${title}</b><div class="range">${toggle}</div></div>` +
+    `<h3>${Math.round(total)} <small>mg</small></h3><small>${fmt(cans)} ${word(cans, "can")} · ${volume(sum(l, "ml"))}</small>` +
+    `<div class="chart${range == "M" ? " dense" : ""}">${line ? `<hr style="bottom:${22 + (line / max) * 110}px">` : ""}${bars}</div>` +
+    `<div class="r"><span>${L("Daily average", "Medie zilnică")}</span><b>${Math.round(avg)} mg</b></div></div>` +
+    (top.length
+      ? `<div class="card"><div class="shead"><b>${L("Most tracked", "Cele mai băute")}</b><small>${money(sum(l, "cost"))} ${L("spent", "cheltuiți")}</small></div>${top.map((t) => `<div class="r"><span>${esc(t.name)}</span><b>${fmt(t.cans)} ${word(t.cans, "can")}</b></div>`).join("")}</div>`
+      : "")
+  );
 }
 const backBtn = (t) => `<button class="backbtn" aria-label="Back" onclick="go('${t}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>`;
 function offerUndo(m, prev) {
@@ -223,6 +273,26 @@ const healthCard = () => {
 function healthRefresh() {
   if ($("hc")) $("hc").innerHTML = healthCard();
 }
+/* Page titles: [title, subtitle, Romanian title, Romanian subtitle]. */
+const PAGES = {
+  Today: ["Today", "Your caffeine and cans so far", "Azi", "Cofeina și dozele de până acum"],
+  Calendar: ["Calendar", "Every day you logged", "Calendar", "Fiecare zi înregistrată"],
+  Records: ["Records", "Personal bests and predictions", "Recorduri", "Recorduri personale și estimări"],
+  Wrapped: ["Wrapped", "Monthly and yearly recaps", "Wrapped", "Rezumate lunare și anuale"],
+  Collection: ["Collection", "Your logged drinks and flavours", "Colecție", "Băuturile și aromele tale"],
+  Badges: ["Badges", "Milestones you have unlocked", "Insigne", "Reușitele deblocate"],
+};
+const svg = (d) => `<svg class="hi" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+function navBar() {
+  const item = (t, label, d) => `<button class="${t == tab ? "on" : ""}" onclick="go('${t}')">${svg(d)}${label}</button>`;
+  return (
+    item("Today", L("Home", "Acasă"), "M13 2 4 14h6l-1 8 10-13h-7z") +
+    item("Records", L("Records", "Recorduri"), "M6 3h12v18H6zM9 8h6M9 12h6M9 16h3") +
+    `<button class="scan" aria-label="${L("Scan", "Scanează")}" onclick="App.scan('can')">${svg("M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8v8M11 8v8M14 8v8M17 8v8")}</button>` +
+    item("Wrapped", "Wrapped", "M12 3a6 6 0 1 1 0 12 6 6 0 0 1 0-12M9 14l-2 7 5-3 5 3-2-7") +
+    item("Collection", L("Collection", "Colecție"), "M8 3h8l1 3v12l-1 3H8l-1-3V6zM7 6h10M7 18h10")
+  );
+}
 function view() {
   const typed = ["oce", "ocp", "ocs"].map((id) => [id, $(id)?.value]); // a redraw must not clear half-typed sign-in fields
   const screen = form ? "form" : tab,
@@ -319,11 +389,11 @@ function view() {
     !form && tab == "Today" && S.log.length
       ? `<button class="go" onpointerdown="hold()" onpointerup="release()" onpointerleave="release()" onpointercancel="release()" oncontextmenu="return false" onclick="if(!held)addMenu()">Add can</button><button onclick="pwList()">Pre-workout</button>`
       : "";
-  $("n").innerHTML = TABS.map((t) => `<button class="${t == tab ? "on" : ""}" onclick="go('${t}')">${t}</button>`).join(
-    "",
-  );
-  $("n").style.setProperty("--i", Math.max(0, TABS.indexOf(tab)));
-  $("n").style.setProperty("--o", TABS.includes(tab) ? 1 : 0);
+  $("n").innerHTML = navBar();
+  if (!form && PAGES[tab]) {
+    const [title, text, titleRo, textRo] = PAGES[tab];
+    $("m").insertAdjacentHTML("afterbegin", `<div class="page"><h2>${L(title, titleRo)}</h2><p>${L(text, textRo)}</p></div>`);
+  }
   $("m").className = "";
   if (moved) {
     void $("m").offsetWidth;

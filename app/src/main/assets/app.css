@@ -885,3 +885,33 @@ input.bad,button.bad{outline:2px solid #ff4d4f;outline-offset:1px}
 .back .rate button { flex: 1; min-width: 0; min-height: 40px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font-size: 24px; color: color-mix(in srgb, var(--fg) 25%, transparent); }
 .back .rate button.full { color: #f5b301; }
 .back .rate button.half { background: linear-gradient(90deg, #f5b301 50%, color-mix(in srgb, var(--fg) 25%, transparent) 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* New look: flat dark cards, page titles, floating tab bar with a scan button. */
+header{padding-bottom:10px;border-bottom:1px solid var(--line)}
+header>span:first-child{color:var(--a)}
+header>span:first-child::before{content:"⚡\FE0E"}
+.page{margin:16px 0}
+.page h2{margin:0;border:0;padding:0;font-size:30px}
+.page p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.card,.item,.card:not(.hero),.fc .face:not(.back){border:1px solid var(--line);border-radius:20px;box-shadow:none}
+.hero{background:var(--card);color:var(--fg);border-color:var(--line);box-shadow:none;text-align:left}
+.hero small{color:var(--mute)}
+.hero h1{color:var(--fg)}
+.chart i{border-radius:8px;background:var(--a)}
+button,input,select,#a button{border-radius:14px;box-shadow:none}
+nav,.sub nav{display:flex;position:fixed;z-index:5;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));height:70px;margin:0 auto;max-width:536px;padding:0 6px;align-items:center;border:1px solid var(--line);border-radius:99px;background:var(--card)}
+nav::before{display:none}
+nav button,nav .on{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;font-size:11px;color:var(--mute)}
+nav .on{color:var(--a)}
+nav button.scan{flex:none;width:68px;height:68px;margin:0 4px;justify-content:center;border-radius:50%;background:var(--fg);color:var(--bg);transform:translateY(-14px)}
+nav button.scan .hi{width:30px;height:30px}
+body{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
+#a{bottom:calc(96px + env(safe-area-inset-bottom,0px));padding:8px 16px;background:linear-gradient(transparent,var(--bg) 35%)}
+.range{display:flex;flex:none;padding:3px;border-radius:99px;background:var(--bg)}
+.range button{margin:0;min-height:34px;padding:4px 14px;border:0;border-radius:99px;background:none;color:var(--mute)}
+.range button.on{background:var(--a);color:var(--on)}
+.homestats h3{margin:8px 0 0;font-size:40px;line-height:1.1}
+.chart.dense{gap:2px}
+.chart.dense i{border-radius:3px}
+.chart>div{min-width:0}
+.chart em{white-space:nowrap}
