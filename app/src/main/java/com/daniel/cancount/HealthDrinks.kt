@@ -22,6 +22,8 @@ object HealthDrinks {
   private fun done(c: Context) = prefs(c).getStringSet("done", emptySet())!!
   private fun granted(c: Context, p: String) = c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
+  fun connected(c: Context) = Build.VERSION.SDK_INT >= 34 && prefs(c).getBoolean("on", false) && granted(c, "android.permission.health.READ_NUTRITION")
+
   fun connect(a: Activity) {
     if (Build.VERSION.SDK_INT < 34) return
     val wanted = mutableListOf("android.permission.health.READ_NUTRITION", "android.permission.POST_NOTIFICATIONS")

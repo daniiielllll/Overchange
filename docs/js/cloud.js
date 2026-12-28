@@ -281,31 +281,39 @@ function confirmBox(text, label, fn) {
   shade.onclick = (e) => e.target == shade && closePicker();
   document.body.appendChild(shade);
 }
-function onlineSheet() {
+function accountCard() {
   const c = cloudState(),
-    head = modalHead(L("Account", "Cont")),
     btn = (t, fn, cls = "") => `<button class="${cls}" onclick="${fn}">${t}</button>`;
-  if (!cloudReady()) return sheet(`<div class="md">${head}<p>${L("Accounts are not set up in this build.", "Conturile nu sunt configurate în această versiune.")}</p></div>`);
+  if (!cloudReady()) return `<div class="card md"><p>${L("Accounts are not set up in this build.", "Conturile nu sunt configurate în această versiune.")}</p></div>`;
   if (!c.session)
-    return sheet(
-      `<div class="md">${head}<p>${L("Optional. Shares your totals, spending and flavour list with friends you accept.", "Opțional. Totalurile, cheltuielile și aromele tale sunt partajate cu prietenii acceptați.")}</p>` +
+    return (
+      `<div class="card md"><p>${L("Optional. Shares your totals, spending and flavour list with friends you accept.", "Opțional. Totalurile, cheltuielile și aromele tale sunt partajate cu prietenii acceptați.")}</p>` +
         `<label>Email<input id="oce" type="email" autocapitalize="off"></label><label>${L("Password", "Parolă")}<input id="ocp" type="password"></label>` +
         btn(L("Create account", "Creează cont"), "signIn(true)", "go wide") +
         btn(L("Sign in", "Conectare"), "signIn()", "wide") +
         btn(L("Continue with Google", "Continuă cu Google"), "googleSignIn()", "wide") +
         `<p><small>${L("Barcodes you save are shared with all users, with or without an account: only brand, flavour, size and caffeine.", "Codurile salvate sunt partajate cu toți utilizatorii, cu sau fără cont: doar marca, aroma, mărimea și cofeina.")}</small></p>` +
-        `</div>`,
+        `</div>`
     );
   const name = myProfile().name || "";
-  sheet(
-    `<div id="ocf" class="md">${head}<div class="avatar" id="ocav">${initial(name)}</div>` +
+  return (
+    `<div id="ocf" class="card md"><div class="avatar" id="ocav">${initial(name)}</div>` +
       `<label>${L("Display name", "Nume afișat")} <small id="ocsaved" role="status"></small><input maxlength="30" value="${esc(name)}" oninput="$('ocav').innerHTML=initial(this.value)" onchange="saveName(this.value)"></label>` +
       (c.code
         ? `<button class="codepill" onclick="copyCode(this)"><code>${esc(c.code)}</code><span>${COPY_ICON}</span></button>`
         : btn(L("Create account", "Creează cont"), "finishSetup()", "go wide")) +
       `<details><summary>${L("Share codes", "Coduri de partajare")}</summary>${btn(L("Share my theme", "Partajează tema"), "uploadTheme()", "wide")}${btn(L("Share my barcodes", "Partajează codurile de bare"), "uploadPack()", "wide")}<label>${L("Share code", "Cod de partajare")}<input id="ocs" autocapitalize="characters"></label>${btn(L("Get", "Descarcă"), "fetchShared()", "wide")}</details>` +
-      `<hr>${btn(L("Sign out", "Deconectare"), "signOut()", "wide")}${btn(L("Delete Account", "Șterge contul"), "deleteAccount()", "danger wide")}</div>`,
+      `<hr>${btn(L("Sign out", "Deconectare"), "signOut()", "wide")}${btn(L("Delete Account", "Șterge contul"), "deleteAccount()", "danger wide")}` +
+    `<hr><p><small>${L("Barcodes you save are shared with all users: only brand, flavour, size and caffeine. No photos, prices or history.", "Codurile salvate sunt partajate cu toți utilizatorii: doar marca, aroma, mărimea și cofeina. Fără poze, prețuri sau istoric.")}</small></p>` +
+    `<hr><p><small>${L("Move your drinks to another device signed in to this account. Photos stay here.", "Mută băuturile pe alt dispozitiv conectat la acest cont. Pozele rămân aici.")}</small></p><button class="wide" onclick="sendTransfer()">${L("Send to other device", "Trimite pe alt dispozitiv")}</button><button class="wide" onclick="receiveTransfer()">${L("Receive on this device", "Primește pe acest dispozitiv")}</button>` +
+    `</div>`
   );
+}
+/* The account lives on its own page, not in a pop-up. */
+function onlineSheet() {
+  shut();
+  setTab = "Account";
+  go("Settings");
 }
 const finishSetup = () => ensureProfile().then(onlineSheet).then(autoSync).catch(fail);
 async function saveName(value) {
@@ -338,7 +346,7 @@ function copyCode(pill) {
   navigator.clipboard ? navigator.clipboard.writeText(code).then(done, old) : old();
 }
 let pullY = null;
-document.addEventListener("touchstart", (e) => (pullY = $("ocf") && !e.target.closest("#sheet > div")?.scrollTop ? e.touches[0].clientY : null), { passive: true });
+document.addEventListener("touchstart", (e) => (pullY = $("ocf") && !window.scrollY ? e.touches[0].clientY : null), { passive: true });
 document.addEventListener("touchend", (e) => {
   if (pullY != null && e.changedTouches[0].clientY - pullY > 110) autoSync();
   pullY = null;
@@ -433,16 +441,6 @@ addEventListener("load", syncDrinks);
 addEventListener("focus", syncDrinks);
 document.addEventListener("visibilitychange", syncDrinks);
 
-const plainSheet = onlineSheet;
-onlineSheet = () => {
-  plainSheet();
-  if (!cloudState().session || !$("ocf")) return;
-  $("ocf").insertAdjacentHTML(
-    "beforeend",
-    `<hr><p><small>${L("Barcodes you save are shared with all users: only brand, flavour, size and caffeine. No photos, prices or history.", "Codurile salvate sunt partajate cu toți utilizatorii: doar marca, aroma, mărimea și cofeina. Fără poze, prețuri sau istoric.")}</small></p>`,
-  );
-};
-
 /* ---- one-time transfer to another device ----
    The log without photos waits online until the other device (same account) takes it, for 15 minutes at most. */
 const noPictures = (key, v) => (["photo", "img", "pic", "cover", "seen", "seenMeta"].includes(key) || (typeof v == "string" && v.startsWith("data:")) ? undefined : v);
@@ -473,12 +471,3 @@ async function receiveTransfer() {
   }
 }
 
-const sheetBeforeTransfer = onlineSheet;
-onlineSheet = () => {
-  sheetBeforeTransfer();
-  if (!cloudState().session || !$("ocf")) return;
-  $("ocf").insertAdjacentHTML(
-    "beforeend",
-    `<hr><p><small>${L("Move your drinks to another device signed in to this account. Photos stay here.", "Mută băuturile pe alt dispozitiv conectat la acest cont. Pozele rămân aici.")}</small></p><button class="wide" onclick="sendTransfer()">${L("Send to other device", "Trimite pe alt dispozitiv")}</button><button class="wide" onclick="receiveTransfer()">${L("Receive on this device", "Primește pe acest dispozitiv")}</button>`,
-  );
-};

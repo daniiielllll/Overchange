@@ -222,6 +222,7 @@ class MainActivity : ComponentActivity() {
   override fun onResume() {
     super.onResume()
     js("themeRefresh")
+    js("healthRefresh")
     HealthDrinks.ask(this)
     Repo.onExternalChange = { runOnUiThread { js("reload") } }
     if (ready && vm.seen != Repo.revision) js("reload")

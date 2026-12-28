@@ -202,8 +202,7 @@ function settingsView() {
     group_("About", link("What’s new", openSet("Updates"))) +
     `<p class="foot">Overcharge · v${APP_VERSION}<br>Made with AI by B.C. Daniel</p>`;
   const account = () =>
-    `<div class="card list">${link(L("Sign in and sync", "Conectare și sincronizare"), "onlineSheet()")}</div>` +
-    (window.App?.hasHealth?.() ? `<div class="card"><h2>Health Connect</h2><button class="wide" onclick="App.healthConnect()">${L("Connect Health Connect", "Conectează Health Connect")}</button></div>` : "");
+    accountCard() + (window.App?.hasHealth?.() ? `<div class="card md" id="hc">${healthCard()}</div>` : "");
   const backup = () =>
     `<div class="card hero"><small>On this device</small><h1>${S.log.length}</h1><p class="sub">${word(S.log.length, "drink")} saved</p></div><div class="card"><h2>Back up</h2>${autoPanel()}<button class="go wide" onclick="App.export(backupJson())">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button></div><div class="card"><h2>Restore</h2><button class="wide" onclick="App.restore()">Import</button></div><div class="card"><h2>Spreadsheet</h2><details><summary>${L("Date range", "Interval de date")}</summary>${csvPanel()}</details><button class="wide" onclick="exportCsvRange()">Export CSV</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only; leave both dates empty for all of it.</small></p></div>` + row("Drinks and photos stored", storageUsed());
   const packs = () =>
@@ -216,7 +215,16 @@ function settingsView() {
     up = pages[setTab] ? backBtn("Today").replace("go('Today')", openSet("General")) : backBtn("Today");
   return `<div class="sethead">${up}<div><h2>${title}</h2></div></div>` + backupBanner() + body();
 }
+const healthCard = () => {
+  const on = !!App.healthConnected?.();
+  return `<h2>Health Connect</h2><button class="wide" ${on ? "disabled" : 'onclick="App.healthConnect()"'}>${on ? "✓ " + L("Connected", "Conectat") : L("Connect Health Connect", "Conectează Health Connect")}</button>`;
+};
+/* Called by Android on return from the permission screen. */
+function healthRefresh() {
+  if ($("hc")) $("hc").innerHTML = healthCard();
+}
 function view() {
+  const typed = ["oce", "ocp", "ocs"].map((id) => [id, $(id)?.value]); // a redraw must not clear half-typed sign-in fields
   const screen = form ? "form" : tab,
     TABS = ["Today", "Calendar", "Records", "Wrapped", "Collection"],
     moved = screen != shown,
@@ -325,6 +333,7 @@ function view() {
     .querySelectorAll(".heat>i")
     .forEach((e, i) => e.style.setProperty("--d", i));
   if (screen == "Today") countUp(Math.round(sum(today, "mg")), moved);
+  for (const [id, v] of typed) if (v && $(id)) $(id).value = v;
 }
 function countUp(to, moved) {
   const el = $("m").querySelector(".hero h1 span"),
@@ -438,6 +447,17 @@ function netCover(code) {
 }
 /* The drawn can stands in if a product photo cannot be loaded, for example offline. */
 const artUrl = (e) => "data:image/svg+xml," + encodeURIComponent(canArt(e).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
+const rating = (k) => (S.rate[k] ? "★ " + esc(S.rate[k]) : "★ –");
+const starRow = (k) =>
+  `<label onclick="event.stopPropagation()">${L("Rate", "Notează")}<select data-k="${esc(k)}" onchange="setRate(this)"><option value="">–</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option ${+S.rate[k] == n ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
+/* Only the card's own line is updated, so it stays flipped. */
+function setRate(s) {
+  const k = s.dataset.k;
+  if (s.value) S.rate[k] = +s.value;
+  else delete S.rate[k];
+  keep();
+  s.closest(".fc").querySelector(".rt").textContent = rating(k).replace(/&[^;]+;/g, "");
+}
 function card(l) {
   const e = l.at(-1),
     priced = l.filter((x) => x.price > 0),

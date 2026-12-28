@@ -4,7 +4,7 @@ let restoring = false,
 function saveScreen() {
   if (restoring || !window.App?.screen) return;
   const fields = {};
-  document.querySelectorAll("#m input[id],#m select[id]").forEach((el) => (fields[el.id] = el.value));
+  document.querySelectorAll("#m input[id]:not([type=password]),#m select[id]").forEach((el) => (fields[el.id] = el.value));
   App.screen(JSON.stringify({ tab, form, sel, brandF, query, span, rangeFrom, rangeTo, cardShape, P: +P, fields }));
 }
 function restoreScreen(json) {
