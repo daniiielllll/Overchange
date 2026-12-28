@@ -2,7 +2,7 @@ name: Deploy Pages
 
 on:
   push:
-    branches: [main] # change if your default branch differs
+    branches: [main]
     paths:
       - "app/src/main/assets/**"
       - "docs/**"
@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
+  deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -27,84 +27,77 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Assemble site from app assets and web-only files
+      - name: Build the site from the app code plus the web-only files
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          rm -rf _site
-          mkdir -p _site
+          mkdir _site
           cp -a app/src/main/assets/. _site/
           cp -a docs/. _site/
-          touch _site/.nojekyll
-
-      - name: Inject web tags into _site/index.html and stamp sw.js
-        env:
-          BUILD_ID: ${{ github.sha }}
-        run: |
           python3 - <<'EOF'
-          import json
-          import os
-          import re
+          import base64, json, os, re
           from pathlib import Path
 
           site = Path("_site")
-          build_id = os.environ["BUILD_ID"][:7]
 
-          # 1. Inject web-shim.js before the first <script> so window.App is ready
-          index = site / "index.html"
-          html = index.read_text(encoding="utf-8")
+          def sub(pattern, new, text, count=1):
+              out, n = re.subn(pattern, lambda m: new, text, count=count)
+              if not n:
+                  raise SystemExit(f"pattern not found: {pattern}")
+              return out
 
-          shim_tag = '<script src="js/web-shim.js"></script>\n'
-          if "web-shim.js" not in html:
-              if re.search(r"<script\b", html, re.IGNORECASE):
-                  html = re.sub(r"(<script\b)", shim_tag + r"\1", html, count=1, flags=re.IGNORECASE)
-              else:
-                  html = re.sub(r"(</head>)", shim_tag + r"\1", html, count=1, flags=re.IGNORECASE)
+          # Supabase config. Refuse secret keys.
+          url = os.environ.get("SUPABASE_URL", "").strip()
+          key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
+          try:
+              part = key.split(".")[1]
+              role = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["role"]
+          except Exception:
+              role = ""
+          if key.startswith("sb_secret_") or role == "service_role":
+              raise SystemExit("SUPABASE_ANON_KEY holds a secret key")
+          (site / "js/cloud-config.js").write_text(
+              "const CLOUD = " + json.dumps({"url": url, "key": key}) + ";\n")
 
-          # 2. Inject PWA manifest/meta tags (adjust theme-color or add apple-touch-icon as needed)
-          pwa_tags = (
-              '  <link rel="manifest" href="manifest.json">\n'
-              '  <meta name="theme-color" content="#000000">\n'
-              '  <meta name="apple-mobile-web-app-capable" content="yes">\n'
-              '  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n'
-          )
-          if "manifest.json" not in html:
-              html = re.sub(r"(</head>)", pwa_tags + r"\1", html, count=1, flags=re.IGNORECASE)
+          # index.html: app markup, but scripts are started by idb.js
+          html = (site / "index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script src="(js/[^"]+)"></script>', html)
+          html = re.sub(r'<script src="js/[^"]+"></script>\s*', "", html)
+          html = sub(r"script-src 'self' file: 'unsafe-inline'",
+                     "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'", html)
+          html = sub(r'content="width=device-width,initial-scale=1"',
+                     'content="width=device-width,initial-scale=1,viewport-fit=cover"', html)
+          head = ('<title>Overcharge</title>\n'
+                  '<meta name="apple-mobile-web-app-capable" content="yes">\n'
+                  '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n'
+                  '<link rel="manifest" href="manifest.json">\n'
+                  '<link rel="apple-touch-icon" href="icon-512.png">\n'
+                  '<link rel="stylesheet"')
+          html = sub(r'<link rel="stylesheet"', head, html)
+          tail = "".join(f'<script src="{s}"></script>\n' for s in
+                         ["vendor/zxing.js", "vendor/qrcode.js", "vendor/pako.js",
+                          "vendor/jszip.min.js", "idb.js"])
+          tail += ('<script>if ("serviceWorker" in navigator) addEventListener("load", () => '
+                   'navigator.serviceWorker.register("./sw.js").catch(() => {}));</script>\n')
+          (site / "index.html").write_text(html.rstrip() + "\n" + tail, encoding="utf-8")
 
-          # 3. Register service worker before </body>
-          sw_tag = (
-              "\n<script>\n"
-              "  if ('serviceWorker' in navigator) {\n"
-              "    window.addEventListener('load', () => {\n"
-              "      navigator.serviceWorker.register('./sw.js');\n"
-              "    });\n"
-              "  }\n"
-              "</script>\n"
-          )
-          if "sw.js" not in html:
-              html = re.sub(r"(</body>)", sw_tag + r"\1", html, count=1, flags=re.IGNORECASE)
+          # idb.js: take the script list from the app, so new files are picked up
+          files = ["js/web-shim.js", "js/web-backup.js"] + scripts
+          idb = (site / "idb.js").read_text(encoding="utf-8")
+          idb = sub(r"const files = \[[^\]]*\];", f"const files = {json.dumps(files)};", idb)
+          (site / "idb.js").write_text(idb, encoding="utf-8")
 
-          index.write_text(html, encoding="utf-8")
-
-          # 4. Auto-bump cache version & optional precache file list in sw.js
-          sw = site / "sw.js"
-          if sw.exists():
-              sw_text = sw.read_text(encoding="utf-8")
-              sw_text = sw_text.replace("__BUILD__", build_id)
-
-              if "/*__PRECACHE_FILES__*/" in sw_text:
-                  files = sorted(
-                      f"./{p.relative_to(site).as_posix()}"
-                      for p in site.rglob("*")
-                      if p.is_file() and p.name not in {".nojekyll", "sw.js"}
-                  )
-                  files.insert(0, "./")
-                  sw_text = sw_text.replace("/*__PRECACHE_FILES__*/", json.dumps(files, indent=2))
-
-              sw.write_text(sw_text, encoding="utf-8")
+          # New cache name on every deploy
+          sw = (site / "sw.js").read_text(encoding="utf-8")
+          sw = sub(r'const CACHE = "[^"]*";',
+                   f'const CACHE = "overcharge-pwa-{os.environ["GITHUB_SHA"][:7]}";', sw)
+          (site / "sw.js").write_text(sw, encoding="utf-8")
           EOF
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v4
+        id: deployment
