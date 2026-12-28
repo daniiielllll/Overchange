@@ -95,5 +95,8 @@
         <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
       </intent-filter>
     </activity-alias>
+    <activity-alias android:name=".HealthRationaleOld" android:targetActivity=".MainActivity" android:exported="true">
+      <intent-filter><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/></intent-filter>
+    </activity-alias>
   </application>
 </manifest>

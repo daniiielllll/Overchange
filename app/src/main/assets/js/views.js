@@ -219,6 +219,7 @@ function view() {
     moved = screen != shown,
     dir = TABS.indexOf(screen) < TABS.indexOf(shown) ? "rev" : "fwd";
   shown = screen;
+  $("n").style.display = form ? "none" : ""; // no tabs while adding
   const today = S.log.filter((e) => dayOf(e) == day(Date.now()));
   applyTheme();
   document.body.classList?.toggle("still", !!S.still);
@@ -233,7 +234,7 @@ function view() {
       `<div class="card hero"><small>Caffeine today</small><div><h1><span>${mg}</span><i>mg</i></h1><p><b>${fmt(cans)}</b> ${word(cans, "can")}<br><b>${volume(sum(today, "ml"))}</b></p></div></div>${tipCard()}${recent()}` +
       repeatCard() +
       `<div class="card trio"><div><b>${run}</b><small>day streak · best ${max}</small></div><div><b>${daysOff()}</b><small>${word(daysOff(), "day")} off this month</small></div><div><b>${money(sum(today, "cost"))}</b><small>spent today</small></div></div>` +
-      `<h2>Today’s log</h2>${items(today) || "<p>Nothing yet today.</p>"}`;
+      `<h2>Today’s log</h2>${items(today) || "<p>Nothing yet today. Tap Add can to start.</p>"}`;
   } else if (tab == "Badges") h = badgeView();
   else if (tab == "Settings" || tab == "Themes") h = settingsView();
   else if (tab == "Calendar") {
@@ -265,7 +266,7 @@ function view() {
     h +=
       "</div>" +
       (sel.startsWith(m)
-        ? `<h2>${nice(sel)}</h2>` + (dl.length ? stats(dl) + items(dl) : "<p>Nothing logged this day.</p>")
+        ? `<h2>${nice(sel)}</h2>` + (dl.length ? stats(dl) + items(dl) : "<p>Nothing logged this day. Tap another day.</p>")
         : "<p>Tap a day to see its history.</p>");
   } else if (tab == "Records") {
     const p = predict(),
@@ -622,7 +623,7 @@ function sift(v) {
   document.querySelectorAll(".fc").forEach((c) => (c.hidden = !c.dataset.q.includes(q)));
 }
 let colTab = "got";
-const colTabs = (n) => `<div class="two">${[["got", `${L("Collected", "Colecție")} (${n})`], ["try", `${L("To try", "De încercat")} (${(S.wish || []).length})`]].map(([k, t]) => `<button class="${colTab == k ? "go" : ""}" onclick="colTab='${k}';view()">${t}</button>`).join("")}</div>`;
+const colTabs = (n) => gameButtons() + `<div class="two">${[["got", `${L("Collected", "Colecție")} (${n})`], ["try", `${L("To try", "De încercat")} (${(S.wish || []).length})`]].map(([k, t]) => `<button class="${colTab == k ? "go" : ""}" onclick="colTab='${k}';view()">${t}</button>`).join("")}</div>`;
 const wishName = (w) => (typeof w == "string" ? w : w.name);
 const wishList = () =>
   `<div class="card"><h2>+ ${L("Add flavour", "Adaugă aromă")}</h2><input id="wish" placeholder="${L("Name", "Nume")}"><input id="wishNote" placeholder="${L("Brand, store or price (optional)", "Marcă, magazin sau preț (opțional)")}"><button class="go" onclick="addWish()">${L("Add", "Adaugă")}</button></div>` +

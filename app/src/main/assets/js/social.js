@@ -115,7 +115,15 @@ function recap(range, shape = cardShape) {
     unit = cans == 1 ? "can" : "cans";
   card(48, pick(300, 216, 174), 984, pick(730, 560, 390));
   text(cans, 100, pick(560, 420, 390), pick(260, 200, 170), t.a, stack ? 880 : 340, "left", 800);
-  text(unit, 108, pick(630, 478, 460), 44, t.mute);
+  let run = 0,
+    best = 0,
+    prev = 0;
+  for (const d of [...new Set(l.filter((e) => e.cans).map(dayOf))].sort()) {
+    run = Date.parse(d) - prev == 864e5 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = Date.parse(d);
+  }
+  text(`${unit} · ${L("best streak", "serie maximă")}: ${best}`, 108, pick(630, 478, 460), 44, t.mute, stack ? 880 : 340);
   const chart = buckets(l, range.from, range.to),
     x0 = stack ? 100 : 480,
     width = stack ? 880 : 504,
@@ -252,7 +260,7 @@ function buildFriendSnapshot(now = Date.now()) {
   const byFlavour = Object.values(group(drinks(), (e) => keys(e).brandKey + "|" + keys(e).flavourKey))
     .map((l) => {
       const e = l.at(-1);
-      return [keys(e).brandKey, keys(e).flavourKey, `${e.brand} ${e.flavour}`.trim().slice(0, 50), fmt(sum(l, "cans"))];
+      return [keys(e).brandKey, keys(e).flavourKey, `${e.brand} ${e.flavour}`.trim().slice(0, 50), fmt(sum(l, "cans")), +S.rate[`${e.brand} ${e.flavour}`] || 0];
     })
     .sort((a, b) => b[3] - a[3]);
   const brands = new Map(drinks().map((e) => [keys(e).brandKey, e.brand.trim().slice(0, 30)]));
@@ -266,6 +274,8 @@ function buildFriendSnapshot(now = Date.now()) {
     recent: totals(S.log.filter((e) => e.t > now - 30 * 864e5 && e.t <= now)),
     brands: [...brands],
     flavourCount: byFlavour.length,
+    month: day(new Date(now)).slice(0, 7),
+    fresh: newThisMonth(now),
     flavours: byFlavour,
   };
 }
@@ -286,7 +296,7 @@ function parseSnapshot(json) {
       str = (v, n) => String(v ?? "").slice(0, n),
       totals = (o) => ({ cans: num(o.cans), mg: num(o.mg), cost: num(o.cost) });
     if (x.v !== 2 || !FRIEND_ID.test(x.friendId) || !(x.lastUpdated > 0) || isNaN(new Date(x.lastUpdated))) return null;
-    const flavours = x.flavours.slice(0, 1000).map((f) => [str(f[0], 60), str(f[1], 80), str(f[2], 50), num(f[3])]);
+    const flavours = x.flavours.slice(0, 1000).map((f) => [str(f[0], 60), str(f[1], 80), str(f[2], 50), num(f[3]), Math.min(10, num(f[4]))]);
     return {
       v: 2,
       friendId: x.friendId,
@@ -298,6 +308,8 @@ function parseSnapshot(json) {
       brands: x.brands.slice(0, 300).map((b) => [str(b[0], 60), str(b[1], 30)]),
       flavourCount: Math.max(flavours.length, Math.floor(num(x.flavourCount))),
       flavours,
+      month: str(x.month, 7),
+      fresh: num(x.fresh),
     };
   } catch (e) {
     return null;
@@ -405,4 +417,43 @@ function copyCard() {
     () => note("Copied."),
     () => note("Could not copy code."),
   ) ?? note("Could not copy code.");
+}
+/* Tier list and monthly challenge. Tiers come from the 1–10 ratings. */
+const tierOf = (r) => (r >= 9 ? "S" : r >= 7 ? "A" : r >= 5 ? "B" : "C");
+function newThisMonth(now = Date.now()) {
+  const d = new Date(now),
+    start = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  return Object.values(group(drinks(), fkey)).filter((l) => Math.min(...l.map((e) => e.t)) >= start).length;
+}
+const gameButtons = () => `<div class="two"><button onclick="tierSheet()">${L("Tier list", "Clasament pe niveluri")}</button><button onclick="challengeSheet()">${L("Challenge", "Provocare")}</button></div>`;
+function tierSheet(id = "") {
+  const friends = savedFriends(),
+    friend = friends.find((f) => f.friendId == id);
+  const mine = Object.values(group(drinks(), fkey)).map((l) => {
+    const name = `${l.at(-1).brand} ${l.at(-1).flavour}`;
+    return { name: name.trim().slice(0, 50), r: +S.rate[name] || 0 };
+  });
+  const own = new Map(mine.map((x) => [x.name.toLowerCase(), x.r]));
+  const list = friend ? parseSnapshot(friend.snapshotJson).flavours.map((f) => ({ name: f[2], r: f[4] })) : mine;
+  const rows = ["S", "A", "B", "C"].map((t) => {
+    const items = list.filter((x) => x.r && tierOf(x.r) == t).sort((a, b) => b.r - a.r).map((x) => {
+      const me = friend && own.get(x.name.toLowerCase());
+      return `<div>${esc(x.name)} <small>${x.r}/10${me ? ` · ${L("you", "tu")}: ${tierOf(me)}` : ""}</small></div>`;
+    });
+    return `<div class="card"><h2>${t}</h2>${items.join("") || "<small>–</small>"}</div>`;
+  });
+  const options = friends.map((f) => `<option value="${esc(f.friendId)}" ${f.friendId == id ? "selected" : ""}>${esc(f.nickname)}</option>`).join("");
+  sheet(`<select onchange="tierSheet(this.value)"><option value="">${L("My list", "Lista mea")}</option>${options}</select>` + rows.join("") +
+    `<p><small>S 9–10 · A 7–8 · B 5–6 · C 1–4. ${L("Rate a can in Collection to place it.", "Notează o doză în Colecție ca să apară.")}</small></p><button onclick="shut()">${L("Close", "Închide")}</button>`);
+}
+function challengeSheet() {
+  const month = day(new Date()).slice(0, 7);
+  const players = [{ name: L("You", "Tu"), n: newThisMonth() }, ...savedFriends().map((f) => {
+    const s = parseSnapshot(f.snapshotJson);
+    return { name: f.nickname, n: s.month == month ? s.fresh : 0 };
+  })].sort((a, b) => b.n - a.n);
+  sheet(`<h2>${L("New flavours this month", "Arome noi luna aceasta")}</h2>` +
+    players.map((p, i) => `<div class="item"><b>${i + 1}.</b><span style="flex:1">${esc(p.name)}</span><b>${p.n}</b></div>`).join("") +
+    (players.length < 2 ? `<p>${L("Add a friend from the friends button to compete.", "Adaugă un prieten ca să concurați.")}</p>` : "") +
+    `<button onclick="shut()">${L("Close", "Închide")}</button>`);
 }

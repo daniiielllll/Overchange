@@ -194,6 +194,10 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun shortcut(i: Intent) {
+    if (i.action == "android.intent.action.VIEW_PERMISSION_USAGE" || i.action == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE") {
+      i.action = null
+      startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://daniiielllll.github.io/Overcharge/privacy.html")))
+    }
     i.data?.takeIf { it.scheme == "overcharge" && it.host == "auth" }?.let { uri ->
       i.data = null
       uri.getQueryParameter("code")?.let { js("cloudCallback", it) }
