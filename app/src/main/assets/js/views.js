@@ -164,7 +164,7 @@ const items = (l) =>
     .map((e) => {
       const pic = coverOf(e) || (!e.code && shot(e.photo)),
         at = new Date(e.t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
-      return `<div class="item log" onclick="open_(S.log.find(x=>x.t==${e.t}))"><i class="stripe" style="background:hsl(${hue(e.flavour)} 90% 62%)"></i>${pic ? `<img loading="lazy" decoding="async" alt="" src="${esc(pic)}">` : ""}<button class="open"><span>${esc(e.brand)} ${esc(e.flavour)}</span><small>${nice(dayOf(e))}, ${at} · ${Math.round(e.ml)} ml${e.part < 1 ? " · " + e.part * 100 + "%" : ""}${e.tag ? " · " + TAGS[e.tag] : ""}</small></button><span class="end"><b>${Math.round(e.mg)} mg</b><button class="del" onclick="event.stopPropagation();dropLog(${e.t},true)">Delete</button></span></div>`;
+      return `<div class="item log" onclick="open_(S.log.find(x=>x.t==${e.t}))"><i class="stripe" style="background:hsl(${hue(e.flavour)} 90% 62%)"></i>${pic ? `<img loading="lazy" decoding="async" alt="" src="${esc(pic)}">` : ""}<button class="open"><span>${esc(e.brand)} ${esc(e.flavour)}</span><small>${nice(dayOf(e))}, ${at}${e.ml > 0 ? " · " + Math.round(e.ml) + " ml" : ""}${e.part < 1 ? " · " + e.part * 100 + "%" : ""}${e.tag ? " · " + TAGS[e.tag] : ""}</small></button><span class="end"><b>${Math.round(e.mg)} mg</b><button class="del" onclick="event.stopPropagation();dropLog(${e.t},true)">Delete</button></span></div>`;
     })
     .join("");
 /* Settings show their choices as buttons, because the system pop-up list ignores the theme. */
@@ -194,13 +194,16 @@ const group_ = (name, body) => `<h4>${name}</h4><div class="card list">${body}</
 const openSet = (t) => `setTab='${t}';view();scrollTo(0,0)`;
 function settingsView() {
   const general = () =>
-    group_("Account", link(L("Account", "Cont"), "onlineSheet()")) +
-    `<h4>${L("Preferences", "Preferințe")}</h4><div class="card"><label>Language<select onchange="setLanguage(this.value)">${[["","System"],["en","English"],["ro","Română"]].map(([v,n]) => `<option value="${v}" ${(S.lang||"")==v?"selected":""}>${n}</option>`).join("")}</select></label><label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}${window.App?.hasHealth?.() ? `<button class="wide" onclick="App.healthConnect()">${L("Connect Health Connect", "Conectează Health Connect")}</button>` : ""}${sw("Online barcode lookup", !S.offline, "S.offline=!this.checked;keep()")}<p><small>${L("Only the barcode is sent to Open Food Facts.", "Se trimite doar codul de bare la Open Food Facts.")}</small></p></div>` +
+    group_("Account", link(L("Account", "Cont"), openSet("Account"))) +
+    `<h4>${L("Preferences", "Preferințe")}</h4><div class="card"><label>Language<select onchange="setLanguage(this.value)">${[["","System"],["en","English"],["ro","Română"]].map(([v,n]) => `<option value="${v}" ${(S.lang||"")==v?"selected":""}>${n}</option>`).join("")}</select></label><label>Currency<select onchange="S.cur=this.value;keep()">${["lei", "€", "$", "£", "Ft"].map((c) => `<option ${c == cur() ? "selected" : ""}>${c}</option>`).join("")}</select></label><p><small>This changes the symbol only. Saved prices are not converted.</small></p>${lookSettings("feedback")}${sw("Online barcode lookup", !S.offline, "S.offline=!this.checked;keep()")}<p><small>${L("Only the barcode is sent to Open Food Facts.", "Se trimite doar codul de bare la Open Food Facts.")}</small></p></div>` +
     pushCard() +
     group_("Appearance", link("Theme", openSet("Themes"))) +
     group_("Data", link("Backup and restore", openSet("Backup")) + link("Barcode packs", openSet("Packs"))) +
     group_("About", link("What’s new", openSet("Updates"))) +
     `<p class="foot">Overcharge · v${APP_VERSION}<br>Made with AI by B.C. Daniel</p>`;
+  const account = () =>
+    `<div class="card list">${link(L("Sign in and sync", "Conectare și sincronizare"), "onlineSheet()")}</div>` +
+    (window.App?.hasHealth?.() ? `<div class="card"><h2>Health Connect</h2><button class="wide" onclick="App.healthConnect()">${L("Connect Health Connect", "Conectează Health Connect")}</button></div>` : "");
   const backup = () =>
     `<div class="card hero"><small>On this device</small><h1>${S.log.length}</h1><p class="sub">${word(S.log.length, "drink")} saved</p></div><div class="card"><h2>Back up</h2>${autoPanel()}<button class="go wide" onclick="App.export(backupJson())">Export backup (${window.ocWeb ? "JSON" : "ZIP"})</button></div><div class="card"><h2>Restore</h2><button class="wide" onclick="App.restore()">Import</button></div><div class="card"><h2>Spreadsheet</h2><details><summary>${L("Date range", "Interval de date")}</summary>${csvPanel()}</details><button class="wide" onclick="exportCsvRange()">Export CSV</button><p><small>The ${window.ocWeb ? "JSON file" : "ZIP"} is the full backup, photos included. CSV holds the drink history only; leave both dates empty for all of it.</small></p></div>` + row("Drinks and photos stored", storageUsed());
   const packs = () =>
@@ -208,7 +211,7 @@ function settingsView() {
   const themes = () =>
     `<div class="card"><h2>${L("Display", "Afișaj")}</h2>${lookSettings("look")}</div>` + themeList() +
     (window.ocWeb ? "" : `<div class="card"><h2>${L("Widgets", "Widgeturi")}</h2>${lookSettings("widget")}${widgetPreview()}${widgetSettings()}</div>`);
-  const pages = { Themes: ["Themes", themes], Updates: ["What’s new", updates], Backup: ["Backup and restore", backup], Packs: ["Barcode packs", packs] },
+  const pages = { Account: [L("Account", "Cont"), account], Themes: ["Themes", themes], Updates: ["What’s new", updates], Backup: ["Backup and restore", backup], Packs: ["Barcode packs", packs] },
     [title, body] = pages[setTab] || ["Settings", general],
     up = pages[setTab] ? backBtn("Today").replace("go('Today')", openSet("General")) : backBtn("Today");
   return `<div class="sethead">${up}<div><h2>${title}</h2></div></div>` + backupBanner() + body();
@@ -368,7 +371,7 @@ function okay() {
 }
 function repeatCard() {
   const l = [...S.log].reverse().find((e) => !e.pw);
-  return l ? `<button class="repeat" onclick="quickAdd()"><span><small>${L("Repeat last", "Repetă ultima")}</small><b>${esc(l.brand)} ${esc(l.flavour)}</b></span><mark>+ 1</mark></button>` : "";
+  return l ? `<button class="repeat" onclick="quickAdd()"><span><small>${L("Repeat last", "Repetă ultima")}</small><b>${esc(l.brand)} ${esc(l.flavour)}</b></span><mark style="white-space:nowrap;flex:none">+ 1</mark></button>` : "";
 }
 const opt = (act, title, sub, cls = "") => `<button class="opt ${cls}" onclick="${act}"><span><b>${title}</b><small>${sub}</small></span>›</button>`;
 function addMenu() {
@@ -446,13 +449,13 @@ function card(l) {
     usual = old.length ? sum(old, "price") / old.length : 0,
     diff = usual ? last.price - usual : 0;
   return (
-    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${canHue(e)} 85% 55%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" onload="tint(this)" src="${esc(pic)}">` : web ? `<img loading="lazy" alt="" style="object-fit:contain;background:#fff" src="${esc(web)}" data-alt="${esc(artUrl(e))}" onerror="this.onerror=null;this.style.background='none';this.src=this.dataset.alt">` : canArt(e)}<div class="cap"><b>${esc(k)}</b><br><small>${plural(sum(l, "cans"), "can")} · <span class="rt">${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"}</span></small></div></div><div class="face back">` +
+    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${canHue(e)} 85% 55%)" onclick="this.classList.toggle('on')"><div><div class="face">${pic ? `<img loading="lazy" decoding="async" alt="" onload="tint(this)" src="${esc(pic)}">` : web ? `<img loading="lazy" alt="" style="object-fit:contain;background:#fff" src="${esc(web)}" data-alt="${esc(artUrl(e))}" onerror="this.onerror=null;this.style.background='none';this.src=this.dataset.alt">` : canArt(e)}<div class="cap"><b>${esc(k)}</b><br><small>${plural(sum(l, "cans"), "can")} · <span class="rt">${rating(k)}</span></small></div></div><div class="face back">` +
     row("Cans", fmt(sum(l, "cans"))) +
     row("Per can", `${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}`) +
     row("Last had", nice(dayOf(l.at(-1)))) +
     row("Price", last ? money(last.price) : "none") +
     row("Trend", Math.abs(diff) < 0.01 ? "steady" : money(Math.abs(diff)) + (diff > 0 ? " dearer" : " cheaper")) +
-    `<select data-k="${esc(k)}" onclick="event.stopPropagation()" onchange="S.rate[this.dataset.k]=this.value;keep();this.closest('.fc').querySelector('.rt').textContent=this.value?this.value+'/10':'not rated'"><option value="">Rate</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<option ${S.rate[k] == i ? "selected" : ""}>${i}</option>`).join("")}</select><button onclick="event.stopPropagation();renameCan(${e.t})">Rename / merge</button><button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();pickCover(this.dataset.k)">Set cover</button>${coverOf(e) ? `<button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();delete S.cover[this.dataset.k];keep();view()">Remove cover</button>` : ""}</div></div></div>`
+    `${starRow(k)}<button onclick="event.stopPropagation();renameCan(${e.t})">Rename / merge</button><button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();pickCover(this.dataset.k)">Set cover</button>${coverOf(e) ? `<button data-k="${esc(fkey(e))}" onclick="event.stopPropagation();delete S.cover[this.dataset.k];keep();view()">Remove cover</button>` : ""}</div></div></div>`
   );
 }
 /* Cans saved to the database only also belong to the collection, with no drink logged. */
@@ -526,9 +529,9 @@ function saveEdit(code) {
 function savedCard(e) {
   const k = e.brand + " " + e.flavour;
   return (
-    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${canHue(e)} 85% 55%)" onclick="this.classList.toggle('on')"><div><div class="face"><img loading="lazy" decoding="async" alt="" onload="tint(this)" src="${esc(coverOf(e) || e.pic)}"><div class="cap"><b>${esc(k)}</b><br><small>${L("Not had yet", "Încă nebăută")} · <span class="rt">${S.rate[k] ? esc(S.rate[k]) + "/10" : "not rated"}</span></small></div></div><div class="face back">` +
+    `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${canHue(e)} 85% 55%)" onclick="this.classList.toggle('on')"><div><div class="face"><img loading="lazy" decoding="async" alt="" onload="tint(this)" src="${esc(coverOf(e) || e.pic)}"><div class="cap"><b>${esc(k)}</b><br><small>${L("Not had yet", "Încă nebăută")} · <span class="rt">${rating(k)}</span></small></div></div><div class="face back">` +
     row("Per can", `${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}`) +
-    `<select data-k="${esc(k)}" onclick="event.stopPropagation()" onchange="S.rate[this.dataset.k]=this.value;keep();this.closest('.fc').querySelector('.rt').textContent=this.value?this.value+'/10':'not rated'"><option value="">Rate</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<option ${S.rate[k] == i ? "selected" : ""}>${i}</option>`).join("")}</select><button data-c="${esc(e.code)}" onclick="event.stopPropagation();editSaved(this.dataset.c)">${L("Edit", "Editează")}</button><button data-c="${esc(e.code)}" onclick="event.stopPropagation();dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div></div></div>`
+    `${starRow(k)}<button data-c="${esc(e.code)}" onclick="event.stopPropagation();editSaved(this.dataset.c)">${L("Edit", "Editează")}</button><button data-c="${esc(e.code)}" onclick="event.stopPropagation();dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div></div></div>`
   );
 }
 function found() {
@@ -623,7 +626,7 @@ function sift(v) {
   document.querySelectorAll(".fc").forEach((c) => (c.hidden = !c.dataset.q.includes(q)));
 }
 let colTab = "got";
-const colTabs = (n) => gameButtons() + `<div class="two">${[["got", `${L("Collected", "Colecție")} (${n})`], ["try", `${L("To try", "De încercat")} (${(S.wish || []).length})`]].map(([k, t]) => `<button class="${colTab == k ? "go" : ""}" onclick="colTab='${k}';view()">${t}</button>`).join("")}</div>`;
+const colTabs = (n) => `<div class="two">${[["got", `${L("Collected", "Colecție")} (${n})`], ["try", `${L("To try", "De încercat")} (${(S.wish || []).length})`]].map(([k, t]) => `<button class="${colTab == k ? "go" : ""}" onclick="colTab='${k}';view()">${t}</button>`).join("")}</div>`;
 const wishName = (w) => (typeof w == "string" ? w : w.name);
 const wishList = () =>
   `<div class="card"><h2>+ ${L("Add flavour", "Adaugă aromă")}</h2><input id="wish" placeholder="${L("Name", "Nume")}"><input id="wishNote" placeholder="${L("Brand, store or price (optional)", "Marcă, magazin sau preț (opțional)")}"><button class="go" onclick="addWish()">${L("Add", "Adaugă")}</button></div>` +
