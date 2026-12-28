@@ -49,15 +49,15 @@ function wrapped() {
     : `<div class="card hero wr"><div><small>Your ${title}</small><h1>${fmt(cans)} <i>${word(cans, "can")}</i></h1></div><div class="quad">${tile(Math.round(sum(l, "mg")), "mg caffeine")}${tile(money(sum(l, "cost")), "spent")}${tile(volume(sum(l, "ml")), "drunk")}${tile(flavours.length, word(flavours.length, "flavour"))}</div></div>` +
       (top ? `<div class="card topf">${coverOf(top[0]) ? `<img alt="" src="${esc(coverOf(top[0]))}">` : ""}<mark>Top flavour</mark><br><b>${esc(shortName(top.concat(dbCans().filter((d) => fkey(d) == fkey(top[0])))))}</b><br><small>${plural(sum(top, "cans"), "can")} <span>${"★".repeat(Math.min(5, Math.floor(+S.rate[`${top[0].brand} ${top[0].flavour}`] || 0)))}</span></small></div>` : "");
   return (
-    `<div class="two slim">${mode(span != "custom" && span != "century", "month", L("By month", "Pe luni"))}${mode(span == "custom", "custom", L("From–to", "De la–până la"))}</div>` +
     (span == "custom" ? `<div class="two">${field("From", "from", rangeFrom)}${field("To", "to", rangeTo)}</div>` : span == "century" ? "" : picker(span == "year")) +
+    `<div class="two slim">${mode(span != "custom" && span != "century", "month", L("By month", "Pe luni"))}${mode(span == "custom", "custom", L("From–to", "De la–până la"))}</div>` +
     summary +
     versus +
     (l.length
       ? `<small class="label">Story formats</small><div class="shapes">${[["story", "9:16 Story"], ["portrait", "4:5 Portrait"], ["square", "1:1 Square"]].map(([v, n]) => `<button class="${v == cardShape ? "go" : ""}" onclick="cardShape='${v}';view()">${n}</button>`).join("")}</div>` +
         `<img class="recap" alt="Recap card" src="${recap(range)}">`
       : "") +
-    `<div class="two slim">${l.length ? `<button class="go" onclick="shareWrapped()">Share card</button>` : ""}<button onclick="friendsSheet()">${L("Offline Compare", "Compară offline")}</button></div>` +
+    `<div class="two slim">${l.length ? `<button onclick="shareWrapped()">Share card</button>` : ""}<button onclick="friendsSheet()">${L("Offline Compare", "Compară offline")}</button></div>` +
     (l.length ? "" : `<p>${range.hint || "Nothing logged here. Pick another month."}</p>`)
   );
 }
@@ -336,7 +336,7 @@ function view() {
     moved = screen != shown,
     dir = TABS.indexOf(screen) < TABS.indexOf(shown) ? "rev" : "fwd";
   shown = screen;
-  queueMicrotask(() => form && !$("bk") && $("m").insertAdjacentHTML("afterbegin", `<button id="bk" class="backbtn2" onclick="back()">← ${L("Back", "Înapoi")}</button>`));
+  queueMicrotask(() => form && !$("bk") && $("m").insertAdjacentHTML("afterbegin", `<div id="bk">${backBtn("Today").replace(/onclick="[^"]*"/, 'onclick="back()"')}</div>`));
   document.body.dataset.tab = tab;
   if (tab != "Today") window.repeatSeen = true; // shown only until you first leave Home
   $("n").style.display = form ? "none" : ""; // no tabs while adding
@@ -486,7 +486,11 @@ function okay() {
 }
 function repeatCard() {
   const l = [...S.log].reverse().find((e) => !e.pw);
-  return l ? `<button class="repeat" onclick="quickAdd()"><span><small>${L("Repeat last", "Repetă ultima")}</small><b>${esc(l.brand)} ${esc(l.flavour)}</b></span><mark style="white-space:nowrap;flex:none">+ 1</mark></button>` : "";
+  if (l && !window.repeatTimer) window.repeatTimer = setTimeout(() => {
+    window.repeatGone = true;
+    document.querySelector(".repeat")?.remove();
+  }, 5000);
+  return l && !window.repeatGone ? `<button class="repeat" onclick="quickAdd()"><span><small>${L("Repeat last", "Repetă ultima")}</small><b>${esc(l.brand)} ${esc(l.flavour)}</b></span><mark style="white-space:nowrap;flex:none">+ 1</mark></button>` : "";
 }
 const opt = (act, title, sub, cls = "") => `<button class="opt ${cls}" onclick="${act}"><span><b>${title}</b><small>${sub}</small></span>›</button>`;
 function addMenu() {
@@ -730,13 +734,7 @@ function quickRows() {
   const l = [...S.log].reverse().find((e) => !e.pw),
     same = (d) => l && fkey(d) == fkey(l) && d.each == l.each;
   menu = [...(l ? [template(l)] : []), ...top3().filter((d) => !same(d))];
-  return menu
-    .map(
-      (d, i) =>
-        i == 0 ? "" : (i == 1 ? "<small>Favourites:</small>" : "") +
-        `<div class="quick"><span>${esc(d.brand)} ${esc(d.flavour)}<br><small>${esc(d.each)} ml</small></span>${[0.25, 0.5, 1].map((p) => `<button onclick="shut();logPart(menu[${i}],${p})">${p * 100}%</button>`).join("")}</div>`,
-    )
-    .join("");
+  return "";
 }
 const canArt = (e) =>
   `<svg viewBox="0 0 100 150" aria-hidden="true" style="display:block;width:100%;height:100%;color:hsl(${hue(e.flavour)} 80% 52%)"><rect x="28" y="12" width="44" height="8" rx="3" fill="#bbb"/><rect x="22" y="18" width="56" height="114" rx="12" fill="currentColor"/><rect x="28" y="24" width="7" height="102" rx="3" fill="#fff" opacity=".3"/><path d="M55 40 40 76h11l-6 30 18-40H52z" fill="#fff"/></svg>`;

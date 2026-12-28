@@ -64,7 +64,7 @@ const TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" strok
 function drawFriends() {
   seenReplies.clear();
   sheet(
-    `<div id="fr" class="md"><button class="backbtn2" onclick="shut()">← ${L("Back", "Înapoi")}</button>${modalHead(L("Friends", "Prieteni"), `<button id="frr" class="ib" aria-label="${L("Refresh", "Reîmprospătează")}" onclick="refreshFriends(true)"><span>↻</span></button>`)}` +
+    `<div id="fr" class="md">${backBtn("Today").replace(/onclick="[^"]*"/, 'onclick="shut()"')}${modalHead(L("Friends", "Prieteni"), "")}` +
       `<p class="sub2">${L("Connect and buzz friends", "Conectează-te și dă un buzz")}</p><div id="frin"></div><div class="addrow"><input id="occ" placeholder="OVC-XXXXXXXX" aria-label="${L("Add friend by code", "Adaugă prieten după cod")}" autocapitalize="characters"><button class="go" onclick="addFromRow()">${L("Add", "Adaugă")}</button></div><div id="frlist"></div></div>`,
   );
   patchFriends();
@@ -95,7 +95,7 @@ function patchFriends() {
   const rows = list.map((f) => {
     const id = esc(f.id), pair = esc(f.pair), friend = f.status == "accepted";
     const actions = friend
-      ? btn("⚡ Buzz!", `pingPick('${id}')`) + btn(TRASH, `removeFriend('${pair}')`, "ib del", L("Remove", "Șterge"))
+      ? btn("Buzz", `pingPick('${id}')`) + btn(TRASH, `removeFriend('${pair}')`, "ib del", L("Remove", "Șterge"))
       : (f.mine ? "" : btn(L("Accept", "Acceptă"), `friendAct('${pair}',true)`)) + btn(f.mine ? L("Cancel", "Anulează") : L("Decline", "Refuză"), `friendAct('${pair}',false)`, "ib");
     return `<div class="frow"><div class="who"${friend ? ` onclick="showFriend('${CLOUD_PRE + id}')"` : ""}><i>${initial(f.name)}</i><span>${name(f.id)}${!friend && f.mine ? `<small>${L("Request sent", "Cerere trimisă")}</small>` : ""}</span></div><div class="acts">${actions}</div></div>`;
   }).join("");
