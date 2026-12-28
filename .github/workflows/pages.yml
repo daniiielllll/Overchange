@@ -52,7 +52,7 @@ jobs:
           index = site / "index.html"
           html = index.read_text(encoding="utf-8")
 
-          shim_tag = '<script src="web-shim.js"></script>\n'
+          shim_tag = '<script src="js/web-shim.js"></script>\n'
           if "web-shim.js" not in html:
               if re.search(r"<script\b", html, re.IGNORECASE):
                   html = re.sub(r"(<script\b)", shim_tag + r"\1", html, count=1, flags=re.IGNORECASE)
