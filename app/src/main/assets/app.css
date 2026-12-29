@@ -1082,3 +1082,7 @@ nav button,nav .on{padding:3px 0;gap:1px}
 nav button.scan,nav button.scan:active{width:50px;height:50px;transform:translateY(-8px)}
 nav button.scan:active{transform:translateY(-8px) scale(.94)}
 #fd>button:not(.backbtn),#fd>label+button{display:block;width:100%;margin:8px 0}
+
+/* Settings rows: the card hugs its text instead of adding its own padding around each button. */
+body[data-tab="Settings"] #m .card.list{padding:0 14px}
+body[data-tab="Settings"] #m button.link{min-height:44px;padding:0}
