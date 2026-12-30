@@ -499,6 +499,21 @@ function healthAsk(id, name, mg, title, yesText, noText) {
   d.showModal();
   document.activeElement?.blur(); // no focus ring on "No"
 }
+/* A short list of choices in the middle of the screen, above any open sheet. */
+function pick(title, choices) {
+  $("choose")?.remove();
+  const d = document.createElement("dialog");
+  d.id = "choose";
+  d.innerHTML = `<small>${title}</small>` + choices.map(([html]) => `<button>${html}</button>`).join("");
+  d.querySelectorAll("button").forEach((b, i) => (b.onclick = () => {
+    d.remove();
+    choices[i][1]();
+  }));
+  d.addEventListener("cancel", () => d.remove());
+  document.body.appendChild(d);
+  d.showModal();
+  document.activeElement?.blur();
+}
 function repeatCard() {
   const l = [...S.log].reverse().find((e) => !e.pw);
   if (l && !window.repeatTimer) window.repeatTimer = setTimeout(() => {
@@ -600,7 +615,7 @@ function card(l) {
   );
 }
 /* Cans saved to the database only also belong to the collection, with no drink logged. */
-const dbCans = () => Object.entries(S.customBarcodes || {}).filter(([, d]) => String(d.pic || "").startsWith("data:image/")).map(([code, d]) => ({ ...d, code }));
+const dbCans = () => Object.entries(S.customBarcodes || {}).filter(([, d]) => String(d.pic || "").startsWith("data:image/")).map(([k, d]) => ({ ...d, code: bare(k), slot: k }));
 /* The card's line takes the can's colour: from the photo, then the scan's colour count, then the brand. */
 const BRAND_HUE = { hell: 355, redbull: 220, monster: 100, burn: 20, rockstar: 48, kongstrong: 30 };
 function canHue(e) {
@@ -674,7 +689,7 @@ function savedCard(e) {
   return (
     `<div class="fc" data-q="${esc(k.toLowerCase())}" style="--hue:hsl(${canHue(e)} 85% 55%)" onclick="this.classList.toggle('on')"><div><div class="face"><img loading="lazy" decoding="async" alt="" onload="tint(this)" src="${esc(coverOf(e) || e.pic)}"><div class="cap"><b>${esc(k)}</b><br><small>${L("Not had yet", "Încă nebăută")} · <span class="rt">${stars(rateOf(e))}</span></small></div></div><div class="face back">` +
     row("Per can", `${fmt(e.per)} mg · ${e.each} ml${zeroOf(e) ? " · zero sugar" : ""}`) +
-    `${starRow(e)}<button data-c="${esc(e.code)}" onclick="event.stopPropagation();editSaved(this.dataset.c)">${L("Edit", "Editează")}</button><button data-c="${esc(e.code)}" onclick="event.stopPropagation();dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div></div></div>`
+    `${starRow(e)}<button data-c="${esc(e.slot)}" onclick="event.stopPropagation();editSaved(this.dataset.c)">${L("Edit", "Editează")}</button><button data-c="${esc(e.slot)}" onclick="event.stopPropagation();dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div></div></div>`
   );
 }
 function found() {
@@ -704,8 +719,8 @@ function busy() {
 }
 function back() {
   if (window.closePicker?.()) return true;
-  if ($("health")) {
-    $("health").remove();
+  if ($("health") || $("choose")) {
+    ($("choose") || $("health")).remove();
     return true;
   }
   if ($("sheet").innerHTML) {

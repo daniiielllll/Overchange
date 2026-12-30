@@ -39,7 +39,7 @@ function applyRename(t, sure) {
     S.cover[b] = cover;
   }
   for (const e of S.log) if (hit(e)) Object.assign(e, to);
-  for (const c of Object.values(S.codes || {})) if ([a, b].includes(fkey(c))) Object.assign(c, to);
+  for (const c of [...Object.values(S.codes || {}), ...Object.values(S.customBarcodes || {})]) if ([a, b].includes(fkey(c))) Object.assign(c, to);
   for (const k of Object.keys(S.seen)) {
     const p = k.split("|"),
       i = p.length == 4 ? 1 : 0;

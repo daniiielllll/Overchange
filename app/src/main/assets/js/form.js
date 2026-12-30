@@ -187,6 +187,19 @@ function store(sure) {
   if (!f.t && S.log.some((x) => key(x) == key(e) && Math.abs(x.t - t) < 12e4)) warn.push("You just logged this drink.");
   if (warn.length && !sure) return ask(warn.join(" ") + " Save it?", () => store(true), "Save");
   while (S.log.some((x) => x.t == e.t && x.t != f.t)) e.t++;
+  if (f.code && !f.pw && !f.t) {
+    const was = knownCan(f.code);
+    if (editions(f.code).length > 1) addEdition(f.code, e);
+    else if (was && fkey(was) != fkey(e) && !f.kept)
+      return sameCode(was, (choice) => {
+        if (choice == "both") {
+          addEdition(f.code, was);
+          addEdition(f.code, e);
+        }
+        f.kept = 1;
+        store(true);
+      });
+  }
   const prev = JSON.stringify(S);
   if (f.code && !f.pw) {
     (S.codes ??= {})[f.code] = { brand: e.brand, flavour: e.flavour, each, per, price: e.price, zero: e.zero };

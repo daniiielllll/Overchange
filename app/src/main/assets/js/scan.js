@@ -164,6 +164,39 @@ function catalog() {
 /* UPC-A and its EAN-13 form (leading zero) are the same product. */
 const variants = (c) => (c.length == 12 ? [c, "0" + c] : c.length == 13 && c[0] == "0" ? [c, c.slice(1)] : [c]);
 const ownCan = (code) => variants(code).map((c) => S.codes?.[c] || S.customBarcodes?.[c]).find(Boolean);
+/* One barcode can belong to several cans (limited editions reuse them). Extra ones are saved as "code#2", "code#3"... */
+const bare = (k) => String(k).split("#")[0];
+const slotsOf = (code) => Object.keys(S.customBarcodes || {}).filter((k) => variants(code).includes(bare(k)));
+const editions = (code) => [...new Map(slotsOf(code).map((k) => [fkey(S.customBarcodes[k]), S.customBarcodes[k]])).values()];
+const knownCan = (code) => ownCan(code) || listedCan(code);
+function addEdition(code, can) {
+  S.customBarcodes ??= {};
+  const have = slotsOf(code).find((k) => fkey(S.customBarcodes[k]) == fkey(can));
+  if (have) return have;
+  let k = code;
+  for (let n = 2; S.customBarcodes[k]; n++) k = code + "#" + n;
+  S.customBarcodes[k] = { brand: can.brand, flavour: can.flavour, each: can.each, per: can.per, zero: can.zero ?? null };
+  return k;
+}
+function sameCode(was, done) {
+  pick(esc(L("This barcode is already", "Codul este deja folosit de") + ` ${was.brand} ${was.flavour}`), [
+    [L("Keep both", "Păstrează ambele"), () => done("both")],
+    [L("Same can, new name", "Aceeași doză, nume nou"), () => done("one")],
+  ]);
+}
+function pickEdition(cans, code, photo, vec) {
+  const start = (d, extra) => {
+    open_({ brand: d.brand, flavour: d.flavour, each: d.each, per: d.per, zero: d.zero, t: 0, photo, count: 1, part: 1, code, vec, ...extra });
+    fill(); // price from earlier logs of the same drink
+  };
+  pick(L("Which can is it?", "Ce doză e?"), [
+    ...cans.map((d) => {
+      const pic = d.pic || coverOf(d);
+      return [`${pic ? `<img alt="" src="${esc(pic)}">` : ""}<span>${esc(d.brand)} ${esc(d.flavour)}</span>`, () => start(d, { hit: 1 })];
+    }),
+    [L("Another one", "Alta"), () => start(cans[0], { flavour: "" })],
+  ]);
+}
 function listedCan(code) {
   const x = variants(code).map((c) => (Object.hasOwn(catalog(), c) ? catalog()[c] : null)).find(Boolean);
   if (!x || typeof x.brand != "string" || !(x.each >= 50 && x.each <= 1000) || !(x.per > 0 && x.per <= 500)) return null;
@@ -183,6 +216,8 @@ function scanned(text, photo, v, code, live, extra) {
   S.codes ??= {};
   waiting = null;
   if (pending && pending.code != code) pending = null;
+  const cans = code ? editions(code) : [];
+  if (cans.length > 1) return pickEdition(cans, code, photo, v ? JSON.parse(v) : null);
   const own = code && ownCan(code);
   if (own) return open_({ ...own, t: 0, photo, count: 1, part: 1, code, hit: 1, vec: v ? JSON.parse(v) : null });
   const built = code && listedCan(code);
@@ -350,8 +385,9 @@ function batchLogged(json) {
   S.codes ??= {};
   const items = JSON.parse(json),
     canFor = (code) => ownCan(code) || listedCan(code),
-    known = items.filter((i) => canFor(i.code));
-  unknown = items.filter((i) => !canFor(i.code));
+    sure = (i) => canFor(i.code) && editions(i.code).length < 2, // a shared barcode has to be asked about
+    known = items.filter(sure);
+  unknown = items.filter((i) => !sure(i));
   if (known.length) {
     const prev = JSON.stringify(S);
     const batch = [];
@@ -374,7 +410,7 @@ function batchLogged(json) {
 function showUnknown() {
   if (!unknown.length) return;
   sheet(
-    "<p>New barcodes. Add each one:</p>" +
+    "<p>Add these one by one:</p>" +
       unknown.map((u, i) => `<button onclick="addUnknown(${i})">${esc(u.code)} × ${u.count}</button>`).join("") +
       '<button onclick="unknown=[];shut()">Skip the rest</button>',
   );

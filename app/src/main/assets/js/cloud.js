@@ -238,7 +238,7 @@ async function uploadShared(kind, title, payload) {
 }
 const uploadTheme = () => uploadShared("theme", "Theme", { code: themeCode(draft()) });
 function uploadPack() {
-  const barcodes = Object.entries({ ...S.codes, ...S.customBarcodes }).map(([code, d]) => ({ code, brand: d.brand, flavour: d.flavour, each: d.each, per: d.per, zero: d.zero ?? null }));
+  const barcodes = Object.entries({ ...S.codes, ...S.customBarcodes }).filter(([c]) => c == bare(c)).map(([code, d]) => ({ code, brand: d.brand, flavour: d.flavour, each: d.each, per: d.per, zero: d.zero ?? null }));
   if (!barcodes.length) return note("No saved barcodes yet.");
   uploadShared("barcode_pack", "Barcode pack", { version: 1, packName: "Online pack", barcodes });
 }
@@ -410,7 +410,7 @@ async function shareDrinks() {
         mg: Math.round(+d.per),
         zero: typeof d.zero == "boolean" ? d.zero : null,
       }))
-      .filter((r) => goodCode(r.code) && !known[r.code] && r.brand && r.ml >= 50 && r.ml <= 1000 && r.mg >= 1 && r.mg <= 500 && sent[r.code] != JSON.stringify(r))
+      .filter((r) => goodCode(r.code) && editions(r.code).length < 2 && !known[r.code] && r.brand && r.ml >= 50 && r.ml <= 1000 && r.mg >= 1 && r.mg <= 500 && sent[r.code] != JSON.stringify(r))
       .slice(0, 50);
   if (!rows.length) return;
   // the server checks every row; signed in or not

@@ -40,13 +40,13 @@ const cleanCode = (c) => {
   return [code, { brand: String(c.brand).slice(0, 60), flavour: String(c.flavour || "").slice(0, 60), each, per, zero: typeof c.zero == "boolean" ? c.zero : null }];
 };
 function exportPack() {
-  const barcodes = Object.entries({ ...S.codes, ...S.customBarcodes }).map(([code, d]) => ({ code, brand: d.brand, flavour: d.flavour, each: d.each, per: d.per, zero: d.zero ?? null }));
+  const barcodes = Object.entries({ ...S.codes, ...S.customBarcodes }).filter(([c]) => c == bare(c)).map(([code, d]) => ({ code, brand: d.brand, flavour: d.flavour, each: d.each, per: d.per, zero: d.zero ?? null }));
   if (!barcodes.length) return note("No saved barcodes yet.");
   const field = (id, label) => `<label>${label}<input id="${id}"></label>`;
   sheet(`${field("kn", "Pack name")}${field("kr", "Region")}${field("ka", "Author")}<button class="go" onclick="savePackFile()">Export pack</button><button onclick="shut()">Cancel</button>`);
 }
 function savePackFile() {
-  const barcodes = Object.entries({ ...S.codes, ...S.customBarcodes }).map(([code, d]) => ({ code, brand: d.brand, flavour: d.flavour, each: d.each, per: d.per, zero: d.zero ?? null }));
+  const barcodes = Object.entries({ ...S.codes, ...S.customBarcodes }).filter(([c]) => c == bare(c)).map(([code, d]) => ({ code, brand: d.brand, flavour: d.flavour, each: d.each, per: d.per, zero: d.zero ?? null }));
   const text = JSON.stringify({ version: 1, packName: val("kn") || "My pack", region: val("kr"), author: val("ka"), barcodes }, null, 2);
   shut();
   if (window.App?.savePack) return App.savePack(text);
@@ -100,7 +100,7 @@ let dbEdit = "", // barcode of the saved can being edited
   dbQ = "";
 function dbCard() {
   const all = Object.entries(S.customBarcodes || {}).filter(([, d]) => d.pic);
-  const rows = all.map(([code, d]) => `<div class="item" data-s="${esc(`${d.brand} ${d.flavour} ${code}`.toLowerCase())}"><button class="dbopen" data-c="${esc(code)}" onclick="dbAdd(this.dataset.c)">${dbImg(d.pic)}<span>${esc(d.brand)} ${esc(d.flavour)}<br><small>${esc(code)} · ${L("Edit", "Editează")}</small></span></button><button data-c="${esc(code)}" onclick="dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div>`).join("");
+  const rows = all.map(([code, d]) => `<div class="item" data-s="${esc(`${d.brand} ${d.flavour} ${bare(code)}`.toLowerCase())}"><button class="dbopen" data-c="${esc(code)}" onclick="dbAdd(this.dataset.c)">${dbImg(d.pic)}<span>${esc(d.brand)} ${esc(d.flavour)}<br><small>${esc(bare(code))} · ${L("Edit", "Editează")}</small></span></button><button data-c="${esc(code)}" onclick="dbDel(this.dataset.c)">${L("Delete", "Șterge")}</button></div>`).join("");
   const find = rows && `<input style="width:100%" placeholder="${L("Search name or barcode", "Caută nume sau cod")}" value="${esc(dbQ)}" oninput="dbFind(this.value)">`;
   setTimeout(() => dbFind(dbQ)); // keep the filter after the screen is redrawn
   return `<div class="card"><h2>${L("Database only", "Doar în baza de date")} (${all.length})</h2><button class="wide" onclick="dbAdd()">${L("Save a can without logging", "Salvează o doză fără a o înregistra")}</button>${find}${rows && `<div id="dblist" class="dblist">${rows}</div>`}</div>`;
@@ -115,7 +115,7 @@ function dbAdd(old) {
   dbPic = d.pic || "";
   dbLook = d.vec ? { vec: d.vec, h: d.h } : null;
   const field = (id, label, value, mode = "text") => `<label>${label}<input id="${id}" inputmode="${mode}" value="${esc(value ?? "")}"></label>`;
-  sheet(field("dbc", L("Barcode", "Cod de bare"), dbEdit, "numeric") + `<button onclick="dbScan=true;App.scan('can')">${L("Scan barcode", "Scanează codul")}</button>` +
+  sheet(field("dbc", L("Barcode", "Cod de bare"), bare(dbEdit), "numeric") + `<button onclick="dbScan=true;App.scan('can')">${L("Scan barcode", "Scanează codul")}</button>` +
     field("dbb", L("Brand", "Marcă"), d.brand) + field("dbf", L("Flavour", "Aromă"), d.flavour) + field("dbe", "ml", d.each, "numeric") + field("dbp", L("mg caffeine per can", "mg cofeină pe doză"), d.per, "numeric") +
     `<button id="dbphoto" onclick="dbPhoto()">${L("Choose photo", "Alege poza")}</button><div id="dbv">${dbImg(dbPic)}</div><button class="go" onclick="dbSave()">${L("Save", "Salvează")}</button><button onclick="shut()">${L("Cancel", "Anulează")}</button>`);
   if ($("dbc")) $("dbc").onchange = () => dbFill("", ""); // a listed barcode fills the empty fields
@@ -168,7 +168,7 @@ function dbFill(text, barcode, vector, extra) {
     shot = extra ? JSON.parse(extra) : {};
   if (vec) dbLook = { vec: pack(vec), h: shot.h };
   const code = val("dbc"),
-    known = code && (ownCan(code) || listedCan(code)),
+    known = code && editions(code).length < 2 && knownCan(code), // shared: let the photo decide
     s = fold(text).replace(/,/g, "."),
     size = s.match(/\b(250|330|355|400|473|500)\s*ml/),
     [best, next] = known || !vec ? [] : lookAlikes(vec, shot).sort((a, b) => b.n - a.n).filter((x, i, l) => l.findIndex((y) => fkey(y.e) == fkey(x.e)) == i),
@@ -182,7 +182,7 @@ function dbFill(text, barcode, vector, extra) {
   put("dbe", each);
   put("dbp", can?.per || (per100 && each ? Math.round((per100 * each) / 100) : ""));
 }
-function dbSave() {
+function dbSave(choice) {
   const code = val("dbc"), each = num("dbe"), per = num("dbp");
   const checks = [
     ["dbc", /^\d{6,14}$/.test(code), L("barcode (6–14 digits)", "cod de bare (6–14 cifre)")],
@@ -194,13 +194,27 @@ function dbSave() {
   checks.forEach(([id, ok]) => $(id).classList?.toggle("bad", !ok));
   const missing = checks.filter(([, ok]) => !ok).map((c) => c[2]);
   if (missing.length) return note(L("Check: ", "Verifică: ") + missing.join(", "));
-  if (code != dbEdit && S.customBarcodes?.[code]?.pic) return note(L("That barcode is already saved.", "Codul este deja salvat."));
   const [key, d] = cleanCode({ code, brand: val("dbb"), flavour: val("dbf"), each, per, zero: S.customBarcodes?.[dbEdit]?.zero });
-  if (dbEdit && dbEdit != key) delete S.customBarcodes[dbEdit];
-  (S.customBarcodes ??= {})[key] = { ...d, pic: dbPic, ...dbLook };
-  // a logged copy of this barcode would otherwise keep the old values
-  if (dbEdit && dbEdit != key) delete S.codes?.[dbEdit];
-  if (S.codes?.[key]) Object.assign(S.codes[key], { brand: d.brand, flavour: d.flavour, each: d.each, per: d.per });
+  const all = (S.customBarcodes ??= {}),
+    editing = dbEdit && bare(dbEdit) == key;
+  let slot = editing ? dbEdit : slotsOf(key).find((k) => fkey(all[k]) == fkey(d));
+  if (!editing && slot && all[slot].pic) return note(L("That can is already saved.", "Doza este deja salvată."));
+  if (!slot) {
+    const was = knownCan(key),
+      shared = editions(key).length > 1;
+    if (!shared && was && fkey(was) != fkey(d)) {
+      if (!choice) return sameCode(was, dbSave);
+      if (choice == "both") addEdition(key, was);
+    }
+    slot = shared || choice == "both" ? addEdition(key, d) : slotsOf(key)[0] || key;
+  }
+  if (dbEdit && dbEdit != slot) {
+    delete all[dbEdit];
+    // a logged copy of this barcode would otherwise keep the old values
+    if (!slotsOf(bare(dbEdit)).length) delete S.codes?.[bare(dbEdit)];
+  }
+  all[slot] = { ...d, pic: dbPic, ...dbLook };
+  if (editions(key).length < 2 && S.codes?.[key]) Object.assign(S.codes[key], { brand: d.brand, flavour: d.flavour, each: d.each, per: d.per });
   keep();
   shut();
   view();
@@ -209,7 +223,10 @@ function dbSave() {
 }
 function dbDel(code) {
   ask(L("Delete from the database?", "Ștergi din baza de date?"), () => {
+    const gone = S.customBarcodes[code],
+      plain = bare(code);
     delete S.customBarcodes[code];
+    if (S.codes?.[plain] && fkey(S.codes[plain]) == fkey(gone) && slotsOf(plain).length) delete S.codes[plain];
     keep();
     const top = $("dblist")?.scrollTop;
     view();
