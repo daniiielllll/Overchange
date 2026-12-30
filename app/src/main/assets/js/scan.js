@@ -167,7 +167,9 @@ const ownCan = (code) => variants(code).map((c) => S.codes?.[c] || S.customBarco
 /* One barcode can belong to several cans (limited editions reuse them). Extra ones are saved as "code#2", "code#3"... */
 const bare = (k) => String(k).split("#")[0];
 const slotsOf = (code) => Object.keys(S.customBarcodes || {}).filter((k) => variants(code).includes(bare(k)));
-const editions = (code) => [...new Map(slotsOf(code).map((k) => [fkey(S.customBarcodes[k]), S.customBarcodes[k]])).values()];
+let sharedCans = () => []; // what other people listed on this barcode; cloud.js fills it in
+/* Your own come last, so they win over the shared copy of the same can. */
+const editions = (code) => [...new Map([...variants(code).flatMap(sharedCans), ...slotsOf(code).map((k) => S.customBarcodes[k])].map((d) => [fkey(d), d])).values()];
 const knownCan = (code) => ownCan(code) || listedCan(code);
 function addEdition(code, can) {
   S.customBarcodes ??= {};

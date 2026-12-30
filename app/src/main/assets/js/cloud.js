@@ -388,8 +388,46 @@ async function pullDrinks() {
     for (const r of rows) codes[r.code] = { brand: r.brand, flavour: r.flavour, each: r.ml, per: r.mg, zero: r.zero };
     if (rows.length < 1000) break;
   }
-  community = { codes, at: Date.now() };
+  let more = community.editions || {};
+  try {
+    const found = {};
+    for (let offset = 0; offset < 20000; offset += 1000) {
+      const rows = await api(`/rest/v1/shared_editions?select=code,brand,flavour,ml,mg,zero&order=code,brand,flavour&limit=1000&offset=${offset}`);
+      for (const r of rows) (found[r.code] ??= []).push({ brand: String(r.brand), flavour: String(r.flavour), each: +r.ml, per: +r.mg, zero: r.zero });
+      if (rows.length < 1000) break;
+    }
+    more = found;
+  } catch (e) {
+    /* Table not set up yet: barcodes keep one shared name each. */
+  }
+  community = { codes, editions: more, at: Date.now() };
   localStorage.setItem(DRINKS_KEY, JSON.stringify(community));
+}
+sharedCans = (code) => community.editions?.[code] || [];
+
+/* Cans you keep together on one barcode are listed for everyone. */
+const SENT_EDITIONS = "oc-sent-editions";
+async function shareEditions() {
+  const sent = JSON.parse(localStorage.getItem(SENT_EDITIONS) || "[]"),
+    rows = [...new Set(Object.keys(S.customBarcodes || {}).map(bare))]
+      .filter((code) => goodCode(code) && editions(code).length > 1)
+      .flatMap((code) =>
+        slotsOf(code).map((k) => {
+          const d = S.customBarcodes[k];
+          return { code, brand: String(d.brand || "").trim().slice(0, 60), flavour: String(d.flavour || "").trim().slice(0, 60), ml: Math.round(+d.each), mg: Math.round(+d.per), zero: typeof d.zero == "boolean" ? d.zero : null };
+        }),
+      )
+      .filter((r) => r.brand && r.ml >= 50 && r.ml <= 1000 && r.mg >= 1 && r.mg <= 500 && !sent.includes(JSON.stringify(r)))
+      .slice(0, 50);
+  if (!rows.length) return;
+  const send = cloudState().session ? rest : (path, opt) => api("/rest/v1/" + path, opt);
+  const result = await send("rpc/submit_editions", { method: "POST", body: { items: rows, device: deviceKey() } });
+  rows.forEach((r, i) => {
+    const status = result?.[i];
+    if (status && status != "limited") sent.push(JSON.stringify(r));
+  });
+  localStorage.setItem(SENT_EDITIONS, JSON.stringify(sent));
+  community.at = 0; // read the list again next time
 }
 /* What was last sent for each barcode, so only new cans and edits go out. */
 const SENT_KEY = "oc-sent";
@@ -432,6 +470,7 @@ async function syncDrinks() {
   try {
     await pullDrinks();
     await shareDrinks();
+    await shareEditions();
   } catch (e) {
     /* Offline or not set up yet: the saved list keeps working. */
   }
