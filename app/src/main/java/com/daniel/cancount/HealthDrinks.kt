@@ -16,7 +16,6 @@ import java.util.concurrent.TimeUnit
 /* Offers caffeine entries from Health Connect (Android 14+) as drinks. Nothing is logged without a Yes. */
 object HealthDrinks {
   private const val CHANNEL = "health_drinks"
-  private var asking = false // one dialog at a time; main thread only
   private fun prefs(c: Context) = c.getSharedPreferences("hc", 0)
   private fun pending(c: Context) = JSONObject(prefs(c).getString("pending", "{}")!!)
   private fun done(c: Context) = prefs(c).getStringSet("done", emptySet())!!
@@ -82,18 +81,15 @@ object HealthDrinks {
     if (yes) refreshOutside(c)
   }
 
-  /* The same question inside the app, one drink at a time. */
-  fun ask(a: Activity): Unit = check(a.applicationContext) {
+  /* The same question inside the app, one drink at a time. The page draws it. */
+  fun ask(a: MainActivity): Unit = check(a.applicationContext) {
     a.runOnUiThread {
       val waiting = pending(a)
       val id = waiting.keys().asSequence().firstOrNull()
-      if (!asking && id != null && !a.isFinishing && !a.isDestroyed) {
+      if (id != null && !a.isFinishing && !a.isDestroyed) {
         val item = waiting.getJSONObject(id)
-        fun reply(yes: Boolean) = Repo.io.execute { answer(a.applicationContext, id, yes); a.runOnUiThread { ask(a) } }
-        asking = true
-        AlertDialog.Builder(a).setTitle(R.string.health_found).setMessage("${item.getString("name")} · ${item.getLong("mg")} mg")
-          .setPositiveButton(R.string.health_yes) { _, _ -> reply(true) }.setNegativeButton(R.string.health_no) { _, _ -> reply(false) }
-          .setOnDismissListener { asking = false }.show()
+        a.js("healthAsk", id, item.getString("name"), item.getLong("mg").toString(),
+          a.getString(R.string.health_found), a.getString(R.string.health_yes), a.getString(R.string.health_no))
       }
     }
   }

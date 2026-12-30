@@ -351,7 +351,7 @@ function view() {
     const mg = Math.round(sum(today, "mg"));
     const cans = sum(today, "cans");
     h =
-      `<div class="card hero"><small>Caffeine today</small><div><h1><span>${mg}</span><i>mg</i></h1><p><b>${fmt(cans)}</b> ${word(cans, "can")}<br><b>${volume(sum(today, "ml"))}</b></p></div></div>${tipCard()}${recent()}` +
+      `<div class="card hero"><small>Caffeine today</small><div><h1><span>${mg}</span><i>mg</i></h1><p><b>${fmt(cans)}</b> ${word(cans, "can")}<br><b>${volume(sum(today, "ml"))}</b></p></div></div>${recent()}` +
       repeatCard() +
       `<div class="card trio"><div><b>${run}</b><small>day streak · best ${max}</small></div><div><b>${daysOff()}</b><small>${word(daysOff(), "day")} off this month</small></div><div><b>${money(sum(today, "cost"))}</b><small>spent today</small></div></div>` +
       `<h2>Today’s log</h2>${items(today) || "<p>Nothing yet today. Tap Add can to start.</p>"}`;
@@ -415,7 +415,7 @@ function view() {
     h =
       colTab == "try" ? colTabs(c.length) + wishList() : `<h2 class="count"><b>${c.length}</b> ${word(c.length, "unique flavour")} collected</h2><button class="wide" onclick="dbAdd()">${L("Add to collection", "Adaugă în colecție")}</button><input style="width:100%" placeholder="Search collection" value="${esc(colQuery)}" oninput="sift(this.value)">${colTabs(c.length)}${filterBar(brands, names)}<div class="grid">` +
       c.map((e) => (byFlavour[fkey(e)] ? card(byFlavour[fkey(e)]) : savedCard(e))).join("") +
-      "</div>";
+      `<button class="nextcan" onclick="dbAdd()"><i>+</i>${L("Next flavour?", "Următoarea aromă?")}</button></div>`;
   }
   if (!form && !S.log.length && (tab == "Today" || tab == "Records" || (tab == "Collection" && !dbCans().length))) h = empty() + (tab == "Collection" ? `<button class="wide" onclick="dbAdd()">${L("Add to collection", "Adaugă în colecție")}</button>` : "");
   $("m").innerHTML = h;
@@ -484,6 +484,21 @@ function okay() {
   shut();
   f && f();
 }
+/* The Health Connect question, drawn in the app's theme. Android supplies the words. */
+function healthAsk(id, name, mg, title, yesText, noText) {
+  $("health")?.remove();
+  const d = document.createElement("dialog");
+  d.id = "health";
+  d.innerHTML = `<small>${esc(title)}</small><p>${esc(name)}</p><b>${esc(mg)}<i>mg</i></b><div><button>${esc(noText)}</button><button class="go">${esc(yesText)}</button></div>`;
+  d.querySelectorAll("button").forEach((b, i) => (b.onclick = () => {
+    d.remove();
+    App.healthAnswer(id, i == 1);
+  }));
+  d.addEventListener("cancel", () => d.remove()); // left unanswered, so it is asked again later
+  document.body.appendChild(d);
+  d.showModal();
+  document.activeElement?.blur(); // no focus ring on "No"
+}
 function repeatCard() {
   const l = [...S.log].reverse().find((e) => !e.pw);
   if (l && !window.repeatTimer) window.repeatTimer = setTimeout(() => {
@@ -512,21 +527,6 @@ const ICON = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><pat
   MOON = ICON("M14 2a10 10 0 1 0 8 14A8 8 0 0 1 14 2z");
 const empty = () =>
   `<div class="card" style="text-align:center;padding:28px"><h2 style="border:0">${L("Scan your first can", "Scanează prima doză")}</h2><button class="go wide" onclick="App.scan('can')">${L("Scan", "Scanează")}</button><button class="wide" onclick="open_({})">${L("Type it in", "Scrie manual")}</button></div>`;
-/* One tip at a time, once there are a few logs. */
-const TIPS = [
-  ["widget", 3, "Tip: add the home screen widget to log faster.", "Sfat: adaugă widgetul pe ecranul principal."],
-  ["friends", 6, "Tip: add friends from the icon at the top.", "Sfat: adaugă prieteni din pictograma de sus."],
-  ["themes", 10, "Tip: change the colours under Settings, Themes.", "Sfat: schimbă culorile din Setări, Teme."],
-];
-function tipCard() {
-  const t = TIPS.find(([id, n]) => S.log.length >= n && !S.tips?.[id] && !(id == "widget" && window.ocWeb));
-  return t ? `<div class="card">${L(t[2], t[3])}<button onclick="tipDone('${t[0]}')">${L("Got it", "Am înțeles")}</button></div>` : "";
-}
-function tipDone(id) {
-  (S.tips ??= {})[id] = 1;
-  keep();
-  view();
-}
 /* Product photos for scanned cans, from Open Food Facts. Each barcode is asked once and remembered. */
 const PIC_HOST = "https://images.openfoodfacts.org/",
   picAsked = new Set();
@@ -704,6 +704,10 @@ function busy() {
 }
 function back() {
   if (window.closePicker?.()) return true;
+  if ($("health")) {
+    $("health").remove();
+    return true;
+  }
   if ($("sheet").innerHTML) {
     shut();
     return true;
