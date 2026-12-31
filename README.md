@@ -75,7 +75,7 @@ https://github.com/user-attachments/assets/d65a20a9-916e-42d7-94b5-08afec90d849
 * Move your drinks to a new phone with **Send → Receive**.
 
 ### 🎨 Make it yours
-* **14 theme presets**, or build your own and share its code.
+* **17 theme presets**, or build your own and share its code.
 * Auto light/dark and night mode.
 * **English and Romanian.**
 

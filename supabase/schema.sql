@@ -3,10 +3,15 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   display_name text not null default '' check (char_length(display_name) <= 30),
-  friend_code text not null unique check (friend_code ~ '^OVC-[A-Z0-9]{4}$'),
+  friend_code text not null unique check (friend_code ~ '^OVC-[A-Z0-9]{4}([A-Z0-9]{4})?$'),
   theme_accent text check (char_length(theme_accent) <= 32),
   updated_at timestamptz not null default now()
 );
+
+-- The app makes 8-character codes; older accounts keep their 4. Also updates an existing table.
+alter table public.profiles drop constraint if exists profiles_friend_code_check;
+alter table public.profiles add constraint profiles_friend_code_check
+  check (friend_code ~ '^OVC-[A-Z0-9]{4}([A-Z0-9]{4})?$');
 
 create table if not exists public.friendships (
   pair_id text primary key,
