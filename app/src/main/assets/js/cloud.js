@@ -502,9 +502,17 @@ async function receiveTransfer() {
     const { uid } = await session(),
       data = await rest("rpc/get_transfer", { method: "POST", body: {} });
     if (!data) return note(L("Nothing waiting. Tap Send on the other device first.", "Nu există nimic. Apasă întâi Trimite pe celălalt dispozitiv."));
-    restore(data, (x) => {
-      if (applyBackup(x)) rest(`transfers?user_id=eq.${uid}`, { method: "DELETE" }).catch(() => {});
-    });
+    restore(
+      data,
+      (x) => {
+        // pictures are never sent, so this device keeps its own
+        const photos = new Map(S.log.map((e) => [e.id, e.photo]));
+        for (const e of x.log) e.photo = photos.get(e.id) || "";
+        for (const k of ["cover", "seen", "seenMeta"]) if (S[k]) x[k] = S[k];
+        if (applyBackup(x)) rest(`transfers?user_id=eq.${uid}`, { method: "DELETE" }).catch(() => {});
+      },
+      L("Drinks that are only on this device will be removed.", "Băuturile care sunt doar pe acest dispozitiv vor fi șterse."),
+    );
   } catch (e) {
     fail(e);
   }

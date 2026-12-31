@@ -60,3 +60,4 @@ await import("./migrate.mjs");
 await import("./logging.mjs");
 await import("./merge.mjs");
 await import("./social.mjs");
+await import("./transfer.mjs");

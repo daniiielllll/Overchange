@@ -1,4 +1,6 @@
 const CACHE = "overcharge-pwa-v73";
+// Large label-reading files: kept across app updates. Raise the number when they change.
+const VENDOR = "overcharge-vendor-v1";
 const ASSETS = [
   "./js/pings.js",
   "./js/push.js",
@@ -47,7 +49,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE && k !== VENDOR).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -56,6 +58,18 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   // other sites (Open Food Facts) go straight to the network
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
+  if (e.request.url.includes("/vendor/tesseract/")) {
+    e.respondWith(
+      caches.open(VENDOR).then(async (c) => {
+        const hit = await c.match(e.request);
+        if (hit) return hit;
+        const res = await fetch(e.request);
+        if (res.ok) c.put(e.request, res.clone()).catch(() => {});
+        return res;
+      }),
+    );
+    return;
+  }
   // Network first, so updates reach the phone; the saved copy is for offline use
   e.respondWith(
     fetch(e.request, { cache: "no-cache" }).then((res) => {

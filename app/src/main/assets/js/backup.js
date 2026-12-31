@@ -53,7 +53,7 @@ function applyBackup(x) {
   }
 }
 /* prepare: optional web step that stores photos after the user confirms. */
-function restore(d, prepare) {
+function restore(d, prepare, warning = "") {
   let b;
   try {
     b = checkBackup(d);
@@ -62,7 +62,7 @@ function restore(d, prepare) {
   }
   const n = (c, one, many) => c + " " + (c == 1 ? one : many);
   ask(
-    `Found ${n(b.entries, "entry", "entries")}, ${n(b.flavours, "flavour", "flavours")} — replace current ${S.log.length}?`,
+    `Found ${n(b.entries, "entry", "entries")}, ${n(b.flavours, "flavour", "flavours")} — replace current ${S.log.length}?${warning && " " + warning}`,
     () => (prepare ? prepare(b.x) : applyBackup(b.x)),
     "Replace",
   );
