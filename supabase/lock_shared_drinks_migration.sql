@@ -3,4 +3,5 @@
 begin;
 revoke insert, update, delete on public.shared_drinks from public, anon, authenticated;
 drop policy if exists "add shared drinks" on public.shared_drinks;
+drop policy if exists drinks_add on public.shared_drinks;
 commit;
