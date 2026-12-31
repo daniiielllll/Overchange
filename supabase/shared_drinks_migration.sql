@@ -1,4 +1,5 @@
--- Shared barcode list: everyone reads it, signed-in users add to it. Safe to rerun.
+-- Shared barcode list: everyone reads it. Rows are added by the submit_drinks function, never directly.
+-- Older than the live database: do not run this on it. Use lock_shared_drinks_migration.sql there.
 create table if not exists public.shared_drinks (
   code text primary key check (code ~ '^(\d{8}|\d{12,14})$'),
   brand text not null check (char_length(brand) between 1 and 60),
@@ -9,9 +10,8 @@ create table if not exists public.shared_drinks (
 );
 alter table public.shared_drinks enable row level security;
 revoke all on public.shared_drinks from anon, authenticated;
-grant select on public.shared_drinks to anon, authenticated;
-grant insert on public.shared_drinks to authenticated;
+-- only the drink facts: who added a row stays private
+grant select (code, brand, flavour, ml, mg, zero) on public.shared_drinks to anon, authenticated;
 drop policy if exists "read shared drinks" on public.shared_drinks;
 create policy "read shared drinks" on public.shared_drinks for select to anon, authenticated using (true);
 drop policy if exists "add shared drinks" on public.shared_drinks;
-create policy "add shared drinks" on public.shared_drinks for insert to authenticated with check (true);
