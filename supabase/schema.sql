@@ -34,7 +34,7 @@ create table if not exists public.snapshots (
     jsonb_typeof(payload) = 'object'
     and octet_length(payload::text) < 65536
     and payload - array['v','friendId','nickname','lastUpdated','currency','all',
-                        'recent','brands','flavourCount','flavours'] = '{}'::jsonb
+                        'recent','brands','flavourCount','flavours','month','fresh'] = '{}'::jsonb
   ),
   payload_hash text not null check (payload_hash ~ '^[0-9a-f]{64}$'),
   updated_at timestamptz not null default now()

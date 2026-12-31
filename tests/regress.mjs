@@ -61,3 +61,4 @@ await import("./logging.mjs");
 await import("./merge.mjs");
 await import("./social.mjs");
 await import("./transfer.mjs");
+await import("./schema.mjs");
